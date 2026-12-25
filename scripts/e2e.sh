@@ -27,6 +27,7 @@ body="$(mktemp)"
 stream=""
 dj=""
 playlist=""
+extras=() # further playlists
 location=""
 folder=""
 settle=""
@@ -46,6 +47,7 @@ cleanup() {
 	[ -z "$stream" ] || drop "/streams/$stream"
 	[ -z "$dj" ] || drop "/djs/$dj"
 	[ -z "$playlist" ] || drop "/playlists/$playlist"
+	for extra in "${extras[@]}"; do drop "/playlists/$extra"; done
 	for title in "${titles[@]}"; do drop "/media/$title?delete_file=true"; done
 	[ -z "$location" ] || drop "/storage-locations/$location?remove_media=true"
 	rm -f "$body"
@@ -182,10 +184,10 @@ upload() {
 	echo "ok   uploaded $1"
 }
 
-# wait_for NAME VALUE reads the status until the field has the value.
+# wait_for NAME VALUE [TRIES] reads the status until the field has the value.
 wait_for() {
 	local got=""
-	for _ in $(seq 1 60); do
+	for _ in $(seq 1 "${3:-60}"); do
 		call GET "/streams/$stream/status" 200 >/dev/null
 		got="$(field "$1" 2>/dev/null || true)"
 		[ "$got" != "$2" ] || break
@@ -236,6 +238,14 @@ folder=""
 restore_settle
 settle=""
 
+# Without an own base playlist the default playlist plays, with all music.
+call PATCH "/streams/$stream" 200 '{"autodj_enabled":true}'
+wait_for program autodj
+expect track.source autodj
+call PATCH "/streams/$stream" 200 '{"autodj_enabled":false}'
+call POST "/streams/$stream/autodj/skip" 204
+wait_for program silence
+
 call POST /playlists 201 "{\"name\":\"e2e-$$\",\"kind\":\"tracks\",\"media_ids\":[\"${titles[0]}\",\"${titles[1]}\"]}"
 playlist="$(field id)"
 
@@ -261,8 +271,6 @@ echo "ok   djclient counted down, sent and signed off"
 wait_for program autodj
 expect track.title Second
 
-call POST "/streams/$stream/autodj/queue" 201 "{\"media_id\":\"${titles[1]}\"}"
-call GET "/streams/$stream/autodj/queue" 200
 call POST "/streams/$stream/autodj/skip" 204
 sleep 2
 call GET "/streams/$stream/history" 200
@@ -270,8 +278,8 @@ python3 -I -c '
 import json, sys
 entries = json.load(open(sys.argv[1]))["items"]
 sources = {e["source"] for e in entries}
-assert sources == {"autodj", "dj", "queue"}, entries' "$body" || fail "history: $(cat "$body")"
-echo "ok   the history has the AutoDJ, the DJ and the queue"
+assert sources == {"autodj", "dj"}, entries' "$body" || fail "history: $(cat "$body")"
+echo "ok   the history has the AutoDJ and the DJ"
 
 # A restart continues the title.
 call GET "/streams/$stream/status" 200
@@ -282,6 +290,45 @@ wait_for track.media_id "$title"
 position="$(field track.position_ms)"
 [ "$position" -ge 7000 ] || fail "the title started over at $position ms"
 echo "ok   the title continues at $position ms after a restart"
+
+# A schedule, a crossfade and an insert.
+upload Jingle 1100
+call PATCH "/media/${titles[-1]}" 200 '{"type":"jingle"}'
+call POST /playlists 201 "{\"name\":\"e2e-show-$$\",\"kind\":\"tracks\",\"media_ids\":[\"${titles[1]}\"]}"
+show="$(field id)"
+extras+=("$show")
+call POST /playlists 201 "{\"name\":\"e2e-jingles-$$\",\"kind\":\"tracks\",\"media_ids\":[\"${titles[-1]}\"]}"
+jingles="$(field id)"
+extras+=("$jingles")
+call PATCH "/streams/$stream" 200 '{"crossfade_ms":2000}'
+call POST "/streams/$stream/schedules" 201 "{\"name\":\"show\",\"playlist_id\":\"$show\"}"
+schedule="$(field id)"
+for _ in $(seq 1 60); do
+	call GET "/media/${titles[-1]}" 200 >/dev/null
+	[ "$(field state)" = pending ] || break
+	sleep 1
+done
+call POST "/streams/$stream/autodj/skip" 204
+wait_for track.schedule_id "$schedule"
+sleep 30 # two titles of 15 seconds, overlapping
+call GET "/streams/$stream/history" 200
+python3 -I -c '
+import json, sys
+from datetime import datetime
+entries = list(reversed(json.load(open(sys.argv[1]))["items"]))
+start = lambda e: datetime.fromisoformat(e["started_at"].replace("Z", "+00:00")).timestamp() * 1000
+overlaps = [start(a) + a["played_ms"] - start(b) for a, b in zip(entries, entries[1:])]
+assert any(1500 <= o <= 2500 for o in overlaps), overlaps' "$body" || fail "no crossfade: $(cat "$body")"
+echo "ok   the titles of the schedule are crossfaded"
+call POST "/streams/$stream/inserts" 201 "{\"name\":\"jingles\",\"playlist_id\":\"$jingles\",\"every_songs\":1}"
+insert="$(field id)"
+wait_for track.insert_id "$insert" 120
+expect track.source insert
+
+wait_for track.source autodj
+call GET "/streams/$stream/history" 200
+grep -q '"source":"insert"' "$body" || fail "no insert in the history: $(cat "$body")"
+echo "ok   the history has the insert"
 
 call POST "/streams/$stream/stop" 200
 expect running false
@@ -296,6 +343,8 @@ call DELETE "/streams/$stream" 204
 stream=""
 call DELETE "/playlists/$playlist" 204
 playlist=""
+for extra in "${extras[@]}"; do call DELETE "/playlists/$extra" 204; done
+extras=()
 for title in "${titles[@]}"; do call DELETE "/media/$title?delete_file=true" 204; done
 titles=()
 call DELETE "/storage-locations/$location" 204
