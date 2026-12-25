@@ -31,6 +31,44 @@ const (
 	ErrNoDJ               Key = "err.no_dj"
 )
 
+// Library errors
+const (
+	ErrLocationPath         Key = "err.location_path"
+	ErrLocationMissing      Key = "err.location_missing"
+	ErrLocationNotWritable  Key = "err.location_not_writable"
+	ErrLocationUnavailable  Key = "err.location_unavailable"
+	ErrLocationOverlap      Key = "err.location_overlap"
+	ErrLocationFilled       Key = "err.location_filled"
+	ErrImportOverlap        Key = "err.import_overlap"
+	ErrImportIsStorage      Key = "err.import_is_storage"
+	ErrImportNotWritable    Key = "err.import_not_writable"
+	ErrFolderBusy           Key = "err.folder_busy"
+	ErrDuplicateUnreachable Key = "err.duplicate_unreachable"
+	LogImportChanged        Key = "log.import_changed"
+	ErrLocationNotEmpty     Key = "err.location_not_empty"
+	ErrCheckRunning         Key = "err.check_running"
+	ErrNoLocation           Key = "err.no_location"
+	ErrNoSpace              Key = "err.no_space"
+	ErrUploadsBusy          Key = "err.uploads_busy"
+	ErrUploadTooLarge       Key = "err.upload_too_large"
+	ErrUploadIncomplete     Key = "err.upload_incomplete"
+	ErrLengthRequired       Key = "err.length_required"
+	ErrMediaFormat          Key = "err.media_format"
+	ErrMediaUnreadable      Key = "err.media_unreadable"
+	ErrDuplicate            Key = "err.duplicate"
+	ErrDuplicateRemoved     Key = "err.duplicate_removed"
+	ErrNameTaken            Key = "err.name_taken"
+	ErrNotRemoved           Key = "err.not_removed"
+	ErrCuts                 Key = "err.cuts"
+	ErrPlaylistKind         Key = "err.playlist_kind"
+	ErrPlaylistInUse        Key = "err.playlist_in_use"
+	ErrPlaylistForStream    Key = "err.playlist_for_stream"
+	ErrMediaNotPlayable     Key = "err.media_not_playable"
+	ErrUnknownMedia         Key = "err.unknown_media"
+	ErrNotPlaying           Key = "err.not_playing"
+	ErrNotWaiting           Key = "err.not_waiting"
+)
+
 // Messages to DJs, listeners and in events
 const (
 	DJAuthFailed        Key = "dj.auth_failed"
@@ -45,6 +83,7 @@ const (
 	DJReplaced          Key = "dj.replaced"
 	DJDecoderFailed     Key = "dj.decoder_failed"
 	DJStreamStopped     Key = "dj.stream_stopped"
+	DJNoAudio           Key = "dj.no_audio"
 	ListenerFull        Key = "listener.full"
 	ListenerNoEncoder   Key = "listener.no_encoder"
 	ListenerBadRequest  Key = "listener.bad_request"
@@ -67,6 +106,9 @@ const (
 	LogDecoderFailed Key = "log.decoder_failed"
 	LogDJConnected   Key = "log.dj_connected"
 	LogDJLeft        Key = "log.dj_left"
+	LogLibraryFailed Key = "log.library_failed"
+	LogMediaFailed   Key = "log.media_failed"
+	LogAutoDJFailed  Key = "log.autodj_failed"
 )
 
 // Command line and configuration
@@ -82,10 +124,52 @@ const (
 	CLIDJOnAir       Key = "cli.dj_on_air"
 	CLIDJDone        Key = "cli.dj_done"
 	CLIDJFailed      Key = "cli.dj_failed"
+	CLIDJConnected   Key = "cli.dj_connected"
+	CLIDJWaiting     Key = "cli.dj_waiting"
+	CLIDJStalled     Key = "cli.dj_stalled"
 )
 
 var catalog = map[Key]text{
 	ErrNoDJ: {"No DJ is connected to this stream", "Mit diesem Stream ist kein DJ verbunden"},
+
+	ErrLocationPath:         {"The path must be a directory below the media directory, without \"..\" and hidden parts", "Der Pfad muss ein Ordner unterhalb des Medienordners sein, ohne \"..\" und versteckte Teile"},
+	ErrLocationMissing:      {"The directory %q does not exist", "Den Ordner %q gibt es nicht"},
+	ErrLocationNotWritable:  {"The directory %q is not writable", "Der Ordner %q ist nicht beschreibbar"},
+	ErrLocationUnavailable:  {"The storage location %q is not available (not mounted?)", "Der Speicherort %q ist nicht erreichbar (nicht eingehängt?)"},
+	ErrLocationOverlap:      {"The directory overlaps with the storage location %q", "Der Ordner überschneidet sich mit dem Speicherort %q"},
+	ErrLocationFilled:       {"The directory %q is not empty; only the server stores files in a storage location, so use it as an import folder instead", "Der Ordner %q ist nicht leer; in einem Speicherort legt nur der Server Dateien ab, nutze ihn als Import-Ordner"},
+	ErrImportOverlap:        {"The directory overlaps with the import folder %q; use separate directories next to each other, such as import/music and import/jingles", "Der Ordner überschneidet sich mit dem Import-Ordner %q; nutze getrennte Ordner nebeneinander, z. B. import/music und import/jingles"},
+	ErrImportIsStorage:      {"The directory %q is a storage location", "Der Ordner %q ist ein Speicherort"},
+	ErrImportNotWritable:    {"The directory %q is not writable; files must be removed from an import folder", "Der Ordner %q ist nicht beschreibbar; aus einem Import-Ordner müssen Dateien entfernt werden können"},
+	ErrFolderBusy:           {"The folder is in use by an upload, import or check; try again later", "Der Ordner wird gerade von einem Upload, Import oder einer Prüfung benutzt; bitte später erneut versuchen"},
+	ErrDuplicateUnreachable: {"The library already has this recording, but its storage location is not available", "Diese Aufnahme ist schon in der Bibliothek, aber ihr Speicherort ist nicht erreichbar"},
+	LogImportChanged:        {"imported file changed, it was not deleted", "importierte Datei wurde verändert, sie wurde nicht gelöscht"},
+	ErrLocationNotEmpty:     {"The storage location still holds titles; add remove_media=true to remove their entries", "Der Speicherort enthält noch Titel; mit remove_media=true werden deren Einträge entfernt"},
+	ErrCheckRunning:         {"A check of this location is already running", "Dieser Speicherort wird bereits geprüft"},
+	ErrNoLocation:           {"No writable storage location is available", "Kein beschreibbarer Speicherort ist erreichbar"},
+	ErrNoSpace:              {"No storage location has enough free space", "Kein Speicherort hat genug freien Platz"},
+	ErrUploadsBusy:          {"Too many uploads at the same time, try again", "Zu viele Uploads gleichzeitig, bitte erneut versuchen"},
+	ErrUploadTooLarge:       {"The file is larger than %d MB", "Die Datei ist größer als %d MB"},
+	ErrUploadIncomplete:     {"The upload was not completed", "Der Upload wurde nicht vollständig übertragen"},
+	ErrLengthRequired:       {"The upload needs a Content-Length", "Der Upload braucht ein Content-Length"},
+	ErrMediaFormat:          {"Not a supported audio file (MP3, AAC, M4A, FLAC, WAV, AIFF, Ogg, Opus)", "Keine unterstützte Audiodatei (MP3, AAC, M4A, FLAC, WAV, AIFF, Ogg, Opus)"},
+	ErrMediaUnreadable:      {"The file of the title cannot be read", "Die Datei des Titels kann nicht gelesen werden"},
+	ErrDuplicate:            {"The library already contains this file", "Diese Datei ist schon in der Bibliothek"},
+	ErrDuplicateRemoved:     {"This file was removed from the library; restore it instead", "Diese Datei wurde aus der Bibliothek entfernt; bitte wiederherstellen"},
+	ErrNameTaken:            {"No free file name left for this upload", "Kein freier Dateiname für diesen Upload"},
+	ErrNotRemoved:           {"The title was not removed", "Der Titel wurde nicht entfernt"},
+	ErrCuts:                 {"end_cut_ms must be after start_cut_ms and within the title", "end_cut_ms muss nach start_cut_ms liegen und innerhalb des Titels"},
+	ErrPlaylistKind:         {"A playlist of categories has no single entries and is always shuffled", "Eine Kategorie-Playlist hat keine einzelnen Einträge und spielt immer zufällig"},
+	ErrPlaylistInUse:        {"The playlist is the base playlist of a stream", "Die Playlist ist die Basis-Playlist eines Streams"},
+	ErrPlaylistForStream:    {"The base playlist must be shared or belong to the stream", "Die Basis-Playlist muss gemeinsam sein oder zum Stream gehören"},
+	ErrMediaNotPlayable:     {"This title cannot be played", "Dieser Titel kann nicht gespielt werden"},
+	ErrUnknownMedia:         {"Unknown title", "Unbekannter Titel"},
+	ErrNotPlaying:           {"The AutoDJ is not playing a title on this stream", "Der AutoDJ spielt auf diesem Stream gerade keinen Titel"},
+	ErrNotWaiting:           {"No DJ is waiting on this stream", "Auf diesem Stream wartet kein DJ"},
+
+	LogLibraryFailed: {"library operation failed", "Vorgang in der Bibliothek fehlgeschlagen"},
+	LogMediaFailed:   {"title cannot be used", "Titel kann nicht verwendet werden"},
+	LogAutoDJFailed:  {"AutoDJ problem", "Problem im AutoDJ"},
 
 	DJAuthFailed:        {"Wrong user name or password", "Benutzername oder Passwort ist falsch"},
 	DJNotAllowed:        {"You are not allowed to send to this stream", "Du darfst auf diesem Stream nicht senden"},
@@ -99,6 +183,7 @@ var catalog = map[Key]text{
 	DJReplaced:          {"A newer connection of yours took over; do not reconnect automatically", "Eine neuere Verbindung von dir hat übernommen; nicht automatisch neu verbinden"},
 	DJDecoderFailed:     {"Processing the audio failed, please reconnect", "Die Audioverarbeitung ist fehlgeschlagen, bitte neu verbinden"},
 	DJStreamStopped:     {"The stream was stopped", "Der Stream wurde gestoppt"},
+	DJNoAudio:           {"No audio arrived for too long", "Zu lange kein Audio angekommen"},
 	ListenerFull:        {"Too many listeners, try again later", "Zu viele Hörer, bitte später erneut"},
 	ListenerNoEncoder:   {"This quality is not available at the moment", "Diese Qualität ist gerade nicht verfügbar"},
 	ListenerBadRequest:  {"Unknown format or bitrate (mp3 with 128, 192, 256 or 320)", "Unbekanntes Format oder Bitrate (mp3 mit 128, 192, 256 oder 320)"},
@@ -116,8 +201,14 @@ var catalog = map[Key]text{
 		"Usage: djclient -url wss://host:port/live -user NAME [flags] FILE|-\n\nA file is converted and sent in real time (needs ffmpeg).\n\"-\" sends standard input as it is; it must already be in -format.\nThe password is read from TONVEIL_DJ_PASSWORD or asked for.\n",
 		"Aufruf: djclient -url wss://host:port/live -user NAME [Optionen] DATEI|-\n\nEine Datei wird umgewandelt und in Echtzeit gesendet (braucht ffmpeg).\n\"-\" sendet die Standardeingabe unverändert; sie muss schon im Format -format sein.\nDas Passwort kommt aus TONVEIL_DJ_PASSWORD oder wird abgefragt.\n",
 	},
-	CLIDJPassword:         {"Password: ", "Passwort: "},
-	CLIDJOnAir:            {"On air: %s", "On air: %s"},
+	CLIDJPassword:  {"Password: ", "Passwort: "},
+	CLIDJOnAir:     {"On air: %s", "On air: %s"},
+	CLIDJConnected: {"Connected to %s", "Verbunden mit %s"},
+	CLIDJWaiting:   {"Waiting, on air in about %d s", "Warten, on air in etwa %d s"},
+	CLIDJStalled: {
+		"No audio arrives at the server, something else plays",
+		"Beim Server kommt kein Ton an, es läuft etwas anderes",
+	},
 	CLIDJDone:             {"Finished, signed off", "Fertig, abgemeldet"},
 	CLIDJFailed:           {"djclient failed: %s", "djclient ist fehlgeschlagen: %s"},
 	ErrUnauthorized:       {"Missing, invalid, expired or revoked API key", "API-Schlüssel fehlt, ist ungültig, abgelaufen oder widerrufen"},

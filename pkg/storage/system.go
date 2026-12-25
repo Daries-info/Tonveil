@@ -18,6 +18,25 @@ type Settings struct {
 	MaxEncoders              int `json:"max_encoders"`
 	MaxListeners             int `json:"max_listeners"`
 	MaxListenersPerIP        int `json:"max_listeners_per_ip"`
+	// Minimum distance between two plays of a title, per level.
+	RotationLowHours    int `json:"rotation_low_hours"`
+	RotationMediumHours int `json:"rotation_medium_hours"`
+	RotationHighHours   int `json:"rotation_high_hours"`
+	// Chance of a title in the draw, per level.
+	WeightLow             int  `json:"weight_low"`
+	WeightMedium          int  `json:"weight_medium"`
+	WeightHigh            int  `json:"weight_high"`
+	ArtistDistanceMinutes int  `json:"artist_distance_minutes"`
+	LoudnessNormalization bool `json:"loudness_normalization"`
+	LoudnessTargetLUFS    int  `json:"loudness_target_lufs"`
+	SkipSilence           bool `json:"skip_silence"`
+	MaxUploadMB           int  `json:"max_upload_mb"`
+	HistoryRetentionDays  int  `json:"history_retention_days"`
+	// Import folders: how often they are read (0: on request only), how many
+	// files one run takes, and how long a file must stay unchanged.
+	ImportIntervalMinutes int `json:"import_interval_minutes"`
+	ImportBatchSize       int `json:"import_batch_size"`
+	ImportSettleSeconds   int `json:"import_settle_seconds"`
 }
 
 // GetSettings reads the settings.
@@ -25,9 +44,15 @@ func (q Queries) GetSettings(ctx context.Context) (Settings, error) {
 	var s Settings
 	err := q.db.QueryRow(ctx,
 		`SELECT port_range_min, port_range_max, auth_failure_limit, auth_failure_window_seconds,
-		 max_encoders, max_listeners, max_listeners_per_ip
+		 max_encoders, max_listeners, max_listeners_per_ip,
+		 rotation_low_hours, rotation_medium_hours, rotation_high_hours, weight_low, weight_medium, weight_high,
+		 artist_distance_minutes, loudness_normalization, loudness_target_lufs, skip_silence, max_upload_mb,
+		 history_retention_days, import_interval_minutes, import_batch_size, import_settle_seconds
 		 FROM settings`).Scan(&s.PortRangeMin, &s.PortRangeMax, &s.AuthFailureLimit, &s.AuthFailureWindowSeconds,
-		&s.MaxEncoders, &s.MaxListeners, &s.MaxListenersPerIP)
+		&s.MaxEncoders, &s.MaxListeners, &s.MaxListenersPerIP,
+		&s.RotationLowHours, &s.RotationMediumHours, &s.RotationHighHours, &s.WeightLow, &s.WeightMedium, &s.WeightHigh,
+		&s.ArtistDistanceMinutes, &s.LoudnessNormalization, &s.LoudnessTargetLUFS, &s.SkipSilence, &s.MaxUploadMB,
+		&s.HistoryRetentionDays, &s.ImportIntervalMinutes, &s.ImportBatchSize, &s.ImportSettleSeconds)
 	return s, mapError(err)
 }
 
@@ -44,9 +69,16 @@ func (q Queries) UpdateSettings(ctx context.Context, s Settings) error {
 	return affected(q.db.Exec(ctx,
 		`UPDATE settings SET port_range_min = $1, port_range_max = $2, auth_failure_limit = $3,
 		 auth_failure_window_seconds = $4, max_encoders = $5, max_listeners = $6,
-		 max_listeners_per_ip = $7, updated_at = now()`,
+		 max_listeners_per_ip = $7, rotation_low_hours = $8, rotation_medium_hours = $9, rotation_high_hours = $10,
+		 weight_low = $11, weight_medium = $12, weight_high = $13, artist_distance_minutes = $14,
+		 loudness_normalization = $15, loudness_target_lufs = $16, skip_silence = $17, max_upload_mb = $18,
+		 history_retention_days = $19, import_interval_minutes = $20, import_batch_size = $21,
+		 import_settle_seconds = $22, updated_at = now()`,
 		s.PortRangeMin, s.PortRangeMax, s.AuthFailureLimit, s.AuthFailureWindowSeconds,
-		s.MaxEncoders, s.MaxListeners, s.MaxListenersPerIP))
+		s.MaxEncoders, s.MaxListeners, s.MaxListenersPerIP,
+		s.RotationLowHours, s.RotationMediumHours, s.RotationHighHours, s.WeightLow, s.WeightMedium, s.WeightHigh,
+		s.ArtistDistanceMinutes, s.LoudnessNormalization, s.LoudnessTargetLUFS, s.SkipSilence, s.MaxUploadMB,
+		s.HistoryRetentionDays, s.ImportIntervalMinutes, s.ImportBatchSize, s.ImportSettleSeconds))
 }
 
 // Certificate is the stored TLS certificate.

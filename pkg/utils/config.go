@@ -27,6 +27,9 @@ type Config struct {
 	AdminKey   string
 	// Bind is the address the ports listen on (empty = all).
 	Bind string
+	// MediaDir holds all storage locations, CacheDir local copies of titles.
+	MediaDir string
+	CacheDir string
 }
 
 // LoadLanguage picks the system language: the command line wins over
@@ -51,6 +54,8 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		DBUser:     orDefault(getenv("DB_USER"), "tonveil"),
 		DBPassword: getenv("DB_PASSWORD"),
 		AdminKey:   getenv("ADMIN_API_KEY"),
+		MediaDir:   orDefault(getenv("MEDIA_DIR"), "/media"),
+		CacheDir:   orDefault(getenv("CACHE_DIR"), "/cache"),
 	}
 	var err error
 	if c.DBPort, err = port("DB_PORT", getenv, 5432); err != nil {
