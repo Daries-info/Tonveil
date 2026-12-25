@@ -1,34 +1,4 @@
 # German texts for openapi.yaml. A test fails when a text is missing here.
-- en: |
-    Administration of the streaming server. HTTPS only.
-
-    **Authentication:** `Authorization: Bearer <API key>`.
-
-    **Permissions:** every operation names the permission it needs in
-    `x-permission`. `x-roles` lists which role has which permission.
-
-    **Restricted keys** (`all_streams: false`) only see their streams.
-    Operations without `x-stream-scoped: true` are forbidden for them
-    (except `GET /me`, `GET /streams` and `GET /events`, which filter by the
-    allowed streams). A foreign stream answers with `404`.
-
-    **Changes** apply immediately. If a running stream needs a restart for a
-    change, the response contains `restart_required: true`.
-  de: |
-    Verwaltung des Streaming-Servers. Nur über HTTPS.
-
-    **Anmeldung:** `Authorization: Bearer <API-Schlüssel>`.
-
-    **Rechte:** Jede Operation nennt in `x-permission` das nötige Recht.
-    Welche Rolle welches Recht hat, steht in `x-roles`.
-
-    **Beschränkte Schlüssel** (`all_streams: false`) sehen nur ihre Streams.
-    Operationen ohne `x-stream-scoped: true` sind für sie gesperrt
-    (Ausnahmen: `GET /me`, `GET /streams` und `GET /events`, die nach den
-    erlaubten Streams filtern). Ein fremder Stream antwortet mit `404`.
-
-    **Änderungen** wirken sofort. Braucht ein laufender Stream dafür einen
-    Neustart, steht in der Antwort `restart_required: true`.
 - en: Sign of life without authentication
   de: Lebenszeichen ohne Anmeldung
 - en: Server and database are reachable
@@ -133,49 +103,8 @@
   de: Einträge
 - en: WebSocket with events
   de: WebSocket mit Ereignissen
-- en: |
-    WebSocket upgrade, authenticated by the `Authorization` header like
-    every request. Each message is an `Event` object. Restricted keys only
-    receive events of their streams. When the key is revoked or expires,
-    the server closes the connection with code 1008. A client that reads too
-    slowly is closed with code 1013 and may reconnect.
-
-    Events: `stream.created`, `stream.updated`, `stream.deleted`,
-    `stream.state` (running or stopped), `dj.state` (none, live, grace),
-    `title.changed`, `listeners.count` (at most every 5 seconds) and `error`
-    with a `code` in its data: `no_program`, `start_failed`,
-    `encoder_failed`.
-  de: |
-    WebSocket-Upgrade, Anmeldung wie bei jeder Anfrage über den
-    `Authorization`-Header. Jede Nachricht ist ein `Event`-Objekt.
-    Beschränkte Schlüssel erhalten nur Ereignisse ihrer Streams. Wird der
-    Schlüssel widerrufen oder läuft er ab, schließt der Server die
-    Verbindung mit Code 1008. Wer zu langsam liest, wird mit Code 1013
-    getrennt und darf sich neu verbinden.
-
-    Ereignisse: `stream.created`, `stream.updated`, `stream.deleted`,
-    `stream.state` (running oder stopped), `dj.state` (none, live, grace),
-    `title.changed`, `listeners.count` (höchstens alle 5 Sekunden) und
-    `error` mit einem `code` in den Daten: `no_program`, `start_failed`,
-    `encoder_failed`.
 - en: Switching to WebSocket
   de: Wechsel zu WebSocket
-- en: |
-    Error. Codes: `validation_failed` (400), `unauthorized` (401),
-    `forbidden` (403), `not_found` (404), `conflict`, `port_in_use`,
-    `port_range_exhausted`, `last_admin_key` (409), `method_not_allowed`
-    (405), `no_dj` (409), `too_large` (413), `rate_limited` (429),
-    `internal` (500),
-    `unavailable` (503). Codes are stable, messages follow the system
-    language.
-  de: |
-    Fehler. Codes: `validation_failed` (400), `unauthorized` (401),
-    `forbidden` (403), `not_found` (404), `conflict`, `port_in_use`,
-    `port_range_exhausted`, `last_admin_key` (409), `method_not_allowed`
-    (405), `no_dj` (409), `too_large` (413), `rate_limited` (429),
-    `internal` (500),
-    `unavailable` (503). Codes bleiben gleich, Meldungen folgen der
-    Systemsprache.
 - en: The key is missing, wrong, expired or revoked
   de: Schlüssel fehlt, ist falsch, abgelaufen oder widerrufen
 - en: Permission is missing
@@ -238,3 +167,378 @@
   de: 'Warum der Stream nicht gestartet werden konnte'
 - en: 'Encoders running at the same time, over all streams'
   de: 'Gleichzeitig laufende Encoder über alle Streams'
+- en: |-
+    Administration of the streaming server. HTTPS only.
+
+    **Authentication:** `Authorization: Bearer <API key>`.
+
+    **Permissions:** every operation names the permission it needs in
+    `x-permission`. `x-roles` lists which role has which permission.
+
+    **Restricted keys** (`all_streams: false`) only see their streams.
+    Operations without `x-stream-scoped: true` are forbidden for them, with
+    these exceptions that filter by the allowed streams: `GET /me`,
+    `GET /streams`, `GET /events`, reading titles and categories, and playlists
+    (shared ones can be read, those of their streams changed). A foreign stream
+    answers with `404`.
+
+    **Changes** apply immediately. If a running stream needs a restart for a
+    change, the response contains `restart_required: true`.
+  de: |-
+    Verwaltung des Streaming-Servers. Nur über HTTPS.
+
+    **Anmeldung:** `Authorization: Bearer <API-Schlüssel>`.
+
+    **Rechte:** Jede Operation nennt in `x-permission` das nötige Recht.
+    Welche Rolle welches Recht hat, steht in `x-roles`.
+
+    **Beschränkte Schlüssel** (`all_streams: false`) sehen nur ihre Streams.
+    Operationen ohne `x-stream-scoped: true` sind für sie gesperrt, mit diesen
+    Ausnahmen, die nach den erlaubten Streams filtern: `GET /me`,
+    `GET /streams`, `GET /events`, das Lesen von Titeln und Kategorien sowie
+    Playlists (gemeinsame dürfen sie lesen, die ihrer Streams ändern). Ein
+    fremder Stream antwortet mit `404`.
+
+    **Änderungen** wirken sofort. Braucht ein laufender Stream dafür einen
+    Neustart, steht in der Antwort `restart_required: true`.
+- en: Storage locations with free space
+  de: Speicherorte mit freiem Platz
+- en: Add a directory below the media directory
+  de: Verzeichnis unterhalb des Medienverzeichnisses aufnehmen
+- en: Change a storage location
+  de: Speicherort ändern
+- en: Remove a storage location; files stay
+  de: Speicherort entfernen; die Dateien bleiben
+- en: Also remove the entries of the titles stored there
+  de: Auch die Einträge der dort liegenden Titel entfernen
+- en: Removed
+  de: Entfernt
+- en: Search titles
+  de: Titel suchen
+- en: Without it removed titles are left out
+  de: Ohne Angabe fehlen gelöschte Titel
+- en: One page of titles
+  de: Eine Seite mit Titeln
+- en: Upload a title; the body is the file
+  de: Titel hochladen; der Body ist die Datei
+- en: Name of the file with its extension
+  de: Dateiname mit Endung
+- en: Stored
+  de: Gespeichert
+- en: Set the rotation plan of many titles
+  de: Rotationsplan vieler Titel setzen
+- en: One title
+  de: Ein Titel
+- en: Title
+  de: Titel
+- en: Change the data of a title; the file stays as it is
+  de: Daten eines Titels ändern; die Datei bleibt unverändert
+- en: Remove a title
+  de: Titel löschen
+- en: Take back a removed title
+  de: Gelöschten Titel zurückholen
+- en: Restored
+  de: Wiederhergestellt
+- en: Rotation plan of a title
+  de: Rotationsplan eines Titels
+- en: Plan
+  de: Plan
+- en: Replace the plan from a day on
+  de: Plan ab einem Tag ersetzen
+- en: Set the level of one day
+  de: Stufe eines einzelnen Tages setzen
+- en: All categories
+  de: Alle Kategorien
+- en: Create a category
+  de: Kategorie anlegen
+- en: Rename a category
+  de: Kategorie umbenennen
+- en: Delete a category; titles stay
+  de: Kategorie löschen; die Titel bleiben
+- en: Add and remove titles of a category
+  de: Titel einer Kategorie hinzufügen und entfernen
+- en: Category
+  de: Kategorie
+- en: Playlists
+  de: Playlists
+- en: Only playlists this stream can use
+  de: Nur Playlists, die dieser Stream nutzen kann
+- en: Create a playlist
+  de: Playlist anlegen
+- en: One playlist with its entries
+  de: Eine Playlist mit ihren Einträgen
+- en: Playlist
+  de: Playlist
+- en: Change a playlist
+  de: Playlist ändern
+- en: Delete a playlist
+  de: Playlist löschen
+- en: Replace all entries
+  de: Alle Einträge ersetzen
+- en: Insert titles
+  de: Titel einfügen
+- en: Remove one entry
+  de: Einen Eintrag entfernen
+- en: Fade out the running title and play the next
+  de: Laufenden Titel ausblenden und den nächsten spielen
+- en: Skipping
+  de: Wird übersprungen
+- en: Requested titles in order
+  de: Gewünschte Titel in Reihenfolge
+- en: Queue
+  de: Warteschlange
+- en: Request a title
+  de: Titel wünschen
+- en: Queued
+  de: Eingereiht
+- en: Remove a requested title
+  de: Gewünschten Titel entfernen
+- en: Put the waiting DJ on air now
+  de: Wartenden DJ sofort on air schalten
+- en: The title fades out
+  de: Der Titel wird ausgeblendet
+- en: What was on air, newest first
+  de: Sendeprotokoll, neueste zuerst
+- en: Default is 24 hours before to
+  de: 'Standard: 24 Stunden vor to'
+- en: Default is now
+  de: 'Standard: jetzt'
+- en: A shared playlist or one of this stream
+  de: Eine gemeinsame Playlist oder eine dieses Streams
+- en: Switching off takes effect at the end of the running title
+  de: Ausschalten wirkt am Ende des laufenden Titels
+- en: When a waiting DJ is expected on air
+  de: Wann ein wartender DJ voraussichtlich on air geht
+- en: Hours between two plays of a title with level low
+  de: Stunden zwischen zwei Einsätzen eines Titels der Stufe low
+- en: Chance of an allowed title in the draw
+  de: Gewicht eines erlaubten Titels bei der Auslosung
+- en: Skip silence at the start and end of titles
+  de: Stille am Anfang und Ende der Titel überspringen
+- en: Directory below the media directory
+  de: Verzeichnis unterhalb des Medienverzeichnisses
+- en: Mounted and reachable
+  de: Eingehängt und erreichbar
+- en: Free space uploads must leave untouched
+  de: Platz, den Uploads frei lassen müssen
+- en: First audible position found
+  de: Erste erkannte hörbare Position
+- en: Why the analysis failed
+  de: Warum die Analyse fehlschlug
+- en: Matching titles over all pages
+  de: Treffer über alle Seiten
+- en: Position where playing starts; null takes the detected one
+  de: Position, ab der gespielt wird; null nimmt die erkannte
+- en: Position where playing ends, from the start of the title
+  de: Position, an der die Wiedergabe endet, ab Titelanfang
+- en: Last day of the range
+  de: Letzter Tag des Abschnitts
+- en: Level today (UTC)
+  de: Stufe heute (UTC)
+- en: Days that are not low, from today on
+  de: Tage ab heute, die nicht low sind
+- en: Today (UTC) if absent
+  de: Ohne Angabe heute (UTC)
+- en: One after the other; after the last one the title is low again
+  de: Nacheinander; nach dem letzten ist der Titel wieder low
+- en: null = shared by all streams
+  de: null = für alle Streams
+- en: Always true for categories
+  de: Bei Kategorien immer true
+- en: Index before which to insert; end if absent
+  de: Index, vor dem eingefügt wird; ohne Angabe ans Ende
+- en: Only for the running title
+  de: Nur beim laufenden Titel
+- en: Put it in front of the queue
+  de: An den Anfang der Warteschlange setzen
+- en: |-
+    Only the server stores files in a storage location, so the directory
+    must be empty. Existing files are taken over through an import folder.
+  de: |-
+    In einem Speicherort legt nur der Server Dateien ab, der Ordner muss
+    daher leer sein. Vorhandene Dateien werden über einen Import-Ordner
+    übernommen.
+- en: |-
+    Compare a location with the database
+  de: |-
+    Speicherort mit der Datenbank abgleichen
+- en: |-
+    Titles whose file is missing are marked, returned files and files moved
+    by hand from another storage location are taken back. Files that belong
+    to no title are counted and left alone.
+  de: |-
+    Titel ohne Datei werden markiert, zurückgekehrte und von Hand aus einem
+    anderen Speicherort verschobene Dateien wieder übernommen. Dateien ohne
+    Titel werden gezählt und nicht angefasst.
+- en: |-
+    Check started
+  de: |-
+    Prüfung gestartet
+- en: |-
+    Import folders and their last run
+  de: |-
+    Import-Ordner und ihr letzter Durchlauf
+- en: |-
+    Add a directory that is emptied into the library
+  de: |-
+    Ordner aufnehmen, der in die Bibliothek geleert wird
+- en: |-
+    Audio files put there are stored like uploads, named after their title
+    ID, and removed from the folder. Files the library has already go to
+    `duplicates/`, broken or too large ones to `failed/`. A file is taken
+    once it has not changed for `import_settle_seconds`. The folder must not
+    overlap a storage location or another import folder.
+  de: |-
+    Audiodateien darin werden wie Uploads gespeichert, nach ihrer Titel-ID
+    benannt und aus dem Ordner entfernt. Bereits vorhandene Aufnahmen kommen
+    nach `duplicates/`, kaputte oder zu große nach `failed/`. Eine Datei wird
+    übernommen, wenn sie sich `import_settle_seconds` lang nicht geändert
+    hat. Der Ordner darf sich weder mit einem Speicherort noch mit einem
+    anderen Import-Ordner überschneiden.
+- en: |-
+    Import now instead of at the next interval
+  de: |-
+    Jetzt importieren statt erst beim nächsten Takt
+- en: |-
+    Run requested
+  de: |-
+    Durchlauf angestoßen
+- en: |-
+    Change an import folder
+  de: |-
+    Import-Ordner ändern
+- en: |-
+    Stop importing a directory; files stay
+  de: |-
+    Ordner nicht mehr importieren; die Dateien bleiben
+- en: |-
+    Text in title, artist, album, path or original file name
+  de: |-
+    Text in Titel, Interpret, Album, Pfad oder ursprünglichem Dateinamen
+- en: |-
+    Only titles without an artist
+  de: |-
+    Nur Titel ohne Interpret
+- en: |-
+    The file is stored in the location with the most free space, or the one
+    given. It needs a `Content-Length`. The title is `pending` until it was
+    analysed. Send `Expect: 100-continue`, so that a refusal arrives before
+    the file. A recording the library has is refused as `duplicate`, whatever
+    its tags say; if the file of that title is gone, the upload restores it.
+  de: |-
+    Die Datei wird im Speicherort mit dem meisten freien Platz abgelegt oder
+    im angegebenen. Sie braucht eine `Content-Length`. Der Titel ist
+    `pending`, bis er analysiert ist. Mit `Expect: 100-continue` kommt eine
+    Ablehnung an, bevor die Datei gesendet wird. Eine vorhandene Aufnahme
+    wird als `duplicate` abgelehnt, egal was in den Tags steht; fehlt die
+    Datei dieses Titels, stellt der Upload ihn wieder her.
+- en: |-
+    The entry is kept as `removed`, so the same recording is not imported or
+    uploaded again.
+    With `delete_file=true` the file and the entry are deleted for good.
+  de: |-
+    Der Eintrag bleibt als `removed` erhalten, damit dieselbe Aufnahme nicht
+    erneut importiert oder hochgeladen wird. Mit `delete_file=true` werden
+    Datei und Eintrag endgültig gelöscht.
+- en: |-
+    Minutes between two imports, 0 only on request
+  de: |-
+    Minuten zwischen zwei Importen, 0 nur auf Anstoß
+- en: |-
+    Most files one import takes, over all folders
+  de: |-
+    Höchstzahl Dateien je Import, über alle Ordner zusammen
+- en: |-
+    How long a file must stay unchanged before it is imported
+  de: |-
+    Wie lange eine Datei unverändert sein muss, bevor sie importiert wird
+- en: |-
+    Counts of the last or the running check
+  de: |-
+    Zähler der letzten oder laufenden Prüfung
+- en: |-
+    Existing empty directory below the media directory, "." for all of it
+  de: |-
+    Vorhandener leerer Ordner unterhalb des Medienverzeichnisses, "." für das ganze
+- en: |-
+    An import is running
+  de: |-
+    Ein Import läuft
+- en: |-
+    Counts of the last run
+  de: |-
+    Zähler des letzten Durchlaufs
+- en: |-
+    Existing writable directory below the media directory
+  de: |-
+    Vorhandener beschreibbarer Ordner unterhalb des Medienverzeichnisses
+- en: |-
+    Type of imported titles, music if absent
+  de: |-
+    Typ der importierten Titel, ohne Angabe music
+- en: |-
+    Categories of imported titles
+  de: |-
+    Kategorien der importierten Titel
+- en: |-
+    Name the file was uploaded or imported with
+  de: |-
+    Name, mit dem die Datei hochgeladen oder importiert wurde
+- en: |-
+    Fields to fill in before the title can be played
+  de: |-
+    Felder, die vor dem Abspielen ausgefüllt werden müssen
+- en: |-
+    Error. Codes: `validation_failed` (400), `unauthorized` (401),
+    `forbidden` (403), `not_found` (404), `conflict`, `port_in_use`,
+    `port_range_exhausted`, `last_admin_key` (409), `method_not_allowed`
+    (405), `no_dj`, `not_waiting`, `not_playing`, `duplicate`,
+    `location_unavailable`, `read_only`, `not_empty`
+    (409), `length_required` (411), `too_large` (413),
+    `unsupported_format` (415), `rate_limited` (429), `internal` (500),
+    `unavailable`, `busy` (503), `no_space` (507). Codes are stable,
+    messages follow the system language.
+  de: |-
+    Fehler. Codes: `validation_failed` (400), `unauthorized` (401),
+    `forbidden` (403), `not_found` (404), `conflict`, `port_in_use`,
+    `port_range_exhausted`, `last_admin_key` (409), `method_not_allowed`
+    (405), `no_dj`, `not_waiting`, `not_playing`, `duplicate`,
+    `location_unavailable`, `read_only`, `not_empty`
+    (409), `length_required` (411), `too_large` (413),
+    `unsupported_format` (415), `rate_limited` (429), `internal` (500),
+    `unavailable`, `busy` (503), `no_space` (507). Codes bleiben gleich,
+    Meldungen folgen der Systemsprache.
+- en: |-
+    WebSocket upgrade, authenticated by the `Authorization` header like
+    every request. Each message is an `Event` object. Restricted keys only
+    receive events of their streams. When the key is revoked or expires,
+    the server closes the connection with code 1008. A client that reads too
+    slowly is closed with code 1013 and may reconnect.
+
+    Events: `stream.created`, `stream.updated`, `stream.deleted`,
+    `stream.state` (running or stopped), `dj.state` (none, live, waiting,
+    stalled, grace),
+    `title.changed`, `listeners.count` (at most every 5 seconds),
+    `track.started`, `autodj.queue`, `media.ready`, `media.failed`,
+    `media.needs_info`, `library.import`, `library.check` and `error` with a
+    `code` in its data: `no_program`,
+    `start_failed`, `encoder_failed`, `playlist_empty`,
+    `playlist_too_small`. Events of the library belong to no stream, so
+    restricted keys do not receive them.
+  de: |-
+    WebSocket-Upgrade, Anmeldung wie bei jeder Anfrage über den
+    `Authorization`-Header. Jede Nachricht ist ein `Event`-Objekt.
+    Beschränkte Schlüssel erhalten nur Ereignisse ihrer Streams. Wird der
+    Schlüssel widerrufen oder läuft er ab, schließt der Server die
+    Verbindung mit Code 1008. Wer zu langsam liest, wird mit Code 1013
+    getrennt und darf sich neu verbinden.
+
+    Ereignisse: `stream.created`, `stream.updated`, `stream.deleted`,
+    `stream.state` (running oder stopped), `dj.state` (none, live, waiting,
+    stalled, grace), `title.changed`, `listeners.count` (höchstens alle
+    5 Sekunden), `track.started`, `autodj.queue`, `media.ready`,
+    `media.failed`, `media.needs_info`,
+    `library.import`, `library.check` und `error` mit einem `code` in den Daten:
+    `no_program`, `start_failed`, `encoder_failed`, `playlist_empty`,
+    `playlist_too_small`. Ereignisse der Bibliothek gehören zu keinem Stream,
+    beschränkte Schlüssel erhalten sie daher nicht.

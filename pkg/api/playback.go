@@ -9,6 +9,7 @@ import (
 	"github.com/labstack/echo/v4"
 
 	"github.com/Daries-info/Tonveil/pkg/storage"
+	"github.com/Daries-info/Tonveil/pkg/stream"
 	"github.com/Daries-info/Tonveil/pkg/utils/i18n"
 )
 
@@ -34,10 +35,26 @@ func (s *Server) toStreamStatus(st storage.Stream) StreamStatus {
 		until := status.DJ.GraceUntil.UTC()
 		result.Dj.GraceUntil = &until
 	}
+	if !status.DJ.OnAirAt.IsZero() {
+		at := status.DJ.OnAirAt.UTC()
+		result.Dj.OnAirAt = &at
+	}
+	if t := status.Track; t != nil {
+		position := t.Position.Milliseconds()
+		result.Track = toTrack(t.TrackInfo)
+		result.Track.PositionMs = &position
+	}
+	if status.Next != nil {
+		result.Next = toTrack(*status.Next)
+	}
 	if status.LastError != "" {
 		result.LastError = &status.LastError
 	}
 	return result
+}
+
+func toTrack(t stream.TrackInfo) *Track {
+	return &Track{MediaId: t.MediaID, Artist: t.Artist, Title: t.Title, DurationMs: t.Duration.Milliseconds()}
 }
 
 // committing is the context for writes that must not stop half way because the

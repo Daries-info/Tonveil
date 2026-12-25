@@ -11,9 +11,11 @@ info:
     `x-permission`. `x-roles` lists which role has which permission.
 
     **Restricted keys** (`all_streams: false`) only see their streams.
-    Operations without `x-stream-scoped: true` are forbidden for them
-    (except `GET /me`, `GET /streams` and `GET /events`, which filter by the
-    allowed streams). A foreign stream answers with `404`.
+    Operations without `x-stream-scoped: true` are forbidden for them, with
+    these exceptions that filter by the allowed streams: `GET /me`,
+    `GET /streams`, `GET /events`, reading titles and categories, and playlists
+    (shared ones can be read, those of their streams changed). A foreign stream
+    answers with `404`.
 
     **Changes** apply immediately. If a running stream needs a restart for a
     change, the response contains `restart_required: true`.
@@ -32,6 +34,11 @@ x-roles:
     - tls:manage
     - audit:read
     - events:read
+    - media:read
+    - media:write
+    - playlists:read
+    - playlists:write
+    - storage:manage
   manager:
     - streams:read
     - streams:write
@@ -40,14 +47,22 @@ x-roles:
     - djs:write
     - settings:read
     - events:read
+    - media:read
+    - media:write
+    - playlists:read
+    - playlists:write
   operator:
     - streams:read
     - streams:control
     - djs:read
     - events:read
+    - media:read
+    - playlists:read
   viewer:
     - streams:read
     - events:read
+    - media:read
+    - playlists:read
 
 servers:
   - url: https://{host}:{port}/api/v1
@@ -66,6 +81,9 @@ tags:
   - name: settings
   - name: audit
   - name: events
+  - name: library
+  - name: playlists
+  - name: autodj
 
 paths:
   /health:
@@ -572,6 +590,662 @@ paths:
                     items: { $ref: "#/components/schemas/AuditEntry" }
         default: { $ref: "#/components/responses/Error" }
 
+  /storage-locations:
+    get:
+      operationId: listLocations
+      tags: [library]
+      summary: Storage locations with free space
+      x-permission: storage:manage
+      responses:
+        "200":
+          description: List
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Location" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createLocation
+      tags: [library]
+      summary: Add a directory below the media directory
+      x-permission: storage:manage
+      description: |
+        Only the server stores files in a storage location, so the directory
+        must be empty. Existing files are taken over through an import folder.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LocationCreate" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Location" }
+        default: { $ref: "#/components/responses/Error" }
+  /storage-locations/{locationId}:
+    parameters:
+      - $ref: "#/components/parameters/LocationId"
+    patch:
+      operationId: updateLocation
+      tags: [library]
+      summary: Change a storage location
+      x-permission: storage:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LocationUpdate" }
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Location" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteLocation
+      tags: [library]
+      summary: Remove a storage location; files stay
+      x-permission: storage:manage
+      parameters:
+        - name: remove_media
+          in: query
+          description: Also remove the entries of the titles stored there
+          schema: { type: boolean }
+      responses:
+        "204": { description: Removed }
+        default: { $ref: "#/components/responses/Error" }
+  /storage-locations/{locationId}/check:
+    parameters:
+      - $ref: "#/components/parameters/LocationId"
+    post:
+      operationId: checkLocation
+      tags: [library]
+      summary: Compare a location with the database
+      x-permission: storage:manage
+      description: |
+        Titles whose file is missing are marked, returned files and files moved
+        by hand from another storage location are taken back. Files that belong
+        to no title are counted and left alone.
+      responses:
+        "202": { description: Check started }
+        default: { $ref: "#/components/responses/Error" }
+  /import-folders:
+    get:
+      operationId: listImportFolders
+      tags: [library]
+      summary: Import folders and their last run
+      x-permission: storage:manage
+      responses:
+        "200":
+          description: List
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/ImportFolder" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createImportFolder
+      tags: [library]
+      summary: Add a directory that is emptied into the library
+      x-permission: storage:manage
+      description: |
+        Audio files put there are stored like uploads, named after their title
+        ID, and removed from the folder. Files the library has already go to
+        `duplicates/`, broken or too large ones to `failed/`. A file is taken
+        once it has not changed for `import_settle_seconds`. The folder must not
+        overlap a storage location or another import folder.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImportFolderCreate" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportFolder" }
+        default: { $ref: "#/components/responses/Error" }
+  /import-folders/run:
+    post:
+      operationId: runImport
+      tags: [library]
+      summary: Import now instead of at the next interval
+      x-permission: storage:manage
+      responses:
+        "202": { description: Run requested }
+        default: { $ref: "#/components/responses/Error" }
+  /import-folders/{folderId}:
+    parameters:
+      - $ref: "#/components/parameters/FolderId"
+    patch:
+      operationId: updateImportFolder
+      tags: [library]
+      summary: Change an import folder
+      x-permission: storage:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImportFolderUpdate" }
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportFolder" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteImportFolder
+      tags: [library]
+      summary: Stop importing a directory; files stay
+      x-permission: storage:manage
+      responses:
+        "204": { description: Removed }
+        default: { $ref: "#/components/responses/Error" }
+  /media:
+    get:
+      operationId: listMedia
+      tags: [library]
+      summary: Search titles
+      x-permission: media:read
+      parameters:
+        - { name: q, in: query, description: "Text in title, artist, album, path or original file name", schema: { type: string, maxLength: 200 } }
+        - { name: type, in: query, schema: { $ref: "#/components/schemas/MediaType" } }
+        - { name: state, in: query, description: Without it removed titles are left out, schema: { $ref: "#/components/schemas/MediaState" } }
+        - { name: category_id, in: query, schema: { type: string, format: uuid } }
+        - { name: without_artist, in: query, description: Only titles without an artist, schema: { type: boolean } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200":
+          description: One page of titles
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MediaPage" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: uploadMedia
+      tags: [library]
+      summary: Upload a title; the body is the file
+      x-permission: media:write
+      description: |
+        The file is stored in the location with the most free space, or the one
+        given. It needs a `Content-Length`. The title is `pending` until it was
+        analysed. Send `Expect: 100-continue`, so that a refusal arrives before
+        the file. A recording the library has is refused as `duplicate`, whatever
+        its tags say; if the file of that title is gone, the upload restores it.
+      parameters:
+        - { name: filename, in: query, required: true, description: Name of the file with its extension, schema: { type: string, minLength: 1, maxLength: 255 } }
+        - { name: type, in: query, schema: { $ref: "#/components/schemas/MediaType" } }
+        - { name: location_id, in: query, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "201":
+          description: Stored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Media" }
+        default: { $ref: "#/components/responses/Error" }
+  /media/rotation:
+    post:
+      operationId: setRotationBulk
+      tags: [library]
+      summary: Set the rotation plan of many titles
+      x-permission: media:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RotationBulk" }
+      responses:
+        "204": { description: Stored }
+        default: { $ref: "#/components/responses/Error" }
+  /media/{mediaId}:
+    parameters:
+      - $ref: "#/components/parameters/MediaId"
+    get:
+      operationId: getMedia
+      tags: [library]
+      summary: One title
+      x-permission: media:read
+      responses:
+        "200":
+          description: Title
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Media" }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: updateMedia
+      tags: [library]
+      summary: Change the data of a title; the file stays as it is
+      x-permission: media:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MediaUpdate" }
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Media" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMedia
+      tags: [library]
+      summary: Remove a title
+      x-permission: media:write
+      description: |
+        The entry is kept as `removed`, so the same recording is not imported or
+        uploaded again.
+        With `delete_file=true` the file and the entry are deleted for good.
+      parameters:
+        - { name: delete_file, in: query, schema: { type: boolean } }
+      responses:
+        "204": { description: Removed }
+        default: { $ref: "#/components/responses/Error" }
+  /media/{mediaId}/restore:
+    parameters:
+      - $ref: "#/components/parameters/MediaId"
+    post:
+      operationId: restoreMedia
+      tags: [library]
+      summary: Take back a removed title
+      x-permission: media:write
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Media" }
+        default: { $ref: "#/components/responses/Error" }
+  /media/{mediaId}/rotation:
+    parameters:
+      - $ref: "#/components/parameters/MediaId"
+    get:
+      operationId: getRotation
+      tags: [library]
+      summary: Rotation plan of a title
+      x-permission: media:read
+      responses:
+        "200":
+          description: Plan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rotation" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      operationId: setRotation
+      tags: [library]
+      summary: Replace the plan from a day on
+      x-permission: media:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RotationSet" }
+      responses:
+        "200":
+          description: Stored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rotation" }
+        default: { $ref: "#/components/responses/Error" }
+  /media/{mediaId}/rotation/{date}:
+    parameters:
+      - $ref: "#/components/parameters/MediaId"
+      - $ref: "#/components/parameters/Date"
+    put:
+      operationId: setRotationDay
+      tags: [library]
+      summary: Set the level of one day
+      x-permission: media:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RotationDay" }
+      responses:
+        "200":
+          description: Stored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rotation" }
+        default: { $ref: "#/components/responses/Error" }
+  /categories:
+    get:
+      operationId: listCategories
+      tags: [library]
+      summary: All categories
+      x-permission: media:read
+      responses:
+        "200":
+          description: List
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Category" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createCategory
+      tags: [library]
+      summary: Create a category
+      x-permission: media:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CategoryWrite" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Category" }
+        default: { $ref: "#/components/responses/Error" }
+  /categories/{categoryId}:
+    parameters:
+      - $ref: "#/components/parameters/CategoryId"
+    patch:
+      operationId: updateCategory
+      tags: [library]
+      summary: Rename a category
+      x-permission: media:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CategoryWrite" }
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Category" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteCategory
+      tags: [library]
+      summary: Delete a category; titles stay
+      x-permission: media:write
+      responses:
+        "204": { description: Deleted }
+        default: { $ref: "#/components/responses/Error" }
+  /categories/{categoryId}/media:
+    parameters:
+      - $ref: "#/components/parameters/CategoryId"
+    post:
+      operationId: assignCategory
+      tags: [library]
+      summary: Add and remove titles of a category
+      x-permission: media:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CategoryMedia" }
+      responses:
+        "200":
+          description: Category
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Category" }
+        default: { $ref: "#/components/responses/Error" }
+  /playlists:
+    get:
+      operationId: listPlaylists
+      tags: [playlists]
+      summary: Playlists
+      x-permission: playlists:read
+      parameters:
+        - { name: stream_id, in: query, description: Only playlists this stream can use, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: List
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Playlist" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createPlaylist
+      tags: [playlists]
+      summary: Create a playlist
+      x-permission: playlists:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlaylistCreate" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlaylistDetail" }
+        default: { $ref: "#/components/responses/Error" }
+  /playlists/{playlistId}:
+    parameters:
+      - $ref: "#/components/parameters/PlaylistId"
+    get:
+      operationId: getPlaylist
+      tags: [playlists]
+      summary: One playlist with its entries
+      x-permission: playlists:read
+      responses:
+        "200":
+          description: Playlist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlaylistDetail" }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: updatePlaylist
+      tags: [playlists]
+      summary: Change a playlist
+      x-permission: playlists:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlaylistUpdate" }
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlaylistDetail" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deletePlaylist
+      tags: [playlists]
+      summary: Delete a playlist
+      x-permission: playlists:write
+      responses:
+        "204": { description: Deleted }
+        default: { $ref: "#/components/responses/Error" }
+  /playlists/{playlistId}/items:
+    parameters:
+      - $ref: "#/components/parameters/PlaylistId"
+    put:
+      operationId: replacePlaylistItems
+      tags: [playlists]
+      summary: Replace all entries
+      x-permission: playlists:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlaylistItems" }
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlaylistDetail" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: addPlaylistItems
+      tags: [playlists]
+      summary: Insert titles
+      x-permission: playlists:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlaylistInsert" }
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlaylistDetail" }
+        default: { $ref: "#/components/responses/Error" }
+  /playlists/{playlistId}/items/{itemId}:
+    parameters:
+      - $ref: "#/components/parameters/PlaylistId"
+      - $ref: "#/components/parameters/ItemId"
+    delete:
+      operationId: removePlaylistItem
+      tags: [playlists]
+      summary: Remove one entry
+      x-permission: playlists:write
+      responses:
+        "204": { description: Removed }
+        default: { $ref: "#/components/responses/Error" }
+  /streams/{streamId}/autodj/skip:
+    parameters:
+      - $ref: "#/components/parameters/StreamId"
+    post:
+      operationId: skipTrack
+      tags: [autodj]
+      summary: Fade out the running title and play the next
+      x-permission: streams:control
+      x-stream-scoped: true
+      responses:
+        "204": { description: Skipping }
+        default: { $ref: "#/components/responses/Error" }
+  /streams/{streamId}/autodj/queue:
+    parameters:
+      - $ref: "#/components/parameters/StreamId"
+    get:
+      operationId: listQueue
+      tags: [autodj]
+      summary: Requested titles in order
+      x-permission: streams:read
+      x-stream-scoped: true
+      responses:
+        "200":
+          description: Queue
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/QueueEntry" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: addToQueue
+      tags: [autodj]
+      summary: Request a title
+      x-permission: streams:control
+      x-stream-scoped: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/QueueAdd" }
+      responses:
+        "201":
+          description: Queued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/QueueEntry" }
+        default: { $ref: "#/components/responses/Error" }
+  /streams/{streamId}/autodj/queue/{entryId}:
+    parameters:
+      - $ref: "#/components/parameters/StreamId"
+      - $ref: "#/components/parameters/EntryId"
+    delete:
+      operationId: removeFromQueue
+      tags: [autodj]
+      summary: Remove a requested title
+      x-permission: streams:control
+      x-stream-scoped: true
+      responses:
+        "204": { description: Removed }
+        default: { $ref: "#/components/responses/Error" }
+  /streams/{streamId}/dj/on-air:
+    parameters:
+      - $ref: "#/components/parameters/StreamId"
+    post:
+      operationId: putDjOnAir
+      tags: [autodj]
+      summary: Put the waiting DJ on air now
+      x-permission: streams:control
+      x-stream-scoped: true
+      responses:
+        "204": { description: The title fades out }
+        default: { $ref: "#/components/responses/Error" }
+  /streams/{streamId}/history:
+    parameters:
+      - $ref: "#/components/parameters/StreamId"
+    get:
+      operationId: getHistory
+      tags: [autodj]
+      summary: What was on air, newest first
+      x-permission: streams:read
+      x-stream-scoped: true
+      parameters:
+        - { name: from, in: query, description: Default is 24 hours before to, schema: { type: string, format: date-time } }
+        - { name: to, in: query, description: Default is now, schema: { type: string, format: date-time } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 5000, default: 500 } }
+      responses:
+        "200":
+          description: Entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/HistoryEntry" }
+        default: { $ref: "#/components/responses/Error" }
   /events:
     get:
       operationId: subscribeEvents
@@ -585,10 +1259,15 @@ paths:
         slowly is closed with code 1013 and may reconnect.
 
         Events: `stream.created`, `stream.updated`, `stream.deleted`,
-        `stream.state` (running or stopped), `dj.state` (none, live, grace),
-        `title.changed`, `listeners.count` (at most every 5 seconds) and `error`
-        with a `code` in its data: `no_program`, `start_failed`,
-        `encoder_failed`.
+        `stream.state` (running or stopped), `dj.state` (none, live, waiting,
+        stalled, grace),
+        `title.changed`, `listeners.count` (at most every 5 seconds),
+        `track.started`, `autodj.queue`, `media.ready`, `media.failed`,
+        `media.needs_info`, `library.import`, `library.check` and `error` with a
+        `code` in its data: `no_program`,
+        `start_failed`, `encoder_failed`, `playlist_empty`,
+        `playlist_too_small`. Events of the library belong to no stream, so
+        restricted keys do not receive them.
       x-permission: events:read
       responses:
         "101": { description: Switching to WebSocket }
@@ -619,6 +1298,46 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    LocationId:
+      name: locationId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    FolderId:
+      name: folderId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    MediaId:
+      name: mediaId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    CategoryId:
+      name: categoryId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    PlaylistId:
+      name: playlistId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ItemId:
+      name: itemId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    EntryId:
+      name: entryId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Date:
+      name: date
+      in: path
+      required: true
+      schema: { type: string, format: date }
 
   responses:
     Error:
@@ -626,10 +1345,12 @@ components:
         Error. Codes: `validation_failed` (400), `unauthorized` (401),
         `forbidden` (403), `not_found` (404), `conflict`, `port_in_use`,
         `port_range_exhausted`, `last_admin_key` (409), `method_not_allowed`
-        (405), `no_dj` (409), `too_large` (413), `rate_limited` (429),
-        `internal` (500),
-        `unavailable` (503). Codes are stable, messages follow the system
-        language.
+        (405), `no_dj`, `not_waiting`, `not_playing`, `duplicate`,
+        `location_unavailable`, `read_only`, `not_empty`
+        (409), `length_required` (411), `too_large` (413),
+        `unsupported_format` (415), `rate_limited` (429), `internal` (500),
+        `unavailable`, `busy` (503), `no_space` (507). Codes are stable,
+        messages follow the system language.
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -752,6 +1473,8 @@ components:
         - max_wait_seconds
         - dj_buffer_ms
         - default_bitrate
+        - autodj_enabled
+        - base_playlist_id
         - restart_required
         - created_at
         - updated_at
@@ -766,6 +1489,8 @@ components:
         max_wait_seconds: { type: integer, nullable: true }
         dj_buffer_ms: { type: integer }
         default_bitrate: { type: integer }
+        autodj_enabled: { type: boolean }
+        base_playlist_id: { type: string, format: uuid, nullable: true }
         restart_required: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
@@ -784,6 +1509,12 @@ components:
         max_wait_seconds: { type: integer, minimum: 1, maximum: 86400, nullable: true }
         dj_buffer_ms: { type: integer, minimum: 200, maximum: 10000, default: 2000 }
         default_bitrate: { type: integer, enum: [128, 192, 256, 320], default: 128 }
+        autodj_enabled: { type: boolean, default: false }
+        base_playlist_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: A shared playlist or one of this stream
 
     StreamUpdate:
       type: object
@@ -808,6 +1539,14 @@ components:
           maximum: 10000
           description: Applies from the next DJ connection
         default_bitrate: { type: integer, enum: [128, 192, 256, 320] }
+        autodj_enabled:
+          type: boolean
+          description: Switching off takes effect at the end of the running title
+        base_playlist_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: A shared playlist or one of this stream
 
     StreamStatus:
       type: object
@@ -819,15 +1558,21 @@ components:
           description: The stream is meant to run and is started with the server
         program:
           type: string
-          enum: [offline, silence, dj]
+          enum: [offline, silence, dj, autodj]
         dj:
           type: object
           required: [state]
           properties:
-            state: { type: string, enum: [none, live, grace] }
+            state: { type: string, enum: [none, live, waiting, stalled, grace] }
             id: { type: string, format: uuid }
             display_name: { type: string }
             grace_until: { type: string, format: date-time }
+            on_air_at:
+              type: string
+              format: date-time
+              description: When a waiting DJ is expected on air
+        track: { $ref: "#/components/schemas/Track" }
+        next: { $ref: "#/components/schemas/Track" }
         title: { type: string }
         listeners: { type: integer }
         restart_required: { type: boolean }
@@ -888,6 +1633,21 @@ components:
         - max_encoders
         - max_listeners
         - max_listeners_per_ip
+        - rotation_low_hours
+        - rotation_medium_hours
+        - rotation_high_hours
+        - weight_low
+        - weight_medium
+        - weight_high
+        - artist_distance_minutes
+        - loudness_normalization
+        - loudness_target_lufs
+        - skip_silence
+        - max_upload_mb
+        - history_retention_days
+        - import_interval_minutes
+        - import_batch_size
+        - import_settle_seconds
       properties:
         port_range_min: { type: integer }
         port_range_max: { type: integer }
@@ -896,6 +1656,21 @@ components:
         max_encoders: { type: integer }
         max_listeners: { type: integer }
         max_listeners_per_ip: { type: integer }
+        rotation_low_hours: { type: integer }
+        rotation_medium_hours: { type: integer }
+        rotation_high_hours: { type: integer }
+        weight_low: { type: integer }
+        weight_medium: { type: integer }
+        weight_high: { type: integer }
+        artist_distance_minutes: { type: integer }
+        loudness_normalization: { type: boolean }
+        loudness_target_lufs: { type: integer }
+        skip_silence: { type: boolean }
+        max_upload_mb: { type: integer }
+        history_retention_days: { type: integer }
+        import_interval_minutes: { type: integer }
+        import_batch_size: { type: integer }
+        import_settle_seconds: { type: integer }
 
     SettingsUpdate:
       type: object
@@ -913,6 +1688,43 @@ components:
           description: Encoders running at the same time, over all streams
         max_listeners: { type: integer, minimum: 1, maximum: 1000000 }
         max_listeners_per_ip: { type: integer, minimum: 1, maximum: 1000000 }
+        rotation_low_hours:
+          type: integer
+          minimum: 0
+          maximum: 720
+          description: Hours between two plays of a title with level low
+        rotation_medium_hours: { type: integer, minimum: 0, maximum: 720 }
+        rotation_high_hours: { type: integer, minimum: 0, maximum: 720 }
+        weight_low:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: Chance of an allowed title in the draw
+        weight_medium: { type: integer, minimum: 1, maximum: 100 }
+        weight_high: { type: integer, minimum: 1, maximum: 100 }
+        artist_distance_minutes: { type: integer, minimum: 0, maximum: 10080 }
+        loudness_normalization: { type: boolean }
+        loudness_target_lufs: { type: integer, minimum: -30, maximum: -5 }
+        skip_silence:
+          type: boolean
+          description: Skip silence at the start and end of titles
+        max_upload_mb: { type: integer, minimum: 1, maximum: 102400 }
+        history_retention_days: { type: integer, minimum: 1, maximum: 36500 }
+        import_interval_minutes:
+          type: integer
+          minimum: 0
+          maximum: 1440
+          description: Minutes between two imports, 0 only on request
+        import_batch_size:
+          type: integer
+          minimum: 1
+          maximum: 10000
+          description: Most files one import takes, over all folders
+        import_settle_seconds:
+          type: integer
+          minimum: 1
+          maximum: 3600
+          description: How long a file must stay unchanged before it is imported
 
     TlsInfo:
       type: object
@@ -949,9 +1761,428 @@ components:
       properties:
         type:
           type: string
-          enum: [stream.created, stream.updated, stream.deleted, stream.state, dj.state, title.changed, listeners.count, error]
+          enum:
+            - stream.created
+            - stream.updated
+            - stream.deleted
+            - stream.state
+            - dj.state
+            - title.changed
+            - listeners.count
+            - track.started
+            - autodj.queue
+            - media.ready
+            - media.failed
+            - media.needs_info
+            - library.import
+            - library.check
+            - error
         at: { type: string, format: date-time }
         stream_id: { type: string, format: uuid }
         data:
           type: object
           additionalProperties: true
+
+    Location:
+      type: object
+      required: [id, name, path, reserve_mb, available, free_bytes, total_bytes, media_count, checking, last_check_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        path: { type: string, description: Directory below the media directory }
+        reserve_mb: { type: integer, format: int64 }
+        available: { type: boolean, description: Mounted and reachable }
+        free_bytes: { type: integer, format: int64 }
+        total_bytes: { type: integer, format: int64 }
+        media_count: { type: integer }
+        checking: { type: boolean }
+        last_check_at: { type: string, format: date-time, nullable: true }
+        last_check:
+          type: object
+          additionalProperties: true
+          description: Counts of the last or the running check
+
+    LocationCreate:
+      type: object
+      additionalProperties: false
+      required: [name, path]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        path:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Existing empty directory below the media directory, "." for all of it
+        reserve_mb:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 100000000
+          default: 1024
+          description: Free space uploads must leave untouched
+
+    LocationUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        path: { type: string, minLength: 1, maxLength: 500 }
+        reserve_mb: { type: integer, format: int64, minimum: 0, maximum: 100000000 }
+
+    ImportFolder:
+      type: object
+      required: [id, name, path, type, category_ids, available, importing, last_run_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        path: { type: string, description: Directory below the media directory }
+        type: { $ref: "#/components/schemas/MediaType" }
+        category_ids:
+          type: array
+          items: { type: string, format: uuid }
+        available: { type: boolean, description: Mounted and reachable }
+        importing: { type: boolean, description: An import is running }
+        last_run_at: { type: string, format: date-time, nullable: true }
+        last_result:
+          type: object
+          additionalProperties: true
+          description: Counts of the last run
+
+    ImportFolderCreate:
+      type: object
+      additionalProperties: false
+      required: [name, path]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        path:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Existing writable directory below the media directory
+        type:
+          allOf: [{ $ref: "#/components/schemas/MediaType" }]
+          description: Type of imported titles, music if absent
+        category_ids:
+          type: array
+          maxItems: 100
+          items: { type: string, format: uuid }
+          description: Categories of imported titles
+
+    ImportFolderUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        path: { type: string, minLength: 1, maxLength: 500 }
+        type: { $ref: "#/components/schemas/MediaType" }
+        category_ids:
+          type: array
+          maxItems: 100
+          items: { type: string, format: uuid }
+
+    MediaType:
+      type: string
+      enum: [music, jingle, ad, other]
+
+    MediaState:
+      type: string
+      enum: [pending, ready, needs_info, failed, missing, removed]
+
+    Media:
+      type: object
+      required: [id, location_id, path, size, type, state, title, artist, album, genre, year, duration_ms,
+        start_cut_ms, end_cut_ms, audio_start_ms, audio_end_ms, loudness_lufs, peak_db, error, category_ids,
+        created_at, updated_at, original_name, missing_fields]
+      properties:
+        id: { type: string, format: uuid }
+        location_id: { type: string, format: uuid }
+        path: { type: string }
+        original_name: { type: string, description: Name the file was uploaded or imported with }
+        missing_fields:
+          type: array
+          items: { type: string, enum: [artist] }
+          description: Fields to fill in before the title can be played
+        size: { type: integer, format: int64 }
+        type: { $ref: "#/components/schemas/MediaType" }
+        state: { $ref: "#/components/schemas/MediaState" }
+        title: { type: string }
+        artist: { type: string }
+        album: { type: string }
+        genre: { type: string }
+        year: { type: integer, nullable: true }
+        duration_ms: { type: integer }
+        start_cut_ms: { type: integer, nullable: true }
+        end_cut_ms: { type: integer, nullable: true }
+        audio_start_ms: { type: integer, nullable: true, description: First audible position found }
+        audio_end_ms: { type: integer, nullable: true }
+        loudness_lufs: { type: number, format: double, nullable: true }
+        peak_db: { type: number, format: double, nullable: true }
+        error: { type: string, description: Why the analysis failed }
+        category_ids:
+          type: array
+          items: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    MediaPage:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Media" }
+        total: { type: integer, description: Matching titles over all pages }
+
+    MediaUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title: { type: string, minLength: 1, maxLength: 500 }
+        artist: { type: string, maxLength: 500 }
+        album: { type: string, maxLength: 500 }
+        genre: { type: string, maxLength: 100 }
+        year: { type: integer, minimum: 1, maximum: 9999, nullable: true }
+        type: { $ref: "#/components/schemas/MediaType" }
+        start_cut_ms:
+          type: integer
+          minimum: 0
+          maximum: 86400000
+          nullable: true
+          description: Position where playing starts; null takes the detected one
+        end_cut_ms:
+          type: integer
+          minimum: 1
+          maximum: 86400000
+          nullable: true
+          description: Position where playing ends, from the start of the title
+        category_ids:
+          type: array
+          maxItems: 100
+          items: { type: string, format: uuid }
+
+    RotationLevel:
+      type: string
+      enum: [low, medium, high]
+
+    RotationRange:
+      type: object
+      required: [from, to, level]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date, description: Last day of the range }
+        level: { $ref: "#/components/schemas/RotationLevel" }
+
+    Rotation:
+      type: object
+      required: [level, ranges]
+      properties:
+        level:
+          allOf: [{ $ref: "#/components/schemas/RotationLevel" }]
+          description: Level today (UTC)
+        ranges:
+          type: array
+          items: { $ref: "#/components/schemas/RotationRange" }
+          description: Days that are not low, from today on
+
+    RotationSegment:
+      type: object
+      additionalProperties: false
+      required: [days, level]
+      properties:
+        days: { type: integer, minimum: 1, maximum: 3660 }
+        level: { $ref: "#/components/schemas/RotationLevel" }
+
+    RotationSet:
+      type: object
+      additionalProperties: false
+      required: [segments]
+      properties:
+        start_date: { type: string, format: date, description: Today (UTC) if absent }
+        segments:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/RotationSegment" }
+          description: One after the other; after the last one the title is low again
+
+    RotationBulk:
+      type: object
+      additionalProperties: false
+      required: [media_ids, segments]
+      properties:
+        media_ids:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items: { type: string, format: uuid }
+        start_date: { type: string, format: date }
+        segments:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/RotationSegment" }
+
+    RotationDay:
+      type: object
+      additionalProperties: false
+      required: [level]
+      properties:
+        level: { $ref: "#/components/schemas/RotationLevel" }
+
+    Category:
+      type: object
+      required: [id, name, media_count]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        media_count: { type: integer }
+
+    CategoryWrite:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+
+    CategoryMedia:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        add:
+          type: array
+          maxItems: 1000
+          items: { type: string, format: uuid }
+        remove:
+          type: array
+          maxItems: 1000
+          items: { type: string, format: uuid }
+
+    PlaylistKind:
+      type: string
+      enum: [tracks, categories]
+
+    Playlist:
+      type: object
+      required: [id, name, stream_id, kind, shuffle, category_ids, item_count, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        stream_id: { type: string, format: uuid, nullable: true, description: null = shared by all streams }
+        kind: { $ref: "#/components/schemas/PlaylistKind" }
+        shuffle: { type: boolean }
+        category_ids:
+          type: array
+          items: { type: string, format: uuid }
+        item_count: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    PlaylistEntry:
+      type: object
+      required: [id, media]
+      properties:
+        id: { type: string, format: uuid }
+        media: { $ref: "#/components/schemas/Media" }
+
+    PlaylistDetail:
+      allOf:
+        - $ref: "#/components/schemas/Playlist"
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: "#/components/schemas/PlaylistEntry" }
+
+    PlaylistCreate:
+      type: object
+      additionalProperties: false
+      required: [name, kind]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        kind: { $ref: "#/components/schemas/PlaylistKind" }
+        stream_id: { type: string, format: uuid, nullable: true }
+        shuffle: { type: boolean, default: false, description: Always true for categories }
+        media_ids:
+          type: array
+          maxItems: 2000
+          items: { type: string, format: uuid }
+        category_ids:
+          type: array
+          maxItems: 100
+          items: { type: string, format: uuid }
+
+    PlaylistUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        shuffle: { type: boolean }
+        stream_id: { type: string, format: uuid, nullable: true }
+        category_ids:
+          type: array
+          maxItems: 100
+          items: { type: string, format: uuid }
+
+    PlaylistItems:
+      type: object
+      additionalProperties: false
+      required: [media_ids]
+      properties:
+        media_ids:
+          type: array
+          maxItems: 2000
+          items: { type: string, format: uuid }
+
+    PlaylistInsert:
+      type: object
+      additionalProperties: false
+      required: [media_ids]
+      properties:
+        media_ids:
+          type: array
+          minItems: 1
+          maxItems: 2000
+          items: { type: string, format: uuid }
+        at: { type: integer, minimum: 0, description: Index before which to insert; end if absent }
+
+    Track:
+      type: object
+      required: [media_id, artist, title, duration_ms]
+      properties:
+        media_id: { type: string, format: uuid }
+        artist: { type: string }
+        title: { type: string }
+        duration_ms: { type: integer, format: int64 }
+        position_ms: { type: integer, format: int64, description: Only for the running title }
+
+    QueueEntry:
+      type: object
+      required: [id, media]
+      properties:
+        id: { type: string, format: uuid }
+        media: { $ref: "#/components/schemas/Media" }
+
+    QueueAdd:
+      type: object
+      additionalProperties: false
+      required: [media_id]
+      properties:
+        media_id: { type: string, format: uuid }
+        next: { type: boolean, default: false, description: Put it in front of the queue }
+
+    HistoryEntry:
+      type: object
+      required: [id, media_id, source, artist, title, dj_name, started_at, played_ms]
+      properties:
+        id: { type: integer, format: int64 }
+        media_id: { type: string, format: uuid, nullable: true }
+        source: { type: string, enum: [autodj, queue, dj] }
+        artist: { type: string }
+        title: { type: string }
+        dj_name: { type: string }
+        started_at: { type: string, format: date-time }
+        played_ms: { type: integer }

@@ -23,6 +23,7 @@ import (
 
 	spec "github.com/Daries-info/Tonveil/api"
 	"github.com/Daries-info/Tonveil/pkg/api/auth"
+	"github.com/Daries-info/Tonveil/pkg/library"
 	"github.com/Daries-info/Tonveil/pkg/storage"
 	"github.com/Daries-info/Tonveil/pkg/stream"
 	"github.com/Daries-info/Tonveil/pkg/utils"
@@ -51,7 +52,19 @@ type Runtime interface {
 	// ReconcileDJs applies committed changes of accounts and permissions.
 	ReconcileDJs(ctx context.Context)
 	Disconnect(id uuid.UUID, block time.Duration) bool
+	// Skip ends the title on air; false if the AutoDJ plays none.
+	Skip(id uuid.UUID) bool
+	// OnAir puts the waiting DJ on air; false if none waits.
+	OnAir(id uuid.UUID) bool
 }
+
+// AutoDJ is told when something changed it depends on; autodj.Service
+// implements it.
+type AutoDJ interface{ Changed() }
+
+type noAutoDJ struct{}
+
+func (noAutoDJ) Changed() {}
 
 // idleRuntime stands in when no engine is given: nothing ever runs.
 type idleRuntime struct{}
@@ -73,6 +86,8 @@ func (idleRuntime) ReconcileDJs(context.Context)         {}
 func (idleRuntime) Disconnect(uuid.UUID, time.Duration) bool {
 	return false
 }
+func (idleRuntime) Skip(uuid.UUID) bool  { return false }
+func (idleRuntime) OnAir(uuid.UUID) bool { return false }
 
 // Options configure a Server.
 type Options struct {
@@ -88,6 +103,10 @@ type Options struct {
 	PortFree func(port int) bool
 	// Revalidate is how often open WebSockets are checked again.
 	Revalidate time.Duration
+	// Library manages the titles. Default: one that analyses nothing.
+	Library *library.Library
+	// AutoDJ defaults to none.
+	AutoDJ AutoDJ
 }
 
 // Server is the API server.
@@ -107,6 +126,8 @@ type Server struct {
 	limiter *auth.Limiter
 	hub     *utils.Hub
 	certs   *utils.CertHolder
+	library *library.Library
+	autodj  AutoDJ
 
 	envKeyHash []byte
 
@@ -133,6 +154,8 @@ func New(ctx context.Context, o Options) (*Server, error) {
 		revalidate: o.Revalidate,
 		hub:        o.Hub,
 		certs:      o.Certs,
+		library:    o.Library,
+		autodj:     o.AutoDJ,
 	}
 	if s.hub == nil {
 		s.hub = utils.NewHub()
@@ -148,6 +171,15 @@ func New(ctx context.Context, o Options) (*Server, error) {
 	}
 	if s.runtime == nil {
 		s.runtime = idleRuntime{}
+	}
+	if s.autodj == nil {
+		s.autodj = noAutoDJ{}
+	}
+	if s.library == nil {
+		s.library = library.New(library.Options{
+			Store: s.store, Hub: s.hub, Logger: s.log, Lang: s.lang,
+			MediaDir: o.Config.MediaDir, CacheDir: o.Config.CacheDir,
+		})
 	}
 	if s.portFree == nil {
 		s.portFree = func(port int) bool { return tryListen(o.Config.Bind, port) }
@@ -287,6 +319,9 @@ func (s *Server) trackSocket() bool {
 	s.sockets.Add(1)
 	return true
 }
+
+// changed tells the AutoDJ to choose its next titles again.
+func (s *Server) changed() { s.autodj.Changed() }
 
 // Settings returns the current global settings.
 func (s *Server) Settings() storage.Settings { return *s.settings.Load() }

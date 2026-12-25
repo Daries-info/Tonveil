@@ -7,8 +7,10 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
+	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
 
+	"github.com/Daries-info/Tonveil/pkg/library"
 	"github.com/Daries-info/Tonveil/pkg/storage"
 	"github.com/Daries-info/Tonveil/pkg/utils/i18n"
 )
@@ -29,6 +31,16 @@ const (
 	codeRateLimited    = "rate_limited"
 	codeUnavailable    = "unavailable"
 	codeInternal       = "internal"
+	codeNotWaiting     = "not_waiting"
+	codeNotPlaying     = "not_playing"
+	codeDuplicate      = "duplicate"
+	codeReadOnly       = "read_only"
+	codeNotEmpty       = "not_empty"
+	codeNoLocation     = "location_unavailable"
+	codeLengthRequired = "length_required"
+	codeUnsupported    = "unsupported_format"
+	codeBusy           = "busy"
+	codeNoSpace        = "no_space"
 )
 
 type apiError struct {
@@ -47,6 +59,24 @@ func fail(status int, code string, key i18n.Key, args ...any) *apiError {
 
 func badRequest(key i18n.Key, args ...any) *apiError {
 	return fail(http.StatusBadRequest, codeValidation, key, args...)
+}
+
+// libraryErrors maps the refusals of the library to status and code.
+var libraryErrors = map[library.Code]struct {
+	status int
+	code   string
+}{
+	library.CodeBadPath:     {http.StatusBadRequest, codeValidation},
+	library.CodeUnavailable: {http.StatusConflict, codeNoLocation},
+	library.CodeReadOnly:    {http.StatusConflict, codeReadOnly},
+	library.CodeOverlap:     {http.StatusConflict, codeConflict},
+	library.CodeNoSpace:     {http.StatusInsufficientStorage, codeNoSpace},
+	library.CodeDuplicate:   {http.StatusConflict, codeDuplicate},
+	library.CodeFormat:      {http.StatusUnsupportedMediaType, codeUnsupported},
+	library.CodeTooLarge:    {http.StatusRequestEntityTooLarge, codeTooLarge},
+	library.CodeBusy:        {http.StatusServiceUnavailable, codeBusy},
+	library.CodeIncomplete:  {http.StatusBadRequest, codeValidation},
+	library.CodeNotEmpty:    {http.StatusConflict, codeNotEmpty},
 }
 
 // storageErrors maps the storage errors to status, code and default message.
@@ -72,6 +102,16 @@ func toAPIError(err error) *apiError {
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) {
 		return fail(http.StatusRequestEntityTooLarge, codeTooLarge, i18n.ErrTooLarge)
+	}
+	var refused *library.Error
+	if errors.As(err, &refused) {
+		if m, ok := libraryErrors[refused.Code]; ok {
+			result := fail(m.status, m.code, refused.Key, refused.Args...)
+			if refused.MediaID != uuid.Nil {
+				result.details = map[string]any{"media_id": refused.MediaID}
+			}
+			return result
+		}
 	}
 	for _, m := range storageErrors {
 		if !errors.Is(err, m.err) {

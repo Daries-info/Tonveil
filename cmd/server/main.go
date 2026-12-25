@@ -17,6 +17,8 @@ import (
 
 	"github.com/Daries-info/Tonveil/pkg/api"
 	"github.com/Daries-info/Tonveil/pkg/api/auth"
+	"github.com/Daries-info/Tonveil/pkg/autodj"
+	"github.com/Daries-info/Tonveil/pkg/library"
 	"github.com/Daries-info/Tonveil/pkg/listener"
 	"github.com/Daries-info/Tonveil/pkg/storage"
 	"github.com/Daries-info/Tonveil/pkg/stream"
@@ -97,15 +99,32 @@ func serve(ctx context.Context, store *storage.Store, cfg utils.Config, logger *
 	if err != nil {
 		return err
 	}
+	var dj *autodj.Service
+	titles := library.New(library.Options{
+		Store: store, Hub: hub, Logger: logger, Lang: cfg.Lang,
+		MediaDir: cfg.MediaDir, CacheDir: cfg.CacheDir,
+		OnChange: func() { dj.Changed() },
+	})
+	dj = autodj.New(autodj.Options{Store: store, Files: titles, Hub: hub, Logger: logger, Lang: cfg.Lang})
+	if err := titles.Start(); err != nil {
+		return err
+	}
+	// Runs after the streams ended, which still play from the library.
+	defer titles.Close()
+	go dj.Prune(ctx)
 	engine := stream.New(stream.Options{
 		Store: store, Hub: hub, Lang: cfg.Lang, Logger: logger, Bind: cfg.Bind, Settings: settings,
+		AutoDJ:   dj,
 		DJ:       djs.Serve,
 		Listener: listener.New(listener.Options{Certs: certs, Lang: cfg.Lang, Logger: logger}).Serve,
 	})
 	// Streams end before the database closes; whether they run is kept.
 	defer engine.Close()
 
-	server, err = api.New(ctx, api.Options{Store: store, Config: cfg, Logger: logger, Runtime: engine, Hub: hub, Certs: certs})
+	server, err = api.New(ctx, api.Options{
+		Store: store, Config: cfg, Logger: logger, Runtime: engine, Hub: hub, Certs: certs,
+		Library: titles, AutoDJ: dj,
+	})
 	if err != nil {
 		return err
 	}

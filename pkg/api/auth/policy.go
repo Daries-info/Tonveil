@@ -28,8 +28,15 @@ type Policy struct {
 	roles map[string][]string
 }
 
-// Restricted keys may use these operations too; the answer is filtered.
-var filteredForRestricted = []string{"getMe", "listStreams", "subscribeEvents"}
+// Restricted keys may use these operations too: the answer is filtered, or the
+// data is shared by all streams and only read, or the handler checks the stream
+// of the playlist itself.
+var filteredForRestricted = []string{
+	"getMe", "listStreams", "subscribeEvents",
+	"listMedia", "getMedia", "getRotation", "listCategories",
+	"listPlaylists", "getPlaylist", "createPlaylist", "updatePlaylist", "deletePlaylist",
+	"replacePlaylistItems", "addPlaylistItems", "removePlaylistItem",
+}
 
 // LoadPolicy reads the rules from the API description. A non-public operation
 // without x-permission is an error.

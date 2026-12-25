@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
@@ -25,6 +26,8 @@ func (s *Server) toStream(st storage.Stream) Stream {
 		MaxWaitSeconds:  nullableOf(st.MaxWaitSeconds),
 		DjBufferMs:      st.DJBufferMS,
 		DefaultBitrate:  st.DefaultBitrate,
+		AutodjEnabled:   st.AutoDJEnabled,
+		BasePlaylistId:  nullableOf(st.BasePlaylistID),
 		RestartRequired: s.runtime.RestartRequired(st),
 		CreatedAt:       st.CreatedAt.UTC(),
 		UpdatedAt:       st.UpdatedAt.UTC(),
@@ -36,6 +39,19 @@ func checkTimezone(name string) error {
 		return badRequest(i18n.ErrTimezone, name)
 	}
 	return nil
+}
+
+// checkBase refuses a base playlist the stream may not use. Unknown and
+// foreign playlists get the same answer.
+func checkBase(ctx context.Context, q storage.Queries, stream uuid.UUID, playlist *uuid.UUID) error {
+	if playlist == nil {
+		return nil
+	}
+	p, err := q.LockPlaylist(ctx, *playlist)
+	if errors.Is(err, storage.ErrNotFound) || (err == nil && p.StreamID != nil && *p.StreamID != stream) {
+		return fail(http.StatusConflict, codeConflict, i18n.ErrPlaylistForStream)
+	}
+	return err
 }
 
 // portRequest reads the current port range inside the transaction. Ports the
@@ -95,14 +111,13 @@ func (s *Server) CreateStream(c echo.Context) error {
 		GraceSeconds:   valueOr(req.GraceSeconds, 60),
 		DJBufferMS:     valueOr(req.DjBufferMs, 2000),
 		DefaultBitrate: 128,
+		AutoDJEnabled:  valueOr(req.AutodjEnabled, false),
+		BasePlaylistID: pointerOf(req.BasePlaylistId),
 	}
 	if req.DefaultBitrate != nil {
 		st.DefaultBitrate = int(*req.DefaultBitrate)
 	}
-	if req.MaxWaitSeconds.IsSpecified() && !req.MaxWaitSeconds.IsNull() {
-		v := req.MaxWaitSeconds.MustGet()
-		st.MaxWaitSeconds = &v
-	}
+	st.MaxWaitSeconds = pointerOf(req.MaxWaitSeconds)
 	if err := checkTimezone(st.Timezone); err != nil {
 		return err
 	}
@@ -115,6 +130,10 @@ func (s *Server) CreateStream(c echo.Context) error {
 			return err
 		}
 		ports.DJ, ports.Listener = valueOr(req.DjPort, 0), valueOr(req.ListenerPort, 0)
+		// A new stream owns no playlists yet, so only shared ones pass.
+		if err := checkBase(ctx, q, uuid.Nil, st.BasePlaylistID); err != nil {
+			return err
+		}
 		if created, err = q.CreateStream(ctx, st, ports); err != nil {
 			return err
 		}
@@ -165,10 +184,13 @@ func (s *Server) UpdateStream(c echo.Context, streamID StreamId) error {
 			next.DefaultBitrate = int(*req.DefaultBitrate)
 		}
 		if req.MaxWaitSeconds.IsSpecified() {
-			next.MaxWaitSeconds = nil
-			if !req.MaxWaitSeconds.IsNull() {
-				v := req.MaxWaitSeconds.MustGet()
-				next.MaxWaitSeconds = &v
+			next.MaxWaitSeconds = pointerOf(req.MaxWaitSeconds)
+		}
+		next.AutoDJEnabled = valueOr(req.AutodjEnabled, old.AutoDJEnabled)
+		if req.BasePlaylistId.IsSpecified() {
+			next.BasePlaylistID = pointerOf(req.BasePlaylistId)
+			if err := checkBase(ctx, q, streamID, next.BasePlaylistID); err != nil {
+				return err
 			}
 		}
 		ports, err := s.portRequest(ctx, q, streamID)
@@ -188,6 +210,7 @@ func (s *Server) UpdateStream(c echo.Context, streamID StreamId) error {
 	}
 	if len(changes) > 0 {
 		s.runtime.Reconcile(ctx, streamID)
+		s.changed()
 		s.publishStream("stream.updated", streamID, map[string]any{"name": updated.Name})
 	}
 	return c.JSON(http.StatusOK, s.toStream(updated))

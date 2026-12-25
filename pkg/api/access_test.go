@@ -53,6 +53,60 @@ var expected = map[string][]string{
 	"setTls":          adminsOnly,
 	"listAudit":       adminsOnly,
 	"subscribeEvents": everyRole,
+
+	"listLocations":  adminsOnly,
+	"createLocation": adminsOnly,
+	"updateLocation": adminsOnly,
+	"deleteLocation": adminsOnly,
+	"checkLocation":  adminsOnly,
+
+	"listImportFolders":  adminsOnly,
+	"createImportFolder": adminsOnly,
+	"updateImportFolder": adminsOnly,
+	"deleteImportFolder": adminsOnly,
+	"runImport":          adminsOnly,
+
+	"listMedia":       everyRole,
+	"getMedia":        everyRole,
+	"getRotation":     everyRole,
+	"listCategories":  everyRole,
+	"uploadMedia":     managers,
+	"updateMedia":     managers,
+	"deleteMedia":     managers,
+	"restoreMedia":    managers,
+	"setRotation":     managers,
+	"setRotationDay":  managers,
+	"setRotationBulk": managers,
+	"createCategory":  managers,
+	"updateCategory":  managers,
+	"deleteCategory":  managers,
+	"assignCategory":  managers,
+
+	"listPlaylists":        everyRole,
+	"getPlaylist":          everyRole,
+	"createPlaylist":       managers,
+	"updatePlaylist":       managers,
+	"deletePlaylist":       managers,
+	"replacePlaylistItems": managers,
+	"addPlaylistItems":     managers,
+	"removePlaylistItem":   managers,
+
+	"listQueue":       everyRole,
+	"addToQueue":      controllers,
+	"removeFromQueue": controllers,
+	"skipTrack":       controllers,
+	"putDjOnAir":      controllers,
+	"getHistory":      everyRole,
+}
+
+// restrictedMayCall are the operations without a stream in their path that a
+// key restricted to some streams may still call. The playlist operations check
+// the stream of the playlist themselves; TestRestrictedPlaylists covers each.
+var restrictedMayCall = []string{
+	"getMe", "listStreams", "subscribeEvents",
+	"listMedia", "getMedia", "getRotation", "listCategories",
+	"listPlaylists", "getPlaylist", "createPlaylist", "updatePlaylist", "deletePlaylist",
+	"replacePlaylistItems", "addPlaylistItems", "removePlaylistItem",
 }
 
 var publicOperations = []string{"getHealth", "getOpenapi"}
@@ -84,6 +138,14 @@ func (o operation) request(streamID string) (method, path string, body any) {
 		"{streamId}", streamID,
 		"{keyId}", uuid.NewString(),
 		"{djId}", uuid.NewString(),
+		"{locationId}", uuid.NewString(),
+		"{folderId}", uuid.NewString(),
+		"{mediaId}", uuid.NewString(),
+		"{categoryId}", uuid.NewString(),
+		"{playlistId}", uuid.NewString(),
+		"{itemId}", uuid.NewString(),
+		"{entryId}", uuid.NewString(),
+		"{date}", "2030-01-01",
 	).Replace(o.path)
 	if o.method == "POST" || o.method == "PATCH" || o.id == "setTls" {
 		body = "{}"
@@ -174,7 +236,7 @@ func TestRestrictedKey(t *testing.T) {
 				// a server error fails here too
 				t.Errorf("%s on a foreign stream: %d, want 404", op.id, r.status)
 			}
-		case slices.Contains([]string{"getMe", "listStreams", "subscribeEvents"}, op.id):
+		case slices.Contains(restrictedMayCall, op.id):
 		default:
 			method, path, body := op.request(own)
 			if r := s.do(method, path, key, body); r.status != 403 {

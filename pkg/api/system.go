@@ -53,6 +53,21 @@ func toSettings(v storage.Settings) Settings {
 		MaxEncoders:              v.MaxEncoders,
 		MaxListeners:             v.MaxListeners,
 		MaxListenersPerIp:        v.MaxListenersPerIP,
+		RotationLowHours:         v.RotationLowHours,
+		RotationMediumHours:      v.RotationMediumHours,
+		RotationHighHours:        v.RotationHighHours,
+		WeightLow:                v.WeightLow,
+		WeightMedium:             v.WeightMedium,
+		WeightHigh:               v.WeightHigh,
+		ArtistDistanceMinutes:    v.ArtistDistanceMinutes,
+		LoudnessNormalization:    v.LoudnessNormalization,
+		LoudnessTargetLufs:       v.LoudnessTargetLUFS,
+		SkipSilence:              v.SkipSilence,
+		MaxUploadMb:              v.MaxUploadMB,
+		HistoryRetentionDays:     v.HistoryRetentionDays,
+		ImportIntervalMinutes:    v.ImportIntervalMinutes,
+		ImportBatchSize:          v.ImportBatchSize,
+		ImportSettleSeconds:      v.ImportSettleSeconds,
 	}
 }
 
@@ -87,6 +102,21 @@ func (s *Server) UpdateSettings(c echo.Context) error {
 			MaxEncoders:              valueOr(req.MaxEncoders, old.MaxEncoders),
 			MaxListeners:             valueOr(req.MaxListeners, old.MaxListeners),
 			MaxListenersPerIP:        valueOr(req.MaxListenersPerIp, old.MaxListenersPerIP),
+			RotationLowHours:         valueOr(req.RotationLowHours, old.RotationLowHours),
+			RotationMediumHours:      valueOr(req.RotationMediumHours, old.RotationMediumHours),
+			RotationHighHours:        valueOr(req.RotationHighHours, old.RotationHighHours),
+			WeightLow:                valueOr(req.WeightLow, old.WeightLow),
+			WeightMedium:             valueOr(req.WeightMedium, old.WeightMedium),
+			WeightHigh:               valueOr(req.WeightHigh, old.WeightHigh),
+			ArtistDistanceMinutes:    valueOr(req.ArtistDistanceMinutes, old.ArtistDistanceMinutes),
+			LoudnessNormalization:    valueOr(req.LoudnessNormalization, old.LoudnessNormalization),
+			LoudnessTargetLUFS:       valueOr(req.LoudnessTargetLufs, old.LoudnessTargetLUFS),
+			SkipSilence:              valueOr(req.SkipSilence, old.SkipSilence),
+			MaxUploadMB:              valueOr(req.MaxUploadMb, old.MaxUploadMB),
+			HistoryRetentionDays:     valueOr(req.HistoryRetentionDays, old.HistoryRetentionDays),
+			ImportIntervalMinutes:    valueOr(req.ImportIntervalMinutes, old.ImportIntervalMinutes),
+			ImportBatchSize:          valueOr(req.ImportBatchSize, old.ImportBatchSize),
+			ImportSettleSeconds:      valueOr(req.ImportSettleSeconds, old.ImportSettleSeconds),
 		}
 		if next.PortRangeMin >= next.PortRangeMax {
 			return badRequest(i18n.ErrPortRangeOrder)
@@ -104,6 +134,7 @@ func (s *Server) UpdateSettings(c echo.Context) error {
 		return err
 	}
 	s.settings.Store(&next)
+	s.changed()
 	return c.JSON(http.StatusOK, toSettings(next))
 }
 

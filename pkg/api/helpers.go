@@ -47,6 +47,15 @@ func nullableOf[T any](p *T) nullable.Nullable[T] {
 	return nullable.NewNullableWithValue(*p)
 }
 
+// pointerOf turns "absent" and "null" into nil.
+func pointerOf[T any](n nullable.Nullable[T]) *T {
+	if !n.IsSpecified() || n.IsNull() {
+		return nil
+	}
+	v := n.MustGet()
+	return &v
+}
+
 func utc(p *time.Time) *time.Time {
 	if p == nil {
 		return nil

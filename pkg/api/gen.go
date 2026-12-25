@@ -16,24 +16,43 @@ import (
 
 // Defines values for EventType.
 const (
+	EventTypeAutodjQueue    EventType = "autodj.queue"
 	EventTypeDjState        EventType = "dj.state"
 	EventTypeError          EventType = "error"
+	EventTypeLibraryCheck   EventType = "library.check"
+	EventTypeLibraryImport  EventType = "library.import"
 	EventTypeListenersCount EventType = "listeners.count"
+	EventTypeMediaFailed    EventType = "media.failed"
+	EventTypeMediaNeedsInfo EventType = "media.needs_info"
+	EventTypeMediaReady     EventType = "media.ready"
 	EventTypeStreamCreated  EventType = "stream.created"
 	EventTypeStreamDeleted  EventType = "stream.deleted"
 	EventTypeStreamState    EventType = "stream.state"
 	EventTypeStreamUpdated  EventType = "stream.updated"
 	EventTypeTitleChanged   EventType = "title.changed"
+	EventTypeTrackStarted   EventType = "track.started"
 )
 
 // Valid indicates whether the value is a known member of the EventType enum.
 func (e EventType) Valid() bool {
 	switch e {
+	case EventTypeAutodjQueue:
+		return true
 	case EventTypeDjState:
 		return true
 	case EventTypeError:
 		return true
+	case EventTypeLibraryCheck:
+		return true
+	case EventTypeLibraryImport:
+		return true
 	case EventTypeListenersCount:
+		return true
+	case EventTypeMediaFailed:
+		return true
+	case EventTypeMediaNeedsInfo:
+		return true
+	case EventTypeMediaReady:
 		return true
 	case EventTypeStreamCreated:
 		return true
@@ -44,6 +63,116 @@ func (e EventType) Valid() bool {
 	case EventTypeStreamUpdated:
 		return true
 	case EventTypeTitleChanged:
+		return true
+	case EventTypeTrackStarted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HistoryEntrySource.
+const (
+	HistoryEntrySourceAutodj HistoryEntrySource = "autodj"
+	HistoryEntrySourceDj     HistoryEntrySource = "dj"
+	HistoryEntrySourceQueue  HistoryEntrySource = "queue"
+)
+
+// Valid indicates whether the value is a known member of the HistoryEntrySource enum.
+func (e HistoryEntrySource) Valid() bool {
+	switch e {
+	case HistoryEntrySourceAutodj:
+		return true
+	case HistoryEntrySourceDj:
+		return true
+	case HistoryEntrySourceQueue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MediaMissingFields.
+const (
+	Artist MediaMissingFields = "artist"
+)
+
+// Valid indicates whether the value is a known member of the MediaMissingFields enum.
+func (e MediaMissingFields) Valid() bool {
+	switch e {
+	case Artist:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MediaState.
+const (
+	Failed    MediaState = "failed"
+	Missing   MediaState = "missing"
+	NeedsInfo MediaState = "needs_info"
+	Pending   MediaState = "pending"
+	Ready     MediaState = "ready"
+	Removed   MediaState = "removed"
+)
+
+// Valid indicates whether the value is a known member of the MediaState enum.
+func (e MediaState) Valid() bool {
+	switch e {
+	case Failed:
+		return true
+	case Missing:
+		return true
+	case NeedsInfo:
+		return true
+	case Pending:
+		return true
+	case Ready:
+		return true
+	case Removed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MediaType.
+const (
+	Ad     MediaType = "ad"
+	Jingle MediaType = "jingle"
+	Music  MediaType = "music"
+	Other  MediaType = "other"
+)
+
+// Valid indicates whether the value is a known member of the MediaType enum.
+func (e MediaType) Valid() bool {
+	switch e {
+	case Ad:
+		return true
+	case Jingle:
+		return true
+	case Music:
+		return true
+	case Other:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PlaylistKind.
+const (
+	Categories PlaylistKind = "categories"
+	Tracks     PlaylistKind = "tracks"
+)
+
+// Valid indicates whether the value is a known member of the PlaylistKind enum.
+func (e PlaylistKind) Valid() bool {
+	switch e {
+	case Categories:
+		return true
+	case Tracks:
 		return true
 	default:
 		return false
@@ -68,6 +197,27 @@ func (e Role) Valid() bool {
 	case Operator:
 		return true
 	case Viewer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RotationLevel.
+const (
+	High   RotationLevel = "high"
+	Low    RotationLevel = "low"
+	Medium RotationLevel = "medium"
+)
+
+// Valid indicates whether the value is a known member of the RotationLevel enum.
+func (e RotationLevel) Valid() bool {
+	switch e {
+	case High:
+		return true
+	case Low:
+		return true
+	case Medium:
 		return true
 	default:
 		return false
@@ -100,9 +250,11 @@ func (e StreamCreateDefaultBitrate) Valid() bool {
 
 // Defines values for StreamStatusDjState.
 const (
-	Grace StreamStatusDjState = "grace"
-	Live  StreamStatusDjState = "live"
-	None  StreamStatusDjState = "none"
+	Grace   StreamStatusDjState = "grace"
+	Live    StreamStatusDjState = "live"
+	None    StreamStatusDjState = "none"
+	Stalled StreamStatusDjState = "stalled"
+	Waiting StreamStatusDjState = "waiting"
 )
 
 // Valid indicates whether the value is a known member of the StreamStatusDjState enum.
@@ -114,6 +266,10 @@ func (e StreamStatusDjState) Valid() bool {
 		return true
 	case None:
 		return true
+	case Stalled:
+		return true
+	case Waiting:
+		return true
 	default:
 		return false
 	}
@@ -121,6 +277,7 @@ func (e StreamStatusDjState) Valid() bool {
 
 // Defines values for StreamStatusProgram.
 const (
+	StreamStatusProgramAutodj  StreamStatusProgram = "autodj"
 	StreamStatusProgramDj      StreamStatusProgram = "dj"
 	StreamStatusProgramOffline StreamStatusProgram = "offline"
 	StreamStatusProgramSilence StreamStatusProgram = "silence"
@@ -129,6 +286,8 @@ const (
 // Valid indicates whether the value is a known member of the StreamStatusProgram enum.
 func (e StreamStatusProgram) Valid() bool {
 	switch e {
+	case StreamStatusProgramAutodj:
+		return true
 	case StreamStatusProgramDj:
 		return true
 	case StreamStatusProgramOffline:
@@ -237,6 +396,24 @@ type AuditEntry struct {
 	ResourceType string         `json:"resource_type"`
 }
 
+// Category defines model for Category.
+type Category struct {
+	Id         openapi_types.UUID `json:"id"`
+	MediaCount int                `json:"media_count"`
+	Name       string             `json:"name"`
+}
+
+// CategoryMedia defines model for CategoryMedia.
+type CategoryMedia struct {
+	Add    *[]openapi_types.UUID `json:"add,omitempty"`
+	Remove *[]openapi_types.UUID `json:"remove,omitempty"`
+}
+
+// CategoryWrite defines model for CategoryWrite.
+type CategoryWrite struct {
+	Name string `json:"name"`
+}
+
 // Dj defines model for Dj.
 type Dj struct {
 	CreatedAt   time.Time          `json:"created_at"`
@@ -291,6 +468,21 @@ type Event struct {
 // EventType defines model for Event.Type.
 type EventType string
 
+// HistoryEntry defines model for HistoryEntry.
+type HistoryEntry struct {
+	Artist    string                                `json:"artist"`
+	DjName    string                                `json:"dj_name"`
+	Id        int64                                 `json:"id"`
+	MediaId   nullable.Nullable[openapi_types.UUID] `json:"media_id"`
+	PlayedMs  int                                   `json:"played_ms"`
+	Source    HistoryEntrySource                    `json:"source"`
+	StartedAt time.Time                             `json:"started_at"`
+	Title     string                                `json:"title"`
+}
+
+// HistoryEntrySource defines model for HistoryEntry.Source.
+type HistoryEntrySource string
+
 // Identity defines model for Identity.
 type Identity struct {
 	AllStreams bool `json:"all_streams"`
@@ -303,61 +495,392 @@ type Identity struct {
 	StreamIds   []openapi_types.UUID `json:"stream_ids"`
 }
 
+// ImportFolder defines model for ImportFolder.
+type ImportFolder struct {
+	// Available Mounted and reachable
+	Available   bool                 `json:"available"`
+	CategoryIds []openapi_types.UUID `json:"category_ids"`
+	Id          openapi_types.UUID   `json:"id"`
+
+	// Importing An import is running
+	Importing bool `json:"importing"`
+
+	// LastResult Counts of the last run
+	LastResult *map[string]any              `json:"last_result,omitempty"`
+	LastRunAt  nullable.Nullable[time.Time] `json:"last_run_at"`
+	Name       string                       `json:"name"`
+
+	// Path Directory below the media directory
+	Path string    `json:"path"`
+	Type MediaType `json:"type"`
+}
+
+// ImportFolderCreate defines model for ImportFolderCreate.
+type ImportFolderCreate struct {
+	// CategoryIds Categories of imported titles
+	CategoryIds *[]openapi_types.UUID `json:"category_ids,omitempty"`
+	Name        string                `json:"name"`
+
+	// Path Existing writable directory below the media directory
+	Path string `json:"path"`
+
+	// Type Type of imported titles, music if absent
+	Type *MediaType `json:"type,omitempty"`
+}
+
+// ImportFolderUpdate defines model for ImportFolderUpdate.
+type ImportFolderUpdate struct {
+	CategoryIds *[]openapi_types.UUID `json:"category_ids,omitempty"`
+	Name        *string               `json:"name,omitempty"`
+	Path        *string               `json:"path,omitempty"`
+	Type        *MediaType            `json:"type,omitempty"`
+}
+
+// Location defines model for Location.
+type Location struct {
+	// Available Mounted and reachable
+	Available bool               `json:"available"`
+	Checking  bool               `json:"checking"`
+	FreeBytes int64              `json:"free_bytes"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// LastCheck Counts of the last or the running check
+	LastCheck   *map[string]any              `json:"last_check,omitempty"`
+	LastCheckAt nullable.Nullable[time.Time] `json:"last_check_at"`
+	MediaCount  int                          `json:"media_count"`
+	Name        string                       `json:"name"`
+
+	// Path Directory below the media directory
+	Path       string `json:"path"`
+	ReserveMb  int64  `json:"reserve_mb"`
+	TotalBytes int64  `json:"total_bytes"`
+}
+
+// LocationCreate defines model for LocationCreate.
+type LocationCreate struct {
+	Name string `json:"name"`
+
+	// Path Existing empty directory below the media directory, "." for all of it
+	Path string `json:"path"`
+
+	// ReserveMb Free space uploads must leave untouched
+	ReserveMb *int64 `json:"reserve_mb,omitempty"`
+}
+
+// LocationUpdate defines model for LocationUpdate.
+type LocationUpdate struct {
+	Name      *string `json:"name,omitempty"`
+	Path      *string `json:"path,omitempty"`
+	ReserveMb *int64  `json:"reserve_mb,omitempty"`
+}
+
+// Media defines model for Media.
+type Media struct {
+	Album      string                 `json:"album"`
+	Artist     string                 `json:"artist"`
+	AudioEndMs nullable.Nullable[int] `json:"audio_end_ms"`
+
+	// AudioStartMs First audible position found
+	AudioStartMs nullable.Nullable[int] `json:"audio_start_ms"`
+	CategoryIds  []openapi_types.UUID   `json:"category_ids"`
+	CreatedAt    time.Time              `json:"created_at"`
+	DurationMs   int                    `json:"duration_ms"`
+	EndCutMs     nullable.Nullable[int] `json:"end_cut_ms"`
+
+	// Error Why the analysis failed
+	Error        string                     `json:"error"`
+	Genre        string                     `json:"genre"`
+	Id           openapi_types.UUID         `json:"id"`
+	LocationId   openapi_types.UUID         `json:"location_id"`
+	LoudnessLufs nullable.Nullable[float64] `json:"loudness_lufs"`
+
+	// MissingFields Fields to fill in before the title can be played
+	MissingFields []MediaMissingFields `json:"missing_fields"`
+
+	// OriginalName Name the file was uploaded or imported with
+	OriginalName string                     `json:"original_name"`
+	Path         string                     `json:"path"`
+	PeakDb       nullable.Nullable[float64] `json:"peak_db"`
+	Size         int64                      `json:"size"`
+	StartCutMs   nullable.Nullable[int]     `json:"start_cut_ms"`
+	State        MediaState                 `json:"state"`
+	Title        string                     `json:"title"`
+	Type         MediaType                  `json:"type"`
+	UpdatedAt    time.Time                  `json:"updated_at"`
+	Year         nullable.Nullable[int]     `json:"year"`
+}
+
+// MediaMissingFields defines model for Media.MissingFields.
+type MediaMissingFields string
+
+// MediaPage defines model for MediaPage.
+type MediaPage struct {
+	Items []Media `json:"items"`
+
+	// Total Matching titles over all pages
+	Total int `json:"total"`
+}
+
+// MediaState defines model for MediaState.
+type MediaState string
+
+// MediaType defines model for MediaType.
+type MediaType string
+
+// MediaUpdate defines model for MediaUpdate.
+type MediaUpdate struct {
+	Album       *string               `json:"album,omitempty"`
+	Artist      *string               `json:"artist,omitempty"`
+	CategoryIds *[]openapi_types.UUID `json:"category_ids,omitempty"`
+
+	// EndCutMs Position where playing ends, from the start of the title
+	EndCutMs nullable.Nullable[int] `json:"end_cut_ms,omitempty"`
+	Genre    *string                `json:"genre,omitempty"`
+
+	// StartCutMs Position where playing starts; null takes the detected one
+	StartCutMs nullable.Nullable[int] `json:"start_cut_ms,omitempty"`
+	Title      *string                `json:"title,omitempty"`
+	Type       *MediaType             `json:"type,omitempty"`
+	Year       nullable.Nullable[int] `json:"year,omitempty"`
+}
+
+// Playlist defines model for Playlist.
+type Playlist struct {
+	CategoryIds []openapi_types.UUID `json:"category_ids"`
+	CreatedAt   time.Time            `json:"created_at"`
+	Id          openapi_types.UUID   `json:"id"`
+	ItemCount   int                  `json:"item_count"`
+	Kind        PlaylistKind         `json:"kind"`
+	Name        string               `json:"name"`
+	Shuffle     bool                 `json:"shuffle"`
+
+	// StreamId null = shared by all streams
+	StreamId  nullable.Nullable[openapi_types.UUID] `json:"stream_id"`
+	UpdatedAt time.Time                             `json:"updated_at"`
+}
+
+// PlaylistCreate defines model for PlaylistCreate.
+type PlaylistCreate struct {
+	CategoryIds *[]openapi_types.UUID `json:"category_ids,omitempty"`
+	Kind        PlaylistKind          `json:"kind"`
+	MediaIds    *[]openapi_types.UUID `json:"media_ids,omitempty"`
+	Name        string                `json:"name"`
+
+	// Shuffle Always true for categories
+	Shuffle  *bool                                 `json:"shuffle,omitempty"`
+	StreamId nullable.Nullable[openapi_types.UUID] `json:"stream_id,omitempty"`
+}
+
+// PlaylistDetail defines model for PlaylistDetail.
+type PlaylistDetail struct {
+	CategoryIds []openapi_types.UUID `json:"category_ids"`
+	CreatedAt   time.Time            `json:"created_at"`
+	Id          openapi_types.UUID   `json:"id"`
+	ItemCount   int                  `json:"item_count"`
+	Items       []PlaylistEntry      `json:"items"`
+	Kind        PlaylistKind         `json:"kind"`
+	Name        string               `json:"name"`
+	Shuffle     bool                 `json:"shuffle"`
+
+	// StreamId null = shared by all streams
+	StreamId  nullable.Nullable[openapi_types.UUID] `json:"stream_id"`
+	UpdatedAt time.Time                             `json:"updated_at"`
+}
+
+// PlaylistEntry defines model for PlaylistEntry.
+type PlaylistEntry struct {
+	Id    openapi_types.UUID `json:"id"`
+	Media Media              `json:"media"`
+}
+
+// PlaylistInsert defines model for PlaylistInsert.
+type PlaylistInsert struct {
+	// At Index before which to insert; end if absent
+	At       *int                 `json:"at,omitempty"`
+	MediaIds []openapi_types.UUID `json:"media_ids"`
+}
+
+// PlaylistItems defines model for PlaylistItems.
+type PlaylistItems struct {
+	MediaIds []openapi_types.UUID `json:"media_ids"`
+}
+
+// PlaylistKind defines model for PlaylistKind.
+type PlaylistKind string
+
+// PlaylistUpdate defines model for PlaylistUpdate.
+type PlaylistUpdate struct {
+	CategoryIds *[]openapi_types.UUID                 `json:"category_ids,omitempty"`
+	Name        *string                               `json:"name,omitempty"`
+	Shuffle     *bool                                 `json:"shuffle,omitempty"`
+	StreamId    nullable.Nullable[openapi_types.UUID] `json:"stream_id,omitempty"`
+}
+
+// QueueAdd defines model for QueueAdd.
+type QueueAdd struct {
+	MediaId openapi_types.UUID `json:"media_id"`
+
+	// Next Put it in front of the queue
+	Next *bool `json:"next,omitempty"`
+}
+
+// QueueEntry defines model for QueueEntry.
+type QueueEntry struct {
+	Id    openapi_types.UUID `json:"id"`
+	Media Media              `json:"media"`
+}
+
 // Role defines model for Role.
 type Role string
 
+// Rotation defines model for Rotation.
+type Rotation struct {
+	// Level Level today (UTC)
+	Level RotationLevel `json:"level"`
+
+	// Ranges Days that are not low, from today on
+	Ranges []RotationRange `json:"ranges"`
+}
+
+// RotationBulk defines model for RotationBulk.
+type RotationBulk struct {
+	MediaIds  []openapi_types.UUID `json:"media_ids"`
+	Segments  []RotationSegment    `json:"segments"`
+	StartDate *openapi_types.Date  `json:"start_date,omitempty"`
+}
+
+// RotationDay defines model for RotationDay.
+type RotationDay struct {
+	Level RotationLevel `json:"level"`
+}
+
+// RotationLevel defines model for RotationLevel.
+type RotationLevel string
+
+// RotationRange defines model for RotationRange.
+type RotationRange struct {
+	From  openapi_types.Date `json:"from"`
+	Level RotationLevel      `json:"level"`
+
+	// To Last day of the range
+	To openapi_types.Date `json:"to"`
+}
+
+// RotationSegment defines model for RotationSegment.
+type RotationSegment struct {
+	Days  int           `json:"days"`
+	Level RotationLevel `json:"level"`
+}
+
+// RotationSet defines model for RotationSet.
+type RotationSet struct {
+	// Segments One after the other; after the last one the title is low again
+	Segments []RotationSegment `json:"segments"`
+
+	// StartDate Today (UTC) if absent
+	StartDate *openapi_types.Date `json:"start_date,omitempty"`
+}
+
 // Settings defines model for Settings.
 type Settings struct {
-	AuthFailureLimit         int `json:"auth_failure_limit"`
-	AuthFailureWindowSeconds int `json:"auth_failure_window_seconds"`
-	MaxEncoders              int `json:"max_encoders"`
-	MaxListeners             int `json:"max_listeners"`
-	MaxListenersPerIp        int `json:"max_listeners_per_ip"`
-	PortRangeMax             int `json:"port_range_max"`
-	PortRangeMin             int `json:"port_range_min"`
+	ArtistDistanceMinutes    int  `json:"artist_distance_minutes"`
+	AuthFailureLimit         int  `json:"auth_failure_limit"`
+	AuthFailureWindowSeconds int  `json:"auth_failure_window_seconds"`
+	HistoryRetentionDays     int  `json:"history_retention_days"`
+	ImportBatchSize          int  `json:"import_batch_size"`
+	ImportIntervalMinutes    int  `json:"import_interval_minutes"`
+	ImportSettleSeconds      int  `json:"import_settle_seconds"`
+	LoudnessNormalization    bool `json:"loudness_normalization"`
+	LoudnessTargetLufs       int  `json:"loudness_target_lufs"`
+	MaxEncoders              int  `json:"max_encoders"`
+	MaxListeners             int  `json:"max_listeners"`
+	MaxListenersPerIp        int  `json:"max_listeners_per_ip"`
+	MaxUploadMb              int  `json:"max_upload_mb"`
+	PortRangeMax             int  `json:"port_range_max"`
+	PortRangeMin             int  `json:"port_range_min"`
+	RotationHighHours        int  `json:"rotation_high_hours"`
+	RotationLowHours         int  `json:"rotation_low_hours"`
+	RotationMediumHours      int  `json:"rotation_medium_hours"`
+	SkipSilence              bool `json:"skip_silence"`
+	WeightHigh               int  `json:"weight_high"`
+	WeightLow                int  `json:"weight_low"`
+	WeightMedium             int  `json:"weight_medium"`
 }
 
 // SettingsUpdate defines model for SettingsUpdate.
 type SettingsUpdate struct {
+	ArtistDistanceMinutes    *int `json:"artist_distance_minutes,omitempty"`
 	AuthFailureLimit         *int `json:"auth_failure_limit,omitempty"`
 	AuthFailureWindowSeconds *int `json:"auth_failure_window_seconds,omitempty"`
+	HistoryRetentionDays     *int `json:"history_retention_days,omitempty"`
+
+	// ImportBatchSize Most files one import takes, over all folders
+	ImportBatchSize *int `json:"import_batch_size,omitempty"`
+
+	// ImportIntervalMinutes Minutes between two imports, 0 only on request
+	ImportIntervalMinutes *int `json:"import_interval_minutes,omitempty"`
+
+	// ImportSettleSeconds How long a file must stay unchanged before it is imported
+	ImportSettleSeconds   *int  `json:"import_settle_seconds,omitempty"`
+	LoudnessNormalization *bool `json:"loudness_normalization,omitempty"`
+	LoudnessTargetLufs    *int  `json:"loudness_target_lufs,omitempty"`
 
 	// MaxEncoders Encoders running at the same time, over all streams
 	MaxEncoders       *int `json:"max_encoders,omitempty"`
 	MaxListeners      *int `json:"max_listeners,omitempty"`
 	MaxListenersPerIp *int `json:"max_listeners_per_ip,omitempty"`
+	MaxUploadMb       *int `json:"max_upload_mb,omitempty"`
 	PortRangeMax      *int `json:"port_range_max,omitempty"`
 	PortRangeMin      *int `json:"port_range_min,omitempty"`
+	RotationHighHours *int `json:"rotation_high_hours,omitempty"`
+
+	// RotationLowHours Hours between two plays of a title with level low
+	RotationLowHours    *int `json:"rotation_low_hours,omitempty"`
+	RotationMediumHours *int `json:"rotation_medium_hours,omitempty"`
+
+	// SkipSilence Skip silence at the start and end of titles
+	SkipSilence *bool `json:"skip_silence,omitempty"`
+	WeightHigh  *int  `json:"weight_high,omitempty"`
+
+	// WeightLow Chance of an allowed title in the draw
+	WeightLow    *int `json:"weight_low,omitempty"`
+	WeightMedium *int `json:"weight_medium,omitempty"`
 }
 
 // Stream defines model for Stream.
 type Stream struct {
-	CreatedAt       time.Time              `json:"created_at"`
-	DefaultBitrate  int                    `json:"default_bitrate"`
-	Description     string                 `json:"description"`
-	DjBufferMs      int                    `json:"dj_buffer_ms"`
-	DjPort          int                    `json:"dj_port"`
-	GraceSeconds    int                    `json:"grace_seconds"`
-	Id              openapi_types.UUID     `json:"id"`
-	ListenerPort    int                    `json:"listener_port"`
-	MaxWaitSeconds  nullable.Nullable[int] `json:"max_wait_seconds"`
-	Name            string                 `json:"name"`
-	RestartRequired bool                   `json:"restart_required"`
-	Timezone        string                 `json:"timezone"`
-	UpdatedAt       time.Time              `json:"updated_at"`
+	AutodjEnabled   bool                                  `json:"autodj_enabled"`
+	BasePlaylistId  nullable.Nullable[openapi_types.UUID] `json:"base_playlist_id"`
+	CreatedAt       time.Time                             `json:"created_at"`
+	DefaultBitrate  int                                   `json:"default_bitrate"`
+	Description     string                                `json:"description"`
+	DjBufferMs      int                                   `json:"dj_buffer_ms"`
+	DjPort          int                                   `json:"dj_port"`
+	GraceSeconds    int                                   `json:"grace_seconds"`
+	Id              openapi_types.UUID                    `json:"id"`
+	ListenerPort    int                                   `json:"listener_port"`
+	MaxWaitSeconds  nullable.Nullable[int]                `json:"max_wait_seconds"`
+	Name            string                                `json:"name"`
+	RestartRequired bool                                  `json:"restart_required"`
+	Timezone        string                                `json:"timezone"`
+	UpdatedAt       time.Time                             `json:"updated_at"`
 }
 
 // StreamCreate defines model for StreamCreate.
 type StreamCreate struct {
-	DefaultBitrate *StreamCreateDefaultBitrate `json:"default_bitrate,omitempty"`
-	Description    *string                     `json:"description,omitempty"`
-	DjBufferMs     *int                        `json:"dj_buffer_ms,omitempty"`
-	DjPort         *int                        `json:"dj_port,omitempty"`
-	GraceSeconds   *int                        `json:"grace_seconds,omitempty"`
-	ListenerPort   *int                        `json:"listener_port,omitempty"`
-	MaxWaitSeconds nullable.Nullable[int]      `json:"max_wait_seconds,omitempty"`
-	Name           string                      `json:"name"`
-	Timezone       *string                     `json:"timezone,omitempty"`
+	AutodjEnabled *bool `json:"autodj_enabled,omitempty"`
+
+	// BasePlaylistId A shared playlist or one of this stream
+	BasePlaylistId nullable.Nullable[openapi_types.UUID] `json:"base_playlist_id,omitempty"`
+	DefaultBitrate *StreamCreateDefaultBitrate           `json:"default_bitrate,omitempty"`
+	Description    *string                               `json:"description,omitempty"`
+	DjBufferMs     *int                                  `json:"dj_buffer_ms,omitempty"`
+	DjPort         *int                                  `json:"dj_port,omitempty"`
+	GraceSeconds   *int                                  `json:"grace_seconds,omitempty"`
+	ListenerPort   *int                                  `json:"listener_port,omitempty"`
+	MaxWaitSeconds nullable.Nullable[int]                `json:"max_wait_seconds,omitempty"`
+	Name           string                                `json:"name"`
+	Timezone       *string                               `json:"timezone,omitempty"`
 }
 
 // StreamCreateDefaultBitrate defines model for StreamCreate.DefaultBitrate.
@@ -369,7 +892,10 @@ type StreamStatus struct {
 		DisplayName *string             `json:"display_name,omitempty"`
 		GraceUntil  *time.Time          `json:"grace_until,omitempty"`
 		Id          *openapi_types.UUID `json:"id,omitempty"`
-		State       StreamStatusDjState `json:"state"`
+
+		// OnAirAt When a waiting DJ is expected on air
+		OnAirAt *time.Time          `json:"on_air_at,omitempty"`
+		State   StreamStatusDjState `json:"state"`
 	} `json:"dj"`
 
 	// Enabled The stream is meant to run and is started with the server
@@ -378,10 +904,12 @@ type StreamStatus struct {
 	// LastError Why the stream could not be started
 	LastError       *string             `json:"last_error,omitempty"`
 	Listeners       int                 `json:"listeners"`
+	Next            *Track              `json:"next,omitempty"`
 	Program         StreamStatusProgram `json:"program"`
 	RestartRequired bool                `json:"restart_required"`
 	Running         bool                `json:"running"`
 	Title           string              `json:"title"`
+	Track           *Track              `json:"track,omitempty"`
 }
 
 // StreamStatusDjState defines model for StreamStatus.Dj.State.
@@ -392,8 +920,13 @@ type StreamStatusProgram string
 
 // StreamUpdate defines model for StreamUpdate.
 type StreamUpdate struct {
-	DefaultBitrate *StreamUpdateDefaultBitrate `json:"default_bitrate,omitempty"`
-	Description    *string                     `json:"description,omitempty"`
+	// AutodjEnabled Switching off takes effect at the end of the running title
+	AutodjEnabled *bool `json:"autodj_enabled,omitempty"`
+
+	// BasePlaylistId A shared playlist or one of this stream
+	BasePlaylistId nullable.Nullable[openapi_types.UUID] `json:"base_playlist_id,omitempty"`
+	DefaultBitrate *StreamUpdateDefaultBitrate           `json:"default_bitrate,omitempty"`
+	Description    *string                               `json:"description,omitempty"`
 
 	// DjBufferMs Applies from the next DJ connection
 	DjBufferMs   *int `json:"dj_buffer_ms,omitempty"`
@@ -420,11 +953,46 @@ type TlsInfo struct {
 	Subject           string    `json:"subject"`
 }
 
+// Track defines model for Track.
+type Track struct {
+	Artist     string             `json:"artist"`
+	DurationMs int64              `json:"duration_ms"`
+	MediaId    openapi_types.UUID `json:"media_id"`
+
+	// PositionMs Only for the running title
+	PositionMs *int64 `json:"position_ms,omitempty"`
+	Title      string `json:"title"`
+}
+
+// CategoryId defines model for CategoryId.
+type CategoryId = openapi_types.UUID
+
+// Date defines model for Date.
+type Date = openapi_types.Date
+
 // DjId defines model for DjId.
 type DjId = openapi_types.UUID
 
+// EntryId defines model for EntryId.
+type EntryId = openapi_types.UUID
+
+// FolderId defines model for FolderId.
+type FolderId = openapi_types.UUID
+
+// ItemId defines model for ItemId.
+type ItemId = openapi_types.UUID
+
 // KeyId defines model for KeyId.
 type KeyId = openapi_types.UUID
+
+// LocationId defines model for LocationId.
+type LocationId = openapi_types.UUID
+
+// MediaId defines model for MediaId.
+type MediaId = openapi_types.UUID
+
+// PlaylistId defines model for PlaylistId.
+type PlaylistId = openapi_types.UUID
 
 // StreamId defines model for StreamId.
 type StreamId = openapi_types.UUID
@@ -451,9 +1019,60 @@ type ListAuditParams struct {
 // GetHealth200JSONResponseBodyStatus defines model for GetHealth200JSONResponseBody.Status.
 type GetHealth200JSONResponseBodyStatus string
 
+// ListMediaParams defines parameters for ListMedia.
+type ListMediaParams struct {
+	// Q Text in title, artist, album, path or original file name
+	Q    *string    `form:"q,omitempty" json:"q,omitempty"`
+	Type *MediaType `form:"type,omitempty" json:"type,omitempty"`
+
+	// State Without it removed titles are left out
+	State      *MediaState         `form:"state,omitempty" json:"state,omitempty"`
+	CategoryId *openapi_types.UUID `form:"category_id,omitempty" json:"category_id,omitempty"`
+
+	// WithoutArtist Only titles without an artist
+	WithoutArtist *bool `form:"without_artist,omitempty" json:"without_artist,omitempty"`
+	Limit         *int  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset        *int  `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// UploadMediaParams defines parameters for UploadMedia.
+type UploadMediaParams struct {
+	// Filename Name of the file with its extension
+	Filename   string              `form:"filename" json:"filename"`
+	Type       *MediaType          `form:"type,omitempty" json:"type,omitempty"`
+	LocationId *openapi_types.UUID `form:"location_id,omitempty" json:"location_id,omitempty"`
+}
+
+// DeleteMediaParams defines parameters for DeleteMedia.
+type DeleteMediaParams struct {
+	DeleteFile *bool `form:"delete_file,omitempty" json:"delete_file,omitempty"`
+}
+
+// ListPlaylistsParams defines parameters for ListPlaylists.
+type ListPlaylistsParams struct {
+	// StreamId Only playlists this stream can use
+	StreamId *openapi_types.UUID `form:"stream_id,omitempty" json:"stream_id,omitempty"`
+}
+
+// DeleteLocationParams defines parameters for DeleteLocation.
+type DeleteLocationParams struct {
+	// RemoveMedia Also remove the entries of the titles stored there
+	RemoveMedia *bool `form:"remove_media,omitempty" json:"remove_media,omitempty"`
+}
+
 // DisconnectDjJSONBody defines body for DisconnectDj for application/json ContentType.
 type DisconnectDjJSONBody struct {
 	BlockSeconds *int `json:"block_seconds,omitempty"`
+}
+
+// GetHistoryParams defines parameters for GetHistory.
+type GetHistoryParams struct {
+	// From Default is 24 hours before to
+	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Default is now
+	To    *time.Time `form:"to,omitempty" json:"to,omitempty"`
+	Limit *int       `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // SetTlsJSONBody defines body for SetTls for application/json ContentType.
@@ -463,23 +1082,71 @@ type SetTlsJSONBody struct {
 	PrivateKeyPem  string `json:"private_key_pem"`
 }
 
+// CreateCategoryJSONRequestBody defines body for CreateCategory for application/json ContentType.
+type CreateCategoryJSONRequestBody = CategoryWrite
+
+// UpdateCategoryJSONRequestBody defines body for UpdateCategory for application/json ContentType.
+type UpdateCategoryJSONRequestBody = CategoryWrite
+
+// AssignCategoryJSONRequestBody defines body for AssignCategory for application/json ContentType.
+type AssignCategoryJSONRequestBody = CategoryMedia
+
 // CreateDjJSONRequestBody defines body for CreateDj for application/json ContentType.
 type CreateDjJSONRequestBody = DjCreate
 
 // UpdateDjJSONRequestBody defines body for UpdateDj for application/json ContentType.
 type UpdateDjJSONRequestBody = DjUpdate
 
+// CreateImportFolderJSONRequestBody defines body for CreateImportFolder for application/json ContentType.
+type CreateImportFolderJSONRequestBody = ImportFolderCreate
+
+// UpdateImportFolderJSONRequestBody defines body for UpdateImportFolder for application/json ContentType.
+type UpdateImportFolderJSONRequestBody = ImportFolderUpdate
+
 // CreateKeyJSONRequestBody defines body for CreateKey for application/json ContentType.
 type CreateKeyJSONRequestBody = ApiKeyCreate
 
+// SetRotationBulkJSONRequestBody defines body for SetRotationBulk for application/json ContentType.
+type SetRotationBulkJSONRequestBody = RotationBulk
+
+// UpdateMediaJSONRequestBody defines body for UpdateMedia for application/json ContentType.
+type UpdateMediaJSONRequestBody = MediaUpdate
+
+// SetRotationJSONRequestBody defines body for SetRotation for application/json ContentType.
+type SetRotationJSONRequestBody = RotationSet
+
+// SetRotationDayJSONRequestBody defines body for SetRotationDay for application/json ContentType.
+type SetRotationDayJSONRequestBody = RotationDay
+
+// CreatePlaylistJSONRequestBody defines body for CreatePlaylist for application/json ContentType.
+type CreatePlaylistJSONRequestBody = PlaylistCreate
+
+// UpdatePlaylistJSONRequestBody defines body for UpdatePlaylist for application/json ContentType.
+type UpdatePlaylistJSONRequestBody = PlaylistUpdate
+
+// AddPlaylistItemsJSONRequestBody defines body for AddPlaylistItems for application/json ContentType.
+type AddPlaylistItemsJSONRequestBody = PlaylistInsert
+
+// ReplacePlaylistItemsJSONRequestBody defines body for ReplacePlaylistItems for application/json ContentType.
+type ReplacePlaylistItemsJSONRequestBody = PlaylistItems
+
 // UpdateSettingsJSONRequestBody defines body for UpdateSettings for application/json ContentType.
 type UpdateSettingsJSONRequestBody = SettingsUpdate
+
+// CreateLocationJSONRequestBody defines body for CreateLocation for application/json ContentType.
+type CreateLocationJSONRequestBody = LocationCreate
+
+// UpdateLocationJSONRequestBody defines body for UpdateLocation for application/json ContentType.
+type UpdateLocationJSONRequestBody = LocationUpdate
 
 // CreateStreamJSONRequestBody defines body for CreateStream for application/json ContentType.
 type CreateStreamJSONRequestBody = StreamCreate
 
 // UpdateStreamJSONRequestBody defines body for UpdateStream for application/json ContentType.
 type UpdateStreamJSONRequestBody = StreamUpdate
+
+// AddToQueueJSONRequestBody defines body for AddToQueue for application/json ContentType.
+type AddToQueueJSONRequestBody = QueueAdd
 
 // DisconnectDjJSONRequestBody defines body for DisconnectDj for application/json ContentType.
 type DisconnectDjJSONRequestBody DisconnectDjJSONBody
@@ -492,6 +1159,21 @@ type ServerInterface interface {
 	// ListAudit Change log, newest first
 	// (GET /audit)
 	ListAudit(ctx echo.Context, params ListAuditParams) error
+	// ListCategories All categories
+	// (GET /categories)
+	ListCategories(ctx echo.Context) error
+	// CreateCategory Create a category
+	// (POST /categories)
+	CreateCategory(ctx echo.Context) error
+	// DeleteCategory Delete a category; titles stay
+	// (DELETE /categories/{categoryId})
+	DeleteCategory(ctx echo.Context, categoryId CategoryId) error
+	// UpdateCategory Rename a category
+	// (PATCH /categories/{categoryId})
+	UpdateCategory(ctx echo.Context, categoryId CategoryId) error
+	// AssignCategory Add and remove titles of a category
+	// (POST /categories/{categoryId}/media)
+	AssignCategory(ctx echo.Context, categoryId CategoryId) error
 	// ListDjs All DJ accounts
 	// (GET /djs)
 	ListDjs(ctx echo.Context) error
@@ -513,6 +1195,21 @@ type ServerInterface interface {
 	// GetHealth Sign of life without authentication
 	// (GET /health)
 	GetHealth(ctx echo.Context) error
+	// ListImportFolders Import folders and their last run
+	// (GET /import-folders)
+	ListImportFolders(ctx echo.Context) error
+	// CreateImportFolder Add a directory that is emptied into the library
+	// (POST /import-folders)
+	CreateImportFolder(ctx echo.Context) error
+	// RunImport Import now instead of at the next interval
+	// (POST /import-folders/run)
+	RunImport(ctx echo.Context) error
+	// DeleteImportFolder Stop importing a directory; files stay
+	// (DELETE /import-folders/{folderId})
+	DeleteImportFolder(ctx echo.Context, folderId FolderId) error
+	// UpdateImportFolder Change an import folder
+	// (PATCH /import-folders/{folderId})
+	UpdateImportFolder(ctx echo.Context, folderId FolderId) error
 	// ListKeys All API keys (without secrets)
 	// (GET /keys)
 	ListKeys(ctx echo.Context) error
@@ -528,15 +1225,84 @@ type ServerInterface interface {
 	// GetMe The key in use with role and permissions
 	// (GET /me)
 	GetMe(ctx echo.Context) error
+	// ListMedia Search titles
+	// (GET /media)
+	ListMedia(ctx echo.Context, params ListMediaParams) error
+	// UploadMedia Upload a title; the body is the file
+	// (POST /media)
+	UploadMedia(ctx echo.Context, params UploadMediaParams) error
+	// SetRotationBulk Set the rotation plan of many titles
+	// (POST /media/rotation)
+	SetRotationBulk(ctx echo.Context) error
+	// DeleteMedia Remove a title
+	// (DELETE /media/{mediaId})
+	DeleteMedia(ctx echo.Context, mediaId MediaId, params DeleteMediaParams) error
+	// GetMedia One title
+	// (GET /media/{mediaId})
+	GetMedia(ctx echo.Context, mediaId MediaId) error
+	// UpdateMedia Change the data of a title; the file stays as it is
+	// (PATCH /media/{mediaId})
+	UpdateMedia(ctx echo.Context, mediaId MediaId) error
+	// RestoreMedia Take back a removed title
+	// (POST /media/{mediaId}/restore)
+	RestoreMedia(ctx echo.Context, mediaId MediaId) error
+	// GetRotation Rotation plan of a title
+	// (GET /media/{mediaId}/rotation)
+	GetRotation(ctx echo.Context, mediaId MediaId) error
+	// SetRotation Replace the plan from a day on
+	// (PUT /media/{mediaId}/rotation)
+	SetRotation(ctx echo.Context, mediaId MediaId) error
+	// SetRotationDay Set the level of one day
+	// (PUT /media/{mediaId}/rotation/{date})
+	SetRotationDay(ctx echo.Context, mediaId MediaId, date Date) error
 	// GetOpenapi This API description in the system language
 	// (GET /openapi.yaml)
 	GetOpenapi(ctx echo.Context) error
+	// ListPlaylists Playlists
+	// (GET /playlists)
+	ListPlaylists(ctx echo.Context, params ListPlaylistsParams) error
+	// CreatePlaylist Create a playlist
+	// (POST /playlists)
+	CreatePlaylist(ctx echo.Context) error
+	// DeletePlaylist Delete a playlist
+	// (DELETE /playlists/{playlistId})
+	DeletePlaylist(ctx echo.Context, playlistId PlaylistId) error
+	// GetPlaylist One playlist with its entries
+	// (GET /playlists/{playlistId})
+	GetPlaylist(ctx echo.Context, playlistId PlaylistId) error
+	// UpdatePlaylist Change a playlist
+	// (PATCH /playlists/{playlistId})
+	UpdatePlaylist(ctx echo.Context, playlistId PlaylistId) error
+	// AddPlaylistItems Insert titles
+	// (POST /playlists/{playlistId}/items)
+	AddPlaylistItems(ctx echo.Context, playlistId PlaylistId) error
+	// ReplacePlaylistItems Replace all entries
+	// (PUT /playlists/{playlistId}/items)
+	ReplacePlaylistItems(ctx echo.Context, playlistId PlaylistId) error
+	// RemovePlaylistItem Remove one entry
+	// (DELETE /playlists/{playlistId}/items/{itemId})
+	RemovePlaylistItem(ctx echo.Context, playlistId PlaylistId, itemId ItemId) error
 	// GetSettings Global settings
 	// (GET /settings)
 	GetSettings(ctx echo.Context) error
 	// UpdateSettings Change settings (applies immediately)
 	// (PATCH /settings)
 	UpdateSettings(ctx echo.Context) error
+	// ListLocations Storage locations with free space
+	// (GET /storage-locations)
+	ListLocations(ctx echo.Context) error
+	// CreateLocation Add a directory below the media directory
+	// (POST /storage-locations)
+	CreateLocation(ctx echo.Context) error
+	// DeleteLocation Remove a storage location; files stay
+	// (DELETE /storage-locations/{locationId})
+	DeleteLocation(ctx echo.Context, locationId LocationId, params DeleteLocationParams) error
+	// UpdateLocation Change a storage location
+	// (PATCH /storage-locations/{locationId})
+	UpdateLocation(ctx echo.Context, locationId LocationId) error
+	// CheckLocation Compare a location with the database
+	// (POST /storage-locations/{locationId}/check)
+	CheckLocation(ctx echo.Context, locationId LocationId) error
 	// ListStreams Streams the key may see
 	// (GET /streams)
 	ListStreams(ctx echo.Context) error
@@ -552,9 +1318,24 @@ type ServerInterface interface {
 	// UpdateStream Change a stream
 	// (PATCH /streams/{streamId})
 	UpdateStream(ctx echo.Context, streamId StreamId) error
+	// ListQueue Requested titles in order
+	// (GET /streams/{streamId}/autodj/queue)
+	ListQueue(ctx echo.Context, streamId StreamId) error
+	// AddToQueue Request a title
+	// (POST /streams/{streamId}/autodj/queue)
+	AddToQueue(ctx echo.Context, streamId StreamId) error
+	// RemoveFromQueue Remove a requested title
+	// (DELETE /streams/{streamId}/autodj/queue/{entryId})
+	RemoveFromQueue(ctx echo.Context, streamId StreamId, entryId EntryId) error
+	// SkipTrack Fade out the running title and play the next
+	// (POST /streams/{streamId}/autodj/skip)
+	SkipTrack(ctx echo.Context, streamId StreamId) error
 	// DisconnectDj Disconnect the DJ or free a reserved place
 	// (POST /streams/{streamId}/dj/disconnect)
 	DisconnectDj(ctx echo.Context, streamId StreamId) error
+	// PutDjOnAir Put the waiting DJ on air now
+	// (POST /streams/{streamId}/dj/on-air)
+	PutDjOnAir(ctx echo.Context, streamId StreamId) error
 	// ListStreamDjs DJs allowed on this stream
 	// (GET /streams/{streamId}/djs)
 	ListStreamDjs(ctx echo.Context, streamId StreamId) error
@@ -564,6 +1345,9 @@ type ServerInterface interface {
 	// GrantStreamDj Allow a DJ on the stream
 	// (PUT /streams/{streamId}/djs/{djId})
 	GrantStreamDj(ctx echo.Context, streamId StreamId, djId DjId) error
+	// GetHistory What was on air, newest first
+	// (GET /streams/{streamId}/history)
+	GetHistory(ctx echo.Context, streamId StreamId, params GetHistoryParams) error
 	// RestartStream Restart a stream with its stored configuration
 	// (POST /streams/{streamId}/restart)
 	RestartStream(ctx echo.Context, streamId StreamId) error
@@ -611,6 +1395,72 @@ func (w *ServerInterfaceWrapper) ListAudit(ctx echo.Context) error {
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.ListAudit(ctx, params)
+	return err
+}
+
+// ListCategories converts echo context to params.
+func (w *ServerInterfaceWrapper) ListCategories(ctx echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ListCategories(ctx)
+	return err
+}
+
+// CreateCategory converts echo context to params.
+func (w *ServerInterfaceWrapper) CreateCategory(ctx echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.CreateCategory(ctx)
+	return err
+}
+
+// DeleteCategory converts echo context to params.
+func (w *ServerInterfaceWrapper) DeleteCategory(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "categoryId" -------------
+	var categoryId CategoryId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "categoryId", ctx.Param("categoryId"), &categoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter categoryId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.DeleteCategory(ctx, categoryId)
+	return err
+}
+
+// UpdateCategory converts echo context to params.
+func (w *ServerInterfaceWrapper) UpdateCategory(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "categoryId" -------------
+	var categoryId CategoryId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "categoryId", ctx.Param("categoryId"), &categoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter categoryId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.UpdateCategory(ctx, categoryId)
+	return err
+}
+
+// AssignCategory converts echo context to params.
+func (w *ServerInterfaceWrapper) AssignCategory(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "categoryId" -------------
+	var categoryId CategoryId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "categoryId", ctx.Param("categoryId"), &categoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter categoryId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.AssignCategory(ctx, categoryId)
 	return err
 }
 
@@ -698,6 +1548,65 @@ func (w *ServerInterfaceWrapper) GetHealth(ctx echo.Context) error {
 	return err
 }
 
+// ListImportFolders converts echo context to params.
+func (w *ServerInterfaceWrapper) ListImportFolders(ctx echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ListImportFolders(ctx)
+	return err
+}
+
+// CreateImportFolder converts echo context to params.
+func (w *ServerInterfaceWrapper) CreateImportFolder(ctx echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.CreateImportFolder(ctx)
+	return err
+}
+
+// RunImport converts echo context to params.
+func (w *ServerInterfaceWrapper) RunImport(ctx echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.RunImport(ctx)
+	return err
+}
+
+// DeleteImportFolder converts echo context to params.
+func (w *ServerInterfaceWrapper) DeleteImportFolder(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "folderId" -------------
+	var folderId FolderId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "folderId", ctx.Param("folderId"), &folderId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter folderId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.DeleteImportFolder(ctx, folderId)
+	return err
+}
+
+// UpdateImportFolder converts echo context to params.
+func (w *ServerInterfaceWrapper) UpdateImportFolder(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "folderId" -------------
+	var folderId FolderId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "folderId", ctx.Param("folderId"), &folderId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter folderId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.UpdateImportFolder(ctx, folderId)
+	return err
+}
+
 // ListKeys converts echo context to params.
 func (w *ServerInterfaceWrapper) ListKeys(ctx echo.Context) error {
 	var err error
@@ -757,12 +1666,373 @@ func (w *ServerInterfaceWrapper) GetMe(ctx echo.Context) error {
 	return err
 }
 
+// ListMedia converts echo context to params.
+func (w *ServerInterfaceWrapper) ListMedia(ctx echo.Context) error {
+	var err error
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMediaParams
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", ctx.QueryParams(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter q: %s", err))
+	}
+
+	// ------------- Optional query parameter "type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "type", ctx.QueryParams(), &params.Type, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter type: %s", err))
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", ctx.QueryParams(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter state: %s", err))
+	}
+
+	// ------------- Optional query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category_id", ctx.QueryParams(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter category_id: %s", err))
+	}
+
+	// ------------- Optional query parameter "without_artist" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "without_artist", ctx.QueryParams(), &params.WithoutArtist, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter without_artist: %s", err))
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", ctx.QueryParams(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter limit: %s", err))
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", ctx.QueryParams(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter offset: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ListMedia(ctx, params)
+	return err
+}
+
+// UploadMedia converts echo context to params.
+func (w *ServerInterfaceWrapper) UploadMedia(ctx echo.Context) error {
+	var err error
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UploadMediaParams
+	// ------------- Required query parameter "filename" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "filename", ctx.QueryParams(), &params.Filename, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter filename: %s", err))
+	}
+
+	// ------------- Optional query parameter "type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "type", ctx.QueryParams(), &params.Type, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter type: %s", err))
+	}
+
+	// ------------- Optional query parameter "location_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "location_id", ctx.QueryParams(), &params.LocationId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter location_id: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.UploadMedia(ctx, params)
+	return err
+}
+
+// SetRotationBulk converts echo context to params.
+func (w *ServerInterfaceWrapper) SetRotationBulk(ctx echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.SetRotationBulk(ctx)
+	return err
+}
+
+// DeleteMedia converts echo context to params.
+func (w *ServerInterfaceWrapper) DeleteMedia(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "mediaId" -------------
+	var mediaId MediaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaId", ctx.Param("mediaId"), &mediaId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter mediaId: %s", err))
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteMediaParams
+	// ------------- Optional query parameter "delete_file" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "delete_file", ctx.QueryParams(), &params.DeleteFile, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter delete_file: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.DeleteMedia(ctx, mediaId, params)
+	return err
+}
+
+// GetMedia converts echo context to params.
+func (w *ServerInterfaceWrapper) GetMedia(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "mediaId" -------------
+	var mediaId MediaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaId", ctx.Param("mediaId"), &mediaId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter mediaId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.GetMedia(ctx, mediaId)
+	return err
+}
+
+// UpdateMedia converts echo context to params.
+func (w *ServerInterfaceWrapper) UpdateMedia(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "mediaId" -------------
+	var mediaId MediaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaId", ctx.Param("mediaId"), &mediaId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter mediaId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.UpdateMedia(ctx, mediaId)
+	return err
+}
+
+// RestoreMedia converts echo context to params.
+func (w *ServerInterfaceWrapper) RestoreMedia(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "mediaId" -------------
+	var mediaId MediaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaId", ctx.Param("mediaId"), &mediaId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter mediaId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.RestoreMedia(ctx, mediaId)
+	return err
+}
+
+// GetRotation converts echo context to params.
+func (w *ServerInterfaceWrapper) GetRotation(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "mediaId" -------------
+	var mediaId MediaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaId", ctx.Param("mediaId"), &mediaId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter mediaId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.GetRotation(ctx, mediaId)
+	return err
+}
+
+// SetRotation converts echo context to params.
+func (w *ServerInterfaceWrapper) SetRotation(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "mediaId" -------------
+	var mediaId MediaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaId", ctx.Param("mediaId"), &mediaId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter mediaId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.SetRotation(ctx, mediaId)
+	return err
+}
+
+// SetRotationDay converts echo context to params.
+func (w *ServerInterfaceWrapper) SetRotationDay(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "mediaId" -------------
+	var mediaId MediaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaId", ctx.Param("mediaId"), &mediaId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter mediaId: %s", err))
+	}
+
+	// ------------- Path parameter "date" -------------
+	var date Date
+
+	err = runtime.BindStyledParameterWithOptions("simple", "date", ctx.Param("date"), &date, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "date", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter date: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.SetRotationDay(ctx, mediaId, date)
+	return err
+}
+
 // GetOpenapi converts echo context to params.
 func (w *ServerInterfaceWrapper) GetOpenapi(ctx echo.Context) error {
 	var err error
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.GetOpenapi(ctx)
+	return err
+}
+
+// ListPlaylists converts echo context to params.
+func (w *ServerInterfaceWrapper) ListPlaylists(ctx echo.Context) error {
+	var err error
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPlaylistsParams
+	// ------------- Optional query parameter "stream_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "stream_id", ctx.QueryParams(), &params.StreamId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter stream_id: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ListPlaylists(ctx, params)
+	return err
+}
+
+// CreatePlaylist converts echo context to params.
+func (w *ServerInterfaceWrapper) CreatePlaylist(ctx echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.CreatePlaylist(ctx)
+	return err
+}
+
+// DeletePlaylist converts echo context to params.
+func (w *ServerInterfaceWrapper) DeletePlaylist(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "playlistId" -------------
+	var playlistId PlaylistId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "playlistId", ctx.Param("playlistId"), &playlistId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter playlistId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.DeletePlaylist(ctx, playlistId)
+	return err
+}
+
+// GetPlaylist converts echo context to params.
+func (w *ServerInterfaceWrapper) GetPlaylist(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "playlistId" -------------
+	var playlistId PlaylistId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "playlistId", ctx.Param("playlistId"), &playlistId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter playlistId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.GetPlaylist(ctx, playlistId)
+	return err
+}
+
+// UpdatePlaylist converts echo context to params.
+func (w *ServerInterfaceWrapper) UpdatePlaylist(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "playlistId" -------------
+	var playlistId PlaylistId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "playlistId", ctx.Param("playlistId"), &playlistId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter playlistId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.UpdatePlaylist(ctx, playlistId)
+	return err
+}
+
+// AddPlaylistItems converts echo context to params.
+func (w *ServerInterfaceWrapper) AddPlaylistItems(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "playlistId" -------------
+	var playlistId PlaylistId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "playlistId", ctx.Param("playlistId"), &playlistId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter playlistId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.AddPlaylistItems(ctx, playlistId)
+	return err
+}
+
+// ReplacePlaylistItems converts echo context to params.
+func (w *ServerInterfaceWrapper) ReplacePlaylistItems(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "playlistId" -------------
+	var playlistId PlaylistId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "playlistId", ctx.Param("playlistId"), &playlistId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter playlistId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ReplacePlaylistItems(ctx, playlistId)
+	return err
+}
+
+// RemovePlaylistItem converts echo context to params.
+func (w *ServerInterfaceWrapper) RemovePlaylistItem(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "playlistId" -------------
+	var playlistId PlaylistId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "playlistId", ctx.Param("playlistId"), &playlistId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter playlistId: %s", err))
+	}
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", ctx.Param("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter itemId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.RemovePlaylistItem(ctx, playlistId, itemId)
 	return err
 }
 
@@ -781,6 +2051,81 @@ func (w *ServerInterfaceWrapper) UpdateSettings(ctx echo.Context) error {
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.UpdateSettings(ctx)
+	return err
+}
+
+// ListLocations converts echo context to params.
+func (w *ServerInterfaceWrapper) ListLocations(ctx echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ListLocations(ctx)
+	return err
+}
+
+// CreateLocation converts echo context to params.
+func (w *ServerInterfaceWrapper) CreateLocation(ctx echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.CreateLocation(ctx)
+	return err
+}
+
+// DeleteLocation converts echo context to params.
+func (w *ServerInterfaceWrapper) DeleteLocation(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "locationId" -------------
+	var locationId LocationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "locationId", ctx.Param("locationId"), &locationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter locationId: %s", err))
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteLocationParams
+	// ------------- Optional query parameter "remove_media" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "remove_media", ctx.QueryParams(), &params.RemoveMedia, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter remove_media: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.DeleteLocation(ctx, locationId, params)
+	return err
+}
+
+// UpdateLocation converts echo context to params.
+func (w *ServerInterfaceWrapper) UpdateLocation(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "locationId" -------------
+	var locationId LocationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "locationId", ctx.Param("locationId"), &locationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter locationId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.UpdateLocation(ctx, locationId)
+	return err
+}
+
+// CheckLocation converts echo context to params.
+func (w *ServerInterfaceWrapper) CheckLocation(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "locationId" -------------
+	var locationId LocationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "locationId", ctx.Param("locationId"), &locationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter locationId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.CheckLocation(ctx, locationId)
 	return err
 }
 
@@ -850,6 +2195,78 @@ func (w *ServerInterfaceWrapper) UpdateStream(ctx echo.Context) error {
 	return err
 }
 
+// ListQueue converts echo context to params.
+func (w *ServerInterfaceWrapper) ListQueue(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ListQueue(ctx, streamId)
+	return err
+}
+
+// AddToQueue converts echo context to params.
+func (w *ServerInterfaceWrapper) AddToQueue(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.AddToQueue(ctx, streamId)
+	return err
+}
+
+// RemoveFromQueue converts echo context to params.
+func (w *ServerInterfaceWrapper) RemoveFromQueue(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
+	}
+
+	// ------------- Path parameter "entryId" -------------
+	var entryId EntryId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "entryId", ctx.Param("entryId"), &entryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter entryId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.RemoveFromQueue(ctx, streamId, entryId)
+	return err
+}
+
+// SkipTrack converts echo context to params.
+func (w *ServerInterfaceWrapper) SkipTrack(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.SkipTrack(ctx, streamId)
+	return err
+}
+
 // DisconnectDj converts echo context to params.
 func (w *ServerInterfaceWrapper) DisconnectDj(ctx echo.Context) error {
 	var err error
@@ -863,6 +2280,22 @@ func (w *ServerInterfaceWrapper) DisconnectDj(ctx echo.Context) error {
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.DisconnectDj(ctx, streamId)
+	return err
+}
+
+// PutDjOnAir converts echo context to params.
+func (w *ServerInterfaceWrapper) PutDjOnAir(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.PutDjOnAir(ctx, streamId)
 	return err
 }
 
@@ -927,6 +2360,45 @@ func (w *ServerInterfaceWrapper) GrantStreamDj(ctx echo.Context) error {
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.GrantStreamDj(ctx, streamId, djId)
+	return err
+}
+
+// GetHistory converts echo context to params.
+func (w *ServerInterfaceWrapper) GetHistory(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetHistoryParams
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", ctx.QueryParams(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter from: %s", err))
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", ctx.QueryParams(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter to: %s", err))
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", ctx.QueryParams(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter limit: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.GetHistory(ctx, streamId, params)
 	return err
 }
 
@@ -1089,6 +2561,45 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	router.GET(options.BaseURL+"/tls", wrapper.GetTls, options.OperationMiddlewares["getTls"]...)
 	router.PUT(options.BaseURL+"/tls", wrapper.SetTls, options.OperationMiddlewares["setTls"]...)
 	router.GET(options.BaseURL+"/audit", wrapper.ListAudit, options.OperationMiddlewares["listAudit"]...)
+	router.GET(options.BaseURL+"/storage-locations", wrapper.ListLocations, options.OperationMiddlewares["listLocations"]...)
+	router.POST(options.BaseURL+"/storage-locations", wrapper.CreateLocation, options.OperationMiddlewares["createLocation"]...)
+	router.DELETE(options.BaseURL+"/storage-locations/:locationId", wrapper.DeleteLocation, options.OperationMiddlewares["deleteLocation"]...)
+	router.PATCH(options.BaseURL+"/storage-locations/:locationId", wrapper.UpdateLocation, options.OperationMiddlewares["updateLocation"]...)
+	router.POST(options.BaseURL+"/storage-locations/:locationId/check", wrapper.CheckLocation, options.OperationMiddlewares["checkLocation"]...)
+	router.GET(options.BaseURL+"/import-folders", wrapper.ListImportFolders, options.OperationMiddlewares["listImportFolders"]...)
+	router.POST(options.BaseURL+"/import-folders", wrapper.CreateImportFolder, options.OperationMiddlewares["createImportFolder"]...)
+	router.POST(options.BaseURL+"/import-folders/run", wrapper.RunImport, options.OperationMiddlewares["runImport"]...)
+	router.DELETE(options.BaseURL+"/import-folders/:folderId", wrapper.DeleteImportFolder, options.OperationMiddlewares["deleteImportFolder"]...)
+	router.PATCH(options.BaseURL+"/import-folders/:folderId", wrapper.UpdateImportFolder, options.OperationMiddlewares["updateImportFolder"]...)
+	router.GET(options.BaseURL+"/media", wrapper.ListMedia, options.OperationMiddlewares["listMedia"]...)
+	router.POST(options.BaseURL+"/media", wrapper.UploadMedia, options.OperationMiddlewares["uploadMedia"]...)
+	router.POST(options.BaseURL+"/media/rotation", wrapper.SetRotationBulk, options.OperationMiddlewares["setRotationBulk"]...)
+	router.DELETE(options.BaseURL+"/media/:mediaId", wrapper.DeleteMedia, options.OperationMiddlewares["deleteMedia"]...)
+	router.GET(options.BaseURL+"/media/:mediaId", wrapper.GetMedia, options.OperationMiddlewares["getMedia"]...)
+	router.PATCH(options.BaseURL+"/media/:mediaId", wrapper.UpdateMedia, options.OperationMiddlewares["updateMedia"]...)
+	router.POST(options.BaseURL+"/media/:mediaId/restore", wrapper.RestoreMedia, options.OperationMiddlewares["restoreMedia"]...)
+	router.GET(options.BaseURL+"/media/:mediaId/rotation", wrapper.GetRotation, options.OperationMiddlewares["getRotation"]...)
+	router.PUT(options.BaseURL+"/media/:mediaId/rotation", wrapper.SetRotation, options.OperationMiddlewares["setRotation"]...)
+	router.PUT(options.BaseURL+"/media/:mediaId/rotation/:date", wrapper.SetRotationDay, options.OperationMiddlewares["setRotationDay"]...)
+	router.GET(options.BaseURL+"/categories", wrapper.ListCategories, options.OperationMiddlewares["listCategories"]...)
+	router.POST(options.BaseURL+"/categories", wrapper.CreateCategory, options.OperationMiddlewares["createCategory"]...)
+	router.DELETE(options.BaseURL+"/categories/:categoryId", wrapper.DeleteCategory, options.OperationMiddlewares["deleteCategory"]...)
+	router.PATCH(options.BaseURL+"/categories/:categoryId", wrapper.UpdateCategory, options.OperationMiddlewares["updateCategory"]...)
+	router.POST(options.BaseURL+"/categories/:categoryId/media", wrapper.AssignCategory, options.OperationMiddlewares["assignCategory"]...)
+	router.GET(options.BaseURL+"/playlists", wrapper.ListPlaylists, options.OperationMiddlewares["listPlaylists"]...)
+	router.POST(options.BaseURL+"/playlists", wrapper.CreatePlaylist, options.OperationMiddlewares["createPlaylist"]...)
+	router.DELETE(options.BaseURL+"/playlists/:playlistId", wrapper.DeletePlaylist, options.OperationMiddlewares["deletePlaylist"]...)
+	router.GET(options.BaseURL+"/playlists/:playlistId", wrapper.GetPlaylist, options.OperationMiddlewares["getPlaylist"]...)
+	router.PATCH(options.BaseURL+"/playlists/:playlistId", wrapper.UpdatePlaylist, options.OperationMiddlewares["updatePlaylist"]...)
+	router.POST(options.BaseURL+"/playlists/:playlistId/items", wrapper.AddPlaylistItems, options.OperationMiddlewares["addPlaylistItems"]...)
+	router.PUT(options.BaseURL+"/playlists/:playlistId/items", wrapper.ReplacePlaylistItems, options.OperationMiddlewares["replacePlaylistItems"]...)
+	router.DELETE(options.BaseURL+"/playlists/:playlistId/items/:itemId", wrapper.RemovePlaylistItem, options.OperationMiddlewares["removePlaylistItem"]...)
+	router.POST(options.BaseURL+"/streams/:streamId/autodj/skip", wrapper.SkipTrack, options.OperationMiddlewares["skipTrack"]...)
+	router.GET(options.BaseURL+"/streams/:streamId/autodj/queue", wrapper.ListQueue, options.OperationMiddlewares["listQueue"]...)
+	router.POST(options.BaseURL+"/streams/:streamId/autodj/queue", wrapper.AddToQueue, options.OperationMiddlewares["addToQueue"]...)
+	router.DELETE(options.BaseURL+"/streams/:streamId/autodj/queue/:entryId", wrapper.RemoveFromQueue, options.OperationMiddlewares["removeFromQueue"]...)
+	router.POST(options.BaseURL+"/streams/:streamId/dj/on-air", wrapper.PutDjOnAir, options.OperationMiddlewares["putDjOnAir"]...)
+	router.GET(options.BaseURL+"/streams/:streamId/history", wrapper.GetHistory, options.OperationMiddlewares["getHistory"]...)
 	router.GET(options.BaseURL+"/events", wrapper.SubscribeEvents, options.OperationMiddlewares["subscribeEvents"]...)
 
 }

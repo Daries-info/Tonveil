@@ -138,6 +138,10 @@ func (s *Server) authorize(next echo.HandlerFunc) echo.HandlerFunc {
 		case auth.Hide:
 			return fail(http.StatusNotFound, codeNotFound, i18n.ErrNotFound)
 		default:
+			// A valid key without the right still gets to read the reason.
+			if rule.OperationID == "uploadMedia" {
+				s.swallow(c)
+			}
 			return fail(http.StatusForbidden, codeForbidden, i18n.ErrForbidden)
 		}
 	}
@@ -182,24 +186,39 @@ func (s *Server) identify(ctx context.Context, hash []byte) (auth.Identity, bool
 func (s *Server) validateRequest(next echo.HandlerFunc) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		req := c.Request()
-		if req.Body != nil {
+		// An upload is streamed to disk: it has its own limit and must not be
+		// read into memory here.
+		rule, _ := s.policy.Rule(req.Method, c.Path())
+		upload := rule.OperationID == "uploadMedia"
+		if req.Body != nil && !upload {
 			req.Body = http.MaxBytesReader(c.Response(), req.Body, maxBody)
 		}
 		route, params, err := s.router.FindRoute(req)
 		if err != nil {
 			return echo.ErrNotFound
 		}
+		checked := req
+		if upload {
+			// The validator reads every body into memory, even one it is told
+			// not to check, so it gets a copy of the request without one.
+			checked = req.Clone(req.Context())
+			checked.Body, checked.GetBody = http.NoBody, nil
+		}
 		err = openapi3filter.ValidateRequest(req.Context(), &openapi3filter.RequestValidationInput{
-			Request:    req,
+			Request:    checked,
 			PathParams: params,
 			Route:      route,
 			Options: &openapi3filter.Options{
 				AuthenticationFunc: openapi3filter.NoopAuthenticationFunc,
 				// Handlers must see what the client really sent.
 				SkipSettingDefaults: true,
+				ExcludeRequestBody:  upload,
 			},
 		})
 		if err != nil {
+			if upload {
+				s.swallow(c)
+			}
 			return validationError(err)
 		}
 		return next(c)
