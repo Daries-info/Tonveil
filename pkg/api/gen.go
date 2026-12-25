@@ -16,7 +16,6 @@ import (
 
 // Defines values for EventType.
 const (
-	EventTypeAutodjQueue    EventType = "autodj.queue"
 	EventTypeDjState        EventType = "dj.state"
 	EventTypeError          EventType = "error"
 	EventTypeLibraryCheck   EventType = "library.check"
@@ -36,8 +35,6 @@ const (
 // Valid indicates whether the value is a known member of the EventType enum.
 func (e EventType) Valid() bool {
 	switch e {
-	case EventTypeAutodjQueue:
-		return true
 	case EventTypeDjState:
 		return true
 	case EventTypeError:
@@ -75,7 +72,7 @@ func (e EventType) Valid() bool {
 const (
 	HistoryEntrySourceAutodj HistoryEntrySource = "autodj"
 	HistoryEntrySourceDj     HistoryEntrySource = "dj"
-	HistoryEntrySourceQueue  HistoryEntrySource = "queue"
+	HistoryEntrySourceInsert HistoryEntrySource = "insert"
 )
 
 // Valid indicates whether the value is a known member of the HistoryEntrySource enum.
@@ -85,7 +82,7 @@ func (e HistoryEntrySource) Valid() bool {
 		return true
 	case HistoryEntrySourceDj:
 		return true
-	case HistoryEntrySourceQueue:
+	case HistoryEntrySourceInsert:
 		return true
 	default:
 		return false
@@ -323,6 +320,24 @@ func (e StreamUpdateDefaultBitrate) Valid() bool {
 	}
 }
 
+// Defines values for TrackSource.
+const (
+	TrackSourceAutodj TrackSource = "autodj"
+	TrackSourceInsert TrackSource = "insert"
+)
+
+// Valid indicates whether the value is a known member of the TrackSource enum.
+func (e TrackSource) Valid() bool {
+	switch e {
+	case TrackSourceAutodj:
+		return true
+	case TrackSourceInsert:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetHealth200JSONResponseBodyStatus.
 const (
 	Ok GetHealth200JSONResponseBodyStatus = "ok"
@@ -398,9 +413,12 @@ type AuditEntry struct {
 
 // Category defines model for Category.
 type Category struct {
-	Id         openapi_types.UUID `json:"id"`
-	MediaCount int                `json:"media_count"`
-	Name       string             `json:"name"`
+	Id openapi_types.UUID `json:"id"`
+
+	// IsDefault New music goes into this category
+	IsDefault  bool   `json:"is_default"`
+	MediaCount int    `json:"media_count"`
+	Name       string `json:"name"`
 }
 
 // CategoryMedia defines model for CategoryMedia.
@@ -536,6 +554,99 @@ type ImportFolderUpdate struct {
 	Type        *MediaType            `json:"type,omitempty"`
 }
 
+// Insert defines model for Insert.
+type Insert struct {
+	AtMinutes    []int                                 `json:"at_minutes"`
+	Count        int                                   `json:"count"`
+	CreatedAt    time.Time                             `json:"created_at"`
+	Enabled      bool                                  `json:"enabled"`
+	EndTime      nullable.Nullable[string]             `json:"end_time"`
+	EveryMinutes nullable.Nullable[int]                `json:"every_minutes"`
+	EverySongs   nullable.Nullable[int]                `json:"every_songs"`
+	FromDate     nullable.Nullable[openapi_types.Date] `json:"from_date"`
+	Id           openapi_types.UUID                    `json:"id"`
+	Name         string                                `json:"name"`
+	PlaylistId   openapi_types.UUID                    `json:"playlist_id"`
+	Priority     int                                   `json:"priority"`
+	StartTime    nullable.Nullable[string]             `json:"start_time"`
+	StreamId     openapi_types.UUID                    `json:"stream_id"`
+	ToDate       nullable.Nullable[openapi_types.Date] `json:"to_date"`
+	UpdatedAt    time.Time                             `json:"updated_at"`
+	Weekdays     []int                                 `json:"weekdays"`
+}
+
+// InsertCreate Exactly one of every_minutes, every_songs and at_minutes; defaults are priority 50, enabled, one title, always
+type InsertCreate struct {
+	// AtMinutes Fixed minutes of each hour
+	AtMinutes *[]int `json:"at_minutes,omitempty"`
+
+	// Count Titles of one run
+	Count   *int  `json:"count,omitempty"`
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// EndTime Excluded; before start_time runs over midnight
+	EndTime      nullable.Nullable[string] `json:"end_time,omitempty"`
+	EveryMinutes nullable.Nullable[int]    `json:"every_minutes,omitempty"`
+
+	// EverySongs Titles of music in between
+	EverySongs nullable.Nullable[int] `json:"every_songs,omitempty"`
+
+	// FromDate First day, included
+	FromDate nullable.Nullable[openapi_types.Date] `json:"from_date,omitempty"`
+	Name     string                                `json:"name"`
+
+	// PlaylistId A shared playlist or one of this stream
+	PlaylistId openapi_types.UUID `json:"playlist_id"`
+
+	// Priority The higher one wins
+	Priority *int `json:"priority,omitempty"`
+
+	// StartTime Local time of the stream as HH:MM; together with end_time, both null means all day
+	StartTime nullable.Nullable[string] `json:"start_time,omitempty"`
+
+	// ToDate Last day, included
+	ToDate nullable.Nullable[openapi_types.Date] `json:"to_date,omitempty"`
+
+	// Weekdays Days the window starts on, 1 = Monday; empty means every day
+	Weekdays *[]int `json:"weekdays,omitempty"`
+}
+
+// InsertUpdate Fields that are absent stay. The result has exactly one of every_minutes, every_songs and at_minutes
+type InsertUpdate struct {
+	// AtMinutes Fixed minutes of each hour
+	AtMinutes *[]int `json:"at_minutes,omitempty"`
+
+	// Count Titles of one run
+	Count   *int  `json:"count,omitempty"`
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// EndTime Excluded; before start_time runs over midnight
+	EndTime      nullable.Nullable[string] `json:"end_time,omitempty"`
+	EveryMinutes nullable.Nullable[int]    `json:"every_minutes,omitempty"`
+
+	// EverySongs Titles of music in between
+	EverySongs nullable.Nullable[int] `json:"every_songs,omitempty"`
+
+	// FromDate First day, included
+	FromDate nullable.Nullable[openapi_types.Date] `json:"from_date,omitempty"`
+	Name     *string                               `json:"name,omitempty"`
+
+	// PlaylistId A shared playlist or one of this stream
+	PlaylistId *openapi_types.UUID `json:"playlist_id,omitempty"`
+
+	// Priority The higher one wins
+	Priority *int `json:"priority,omitempty"`
+
+	// StartTime Local time of the stream as HH:MM; together with end_time, both null means all day
+	StartTime nullable.Nullable[string] `json:"start_time,omitempty"`
+
+	// ToDate Last day, included
+	ToDate nullable.Nullable[openapi_types.Date] `json:"to_date,omitempty"`
+
+	// Weekdays Days the window starts on, 1 = Monday; empty means every day
+	Weekdays *[]int `json:"weekdays,omitempty"`
+}
+
 // Location defines model for Location.
 type Location struct {
 	// Available Mounted and reachable
@@ -649,10 +760,13 @@ type Playlist struct {
 	CategoryIds []openapi_types.UUID `json:"category_ids"`
 	CreatedAt   time.Time            `json:"created_at"`
 	Id          openapi_types.UUID   `json:"id"`
-	ItemCount   int                  `json:"item_count"`
-	Kind        PlaylistKind         `json:"kind"`
-	Name        string               `json:"name"`
-	Shuffle     bool                 `json:"shuffle"`
+
+	// IsDefault Plays on streams without an own base playlist
+	IsDefault bool         `json:"is_default"`
+	ItemCount int          `json:"item_count"`
+	Kind      PlaylistKind `json:"kind"`
+	Name      string       `json:"name"`
+	Shuffle   bool         `json:"shuffle"`
 
 	// StreamId null = shared by all streams
 	StreamId  nullable.Nullable[openapi_types.UUID] `json:"stream_id"`
@@ -676,11 +790,14 @@ type PlaylistDetail struct {
 	CategoryIds []openapi_types.UUID `json:"category_ids"`
 	CreatedAt   time.Time            `json:"created_at"`
 	Id          openapi_types.UUID   `json:"id"`
-	ItemCount   int                  `json:"item_count"`
-	Items       []PlaylistEntry      `json:"items"`
-	Kind        PlaylistKind         `json:"kind"`
-	Name        string               `json:"name"`
-	Shuffle     bool                 `json:"shuffle"`
+
+	// IsDefault Plays on streams without an own base playlist
+	IsDefault bool            `json:"is_default"`
+	ItemCount int             `json:"item_count"`
+	Items     []PlaylistEntry `json:"items"`
+	Kind      PlaylistKind    `json:"kind"`
+	Name      string          `json:"name"`
+	Shuffle   bool            `json:"shuffle"`
 
 	// StreamId null = shared by all streams
 	StreamId  nullable.Nullable[openapi_types.UUID] `json:"stream_id"`
@@ -714,20 +831,6 @@ type PlaylistUpdate struct {
 	Name        *string                               `json:"name,omitempty"`
 	Shuffle     *bool                                 `json:"shuffle,omitempty"`
 	StreamId    nullable.Nullable[openapi_types.UUID] `json:"stream_id,omitempty"`
-}
-
-// QueueAdd defines model for QueueAdd.
-type QueueAdd struct {
-	MediaId openapi_types.UUID `json:"media_id"`
-
-	// Next Put it in front of the queue
-	Next *bool `json:"next,omitempty"`
-}
-
-// QueueEntry defines model for QueueEntry.
-type QueueEntry struct {
-	Id    openapi_types.UUID `json:"id"`
-	Media Media              `json:"media"`
 }
 
 // Role defines model for Role.
@@ -779,6 +882,91 @@ type RotationSet struct {
 
 	// StartDate Today (UTC) if absent
 	StartDate *openapi_types.Date `json:"start_date,omitempty"`
+}
+
+// Schedule defines model for Schedule.
+type Schedule struct {
+	CreatedAt  time.Time                             `json:"created_at"`
+	Enabled    bool                                  `json:"enabled"`
+	EndTime    nullable.Nullable[string]             `json:"end_time"`
+	FromDate   nullable.Nullable[openapi_types.Date] `json:"from_date"`
+	FromStart  bool                                  `json:"from_start"`
+	Id         openapi_types.UUID                    `json:"id"`
+	Name       string                                `json:"name"`
+	PlaylistId openapi_types.UUID                    `json:"playlist_id"`
+	Priority   int                                   `json:"priority"`
+	Repeat     bool                                  `json:"repeat"`
+	StartTime  nullable.Nullable[string]             `json:"start_time"`
+	StreamId   openapi_types.UUID                    `json:"stream_id"`
+	ToDate     nullable.Nullable[openapi_types.Date] `json:"to_date"`
+	UpdatedAt  time.Time                             `json:"updated_at"`
+	Weekdays   []int                                 `json:"weekdays"`
+}
+
+// ScheduleCreate Defaults are priority 50, enabled, repeat, not from_start, always
+type ScheduleCreate struct {
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// EndTime Excluded; before start_time runs over midnight
+	EndTime nullable.Nullable[string] `json:"end_time,omitempty"`
+
+	// FromDate First day, included
+	FromDate nullable.Nullable[openapi_types.Date] `json:"from_date,omitempty"`
+
+	// FromStart A playlist in order starts at its beginning each time
+	FromStart *bool  `json:"from_start,omitempty"`
+	Name      string `json:"name"`
+
+	// PlaylistId A shared playlist or one of this stream
+	PlaylistId openapi_types.UUID `json:"playlist_id"`
+
+	// Priority The higher one wins
+	Priority *int `json:"priority,omitempty"`
+
+	// Repeat A playlist in order starts over at its end; else it plays once
+	Repeat *bool `json:"repeat,omitempty"`
+
+	// StartTime Local time of the stream as HH:MM; together with end_time, both null means all day
+	StartTime nullable.Nullable[string] `json:"start_time,omitempty"`
+
+	// ToDate Last day, included
+	ToDate nullable.Nullable[openapi_types.Date] `json:"to_date,omitempty"`
+
+	// Weekdays Days the window starts on, 1 = Monday; empty means every day
+	Weekdays *[]int `json:"weekdays,omitempty"`
+}
+
+// ScheduleUpdate Fields that are absent stay; null removes a limit
+type ScheduleUpdate struct {
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// EndTime Excluded; before start_time runs over midnight
+	EndTime nullable.Nullable[string] `json:"end_time,omitempty"`
+
+	// FromDate First day, included
+	FromDate nullable.Nullable[openapi_types.Date] `json:"from_date,omitempty"`
+
+	// FromStart A playlist in order starts at its beginning each time
+	FromStart *bool   `json:"from_start,omitempty"`
+	Name      *string `json:"name,omitempty"`
+
+	// PlaylistId A shared playlist or one of this stream
+	PlaylistId *openapi_types.UUID `json:"playlist_id,omitempty"`
+
+	// Priority The higher one wins
+	Priority *int `json:"priority,omitempty"`
+
+	// Repeat A playlist in order starts over at its end; else it plays once
+	Repeat *bool `json:"repeat,omitempty"`
+
+	// StartTime Local time of the stream as HH:MM; together with end_time, both null means all day
+	StartTime nullable.Nullable[string] `json:"start_time,omitempty"`
+
+	// ToDate Last day, included
+	ToDate nullable.Nullable[openapi_types.Date] `json:"to_date,omitempty"`
+
+	// Weekdays Days the window starts on, 1 = Monday; empty means every day
+	Weekdays *[]int `json:"weekdays,omitempty"`
 }
 
 // Settings defines model for Settings.
@@ -852,6 +1040,7 @@ type Stream struct {
 	AutodjEnabled   bool                                  `json:"autodj_enabled"`
 	BasePlaylistId  nullable.Nullable[openapi_types.UUID] `json:"base_playlist_id"`
 	CreatedAt       time.Time                             `json:"created_at"`
+	CrossfadeMs     int                                   `json:"crossfade_ms"`
 	DefaultBitrate  int                                   `json:"default_bitrate"`
 	Description     string                                `json:"description"`
 	DjBufferMs      int                                   `json:"dj_buffer_ms"`
@@ -870,17 +1059,22 @@ type Stream struct {
 type StreamCreate struct {
 	AutodjEnabled *bool `json:"autodj_enabled,omitempty"`
 
-	// BasePlaylistId A shared playlist or one of this stream
+	// BasePlaylistId A shared playlist or one of this stream; null plays the default playlist
 	BasePlaylistId nullable.Nullable[openapi_types.UUID] `json:"base_playlist_id,omitempty"`
-	DefaultBitrate *StreamCreateDefaultBitrate           `json:"default_bitrate,omitempty"`
-	Description    *string                               `json:"description,omitempty"`
-	DjBufferMs     *int                                  `json:"dj_buffer_ms,omitempty"`
-	DjPort         *int                                  `json:"dj_port,omitempty"`
-	GraceSeconds   *int                                  `json:"grace_seconds,omitempty"`
-	ListenerPort   *int                                  `json:"listener_port,omitempty"`
-	MaxWaitSeconds nullable.Nullable[int]                `json:"max_wait_seconds,omitempty"`
-	Name           string                                `json:"name"`
-	Timezone       *string                               `json:"timezone,omitempty"`
+
+	// CrossfadeMs How long titles overlap; 0 switches the crossfade off. Jingles and ads are not crossfaded
+	CrossfadeMs    *int                        `json:"crossfade_ms,omitempty"`
+	DefaultBitrate *StreamCreateDefaultBitrate `json:"default_bitrate,omitempty"`
+	Description    *string                     `json:"description,omitempty"`
+	DjBufferMs     *int                        `json:"dj_buffer_ms,omitempty"`
+	DjPort         *int                        `json:"dj_port,omitempty"`
+	GraceSeconds   *int                        `json:"grace_seconds,omitempty"`
+	ListenerPort   *int                        `json:"listener_port,omitempty"`
+
+	// MaxWaitSeconds Longest time a waiting DJ or a new schedule waits for the title on air to end; null = no limit
+	MaxWaitSeconds nullable.Nullable[int] `json:"max_wait_seconds,omitempty"`
+	Name           string                 `json:"name"`
+	Timezone       *string                `json:"timezone,omitempty"`
 }
 
 // StreamCreateDefaultBitrate defines model for StreamCreate.DefaultBitrate.
@@ -923,10 +1117,13 @@ type StreamUpdate struct {
 	// AutodjEnabled Switching off takes effect at the end of the running title
 	AutodjEnabled *bool `json:"autodj_enabled,omitempty"`
 
-	// BasePlaylistId A shared playlist or one of this stream
+	// BasePlaylistId A shared playlist or one of this stream; null plays the default playlist
 	BasePlaylistId nullable.Nullable[openapi_types.UUID] `json:"base_playlist_id,omitempty"`
-	DefaultBitrate *StreamUpdateDefaultBitrate           `json:"default_bitrate,omitempty"`
-	Description    *string                               `json:"description,omitempty"`
+
+	// CrossfadeMs How long titles overlap; 0 switches the crossfade off. Jingles and ads are not crossfaded
+	CrossfadeMs    *int                        `json:"crossfade_ms,omitempty"`
+	DefaultBitrate *StreamUpdateDefaultBitrate `json:"default_bitrate,omitempty"`
+	Description    *string                     `json:"description,omitempty"`
 
 	// DjBufferMs Applies from the next DJ connection
 	DjBufferMs   *int `json:"dj_buffer_ms,omitempty"`
@@ -934,7 +1131,7 @@ type StreamUpdate struct {
 	GraceSeconds *int `json:"grace_seconds,omitempty"`
 	ListenerPort *int `json:"listener_port,omitempty"`
 
-	// MaxWaitSeconds null switches the maximum wait off
+	// MaxWaitSeconds Longest time a waiting DJ or a new schedule waits for the title on air to end; null = no limit
 	MaxWaitSeconds nullable.Nullable[int] `json:"max_wait_seconds,omitempty"`
 	Name           *string                `json:"name,omitempty"`
 	Timezone       *string                `json:"timezone,omitempty"`
@@ -955,14 +1152,24 @@ type TlsInfo struct {
 
 // Track defines model for Track.
 type Track struct {
-	Artist     string             `json:"artist"`
-	DurationMs int64              `json:"duration_ms"`
-	MediaId    openapi_types.UUID `json:"media_id"`
+	Artist     string `json:"artist"`
+	DurationMs int64  `json:"duration_ms"`
+
+	// InsertId Insert that chose the title
+	InsertId nullable.Nullable[openapi_types.UUID] `json:"insert_id"`
+	MediaId  openapi_types.UUID                    `json:"media_id"`
 
 	// PositionMs Only for the running title
 	PositionMs *int64 `json:"position_ms,omitempty"`
-	Title      string `json:"title"`
+
+	// ScheduleId Schedule that chose the title
+	ScheduleId nullable.Nullable[openapi_types.UUID] `json:"schedule_id"`
+	Source     TrackSource                           `json:"source"`
+	Title      string                                `json:"title"`
 }
+
+// TrackSource defines model for Track.Source.
+type TrackSource string
 
 // CategoryId defines model for CategoryId.
 type CategoryId = openapi_types.UUID
@@ -973,11 +1180,11 @@ type Date = openapi_types.Date
 // DjId defines model for DjId.
 type DjId = openapi_types.UUID
 
-// EntryId defines model for EntryId.
-type EntryId = openapi_types.UUID
-
 // FolderId defines model for FolderId.
 type FolderId = openapi_types.UUID
+
+// InsertId defines model for InsertId.
+type InsertId = openapi_types.UUID
 
 // ItemId defines model for ItemId.
 type ItemId = openapi_types.UUID
@@ -993,6 +1200,9 @@ type MediaId = openapi_types.UUID
 
 // PlaylistId defines model for PlaylistId.
 type PlaylistId = openapi_types.UUID
+
+// ScheduleId defines model for ScheduleId.
+type ScheduleId = openapi_types.UUID
 
 // StreamId defines model for StreamId.
 type StreamId = openapi_types.UUID
@@ -1145,11 +1355,20 @@ type CreateStreamJSONRequestBody = StreamCreate
 // UpdateStreamJSONRequestBody defines body for UpdateStream for application/json ContentType.
 type UpdateStreamJSONRequestBody = StreamUpdate
 
-// AddToQueueJSONRequestBody defines body for AddToQueue for application/json ContentType.
-type AddToQueueJSONRequestBody = QueueAdd
-
 // DisconnectDjJSONRequestBody defines body for DisconnectDj for application/json ContentType.
 type DisconnectDjJSONRequestBody DisconnectDjJSONBody
+
+// CreateInsertJSONRequestBody defines body for CreateInsert for application/json ContentType.
+type CreateInsertJSONRequestBody = InsertCreate
+
+// UpdateInsertJSONRequestBody defines body for UpdateInsert for application/json ContentType.
+type UpdateInsertJSONRequestBody = InsertUpdate
+
+// CreateScheduleJSONRequestBody defines body for CreateSchedule for application/json ContentType.
+type CreateScheduleJSONRequestBody = ScheduleCreate
+
+// UpdateScheduleJSONRequestBody defines body for UpdateSchedule for application/json ContentType.
+type UpdateScheduleJSONRequestBody = ScheduleUpdate
 
 // SetTlsJSONRequestBody defines body for SetTls for application/json ContentType.
 type SetTlsJSONRequestBody SetTlsJSONBody
@@ -1165,7 +1384,7 @@ type ServerInterface interface {
 	// CreateCategory Create a category
 	// (POST /categories)
 	CreateCategory(ctx echo.Context) error
-	// DeleteCategory Delete a category; titles stay
+	// DeleteCategory Delete a category; titles stay, the default category cannot be deleted
 	// (DELETE /categories/{categoryId})
 	DeleteCategory(ctx echo.Context, categoryId CategoryId) error
 	// UpdateCategory Rename a category
@@ -1264,7 +1483,7 @@ type ServerInterface interface {
 	// CreatePlaylist Create a playlist
 	// (POST /playlists)
 	CreatePlaylist(ctx echo.Context) error
-	// DeletePlaylist Delete a playlist
+	// DeletePlaylist Delete a playlist; the default playlist cannot be deleted
 	// (DELETE /playlists/{playlistId})
 	DeletePlaylist(ctx echo.Context, playlistId PlaylistId) error
 	// GetPlaylist One playlist with its entries
@@ -1318,15 +1537,6 @@ type ServerInterface interface {
 	// UpdateStream Change a stream
 	// (PATCH /streams/{streamId})
 	UpdateStream(ctx echo.Context, streamId StreamId) error
-	// ListQueue Requested titles in order
-	// (GET /streams/{streamId}/autodj/queue)
-	ListQueue(ctx echo.Context, streamId StreamId) error
-	// AddToQueue Request a title
-	// (POST /streams/{streamId}/autodj/queue)
-	AddToQueue(ctx echo.Context, streamId StreamId) error
-	// RemoveFromQueue Remove a requested title
-	// (DELETE /streams/{streamId}/autodj/queue/{entryId})
-	RemoveFromQueue(ctx echo.Context, streamId StreamId, entryId EntryId) error
 	// SkipTrack Fade out the running title and play the next
 	// (POST /streams/{streamId}/autodj/skip)
 	SkipTrack(ctx echo.Context, streamId StreamId) error
@@ -1348,9 +1558,33 @@ type ServerInterface interface {
 	// GetHistory What was on air, newest first
 	// (GET /streams/{streamId}/history)
 	GetHistory(ctx echo.Context, streamId StreamId, params GetHistoryParams) error
+	// ListInserts Inserts of a stream
+	// (GET /streams/{streamId}/inserts)
+	ListInserts(ctx echo.Context, streamId StreamId) error
+	// CreateInsert Play titles between others, such as jingles and ads
+	// (POST /streams/{streamId}/inserts)
+	CreateInsert(ctx echo.Context, streamId StreamId) error
+	// DeleteInsert Delete an insert
+	// (DELETE /streams/{streamId}/inserts/{insertId})
+	DeleteInsert(ctx echo.Context, streamId StreamId, insertId InsertId) error
+	// UpdateInsert Change an insert
+	// (PATCH /streams/{streamId}/inserts/{insertId})
+	UpdateInsert(ctx echo.Context, streamId StreamId, insertId InsertId) error
 	// RestartStream Restart a stream with its stored configuration
 	// (POST /streams/{streamId}/restart)
 	RestartStream(ctx echo.Context, streamId StreamId) error
+	// ListSchedules Schedules of a stream
+	// (GET /streams/{streamId}/schedules)
+	ListSchedules(ctx echo.Context, streamId StreamId) error
+	// CreateSchedule Play a playlist at certain times
+	// (POST /streams/{streamId}/schedules)
+	CreateSchedule(ctx echo.Context, streamId StreamId) error
+	// DeleteSchedule Delete a schedule
+	// (DELETE /streams/{streamId}/schedules/{scheduleId})
+	DeleteSchedule(ctx echo.Context, streamId StreamId, scheduleId ScheduleId) error
+	// UpdateSchedule Change a schedule
+	// (PATCH /streams/{streamId}/schedules/{scheduleId})
+	UpdateSchedule(ctx echo.Context, streamId StreamId, scheduleId ScheduleId) error
 	// StartStream Start a stream and open its ports
 	// (POST /streams/{streamId}/start)
 	StartStream(ctx echo.Context, streamId StreamId) error
@@ -2195,62 +2429,6 @@ func (w *ServerInterfaceWrapper) UpdateStream(ctx echo.Context) error {
 	return err
 }
 
-// ListQueue converts echo context to params.
-func (w *ServerInterfaceWrapper) ListQueue(ctx echo.Context) error {
-	var err error
-	// ------------- Path parameter "streamId" -------------
-	var streamId StreamId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
-	}
-
-	// Invoke the callback with all the unmarshaled arguments
-	err = w.Handler.ListQueue(ctx, streamId)
-	return err
-}
-
-// AddToQueue converts echo context to params.
-func (w *ServerInterfaceWrapper) AddToQueue(ctx echo.Context) error {
-	var err error
-	// ------------- Path parameter "streamId" -------------
-	var streamId StreamId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
-	}
-
-	// Invoke the callback with all the unmarshaled arguments
-	err = w.Handler.AddToQueue(ctx, streamId)
-	return err
-}
-
-// RemoveFromQueue converts echo context to params.
-func (w *ServerInterfaceWrapper) RemoveFromQueue(ctx echo.Context) error {
-	var err error
-	// ------------- Path parameter "streamId" -------------
-	var streamId StreamId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
-	}
-
-	// ------------- Path parameter "entryId" -------------
-	var entryId EntryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "entryId", ctx.Param("entryId"), &entryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter entryId: %s", err))
-	}
-
-	// Invoke the callback with all the unmarshaled arguments
-	err = w.Handler.RemoveFromQueue(ctx, streamId, entryId)
-	return err
-}
-
 // SkipTrack converts echo context to params.
 func (w *ServerInterfaceWrapper) SkipTrack(ctx echo.Context) error {
 	var err error
@@ -2402,6 +2580,86 @@ func (w *ServerInterfaceWrapper) GetHistory(ctx echo.Context) error {
 	return err
 }
 
+// ListInserts converts echo context to params.
+func (w *ServerInterfaceWrapper) ListInserts(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ListInserts(ctx, streamId)
+	return err
+}
+
+// CreateInsert converts echo context to params.
+func (w *ServerInterfaceWrapper) CreateInsert(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.CreateInsert(ctx, streamId)
+	return err
+}
+
+// DeleteInsert converts echo context to params.
+func (w *ServerInterfaceWrapper) DeleteInsert(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
+	}
+
+	// ------------- Path parameter "insertId" -------------
+	var insertId InsertId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "insertId", ctx.Param("insertId"), &insertId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter insertId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.DeleteInsert(ctx, streamId, insertId)
+	return err
+}
+
+// UpdateInsert converts echo context to params.
+func (w *ServerInterfaceWrapper) UpdateInsert(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
+	}
+
+	// ------------- Path parameter "insertId" -------------
+	var insertId InsertId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "insertId", ctx.Param("insertId"), &insertId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter insertId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.UpdateInsert(ctx, streamId, insertId)
+	return err
+}
+
 // RestartStream converts echo context to params.
 func (w *ServerInterfaceWrapper) RestartStream(ctx echo.Context) error {
 	var err error
@@ -2415,6 +2673,86 @@ func (w *ServerInterfaceWrapper) RestartStream(ctx echo.Context) error {
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.RestartStream(ctx, streamId)
+	return err
+}
+
+// ListSchedules converts echo context to params.
+func (w *ServerInterfaceWrapper) ListSchedules(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ListSchedules(ctx, streamId)
+	return err
+}
+
+// CreateSchedule converts echo context to params.
+func (w *ServerInterfaceWrapper) CreateSchedule(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.CreateSchedule(ctx, streamId)
+	return err
+}
+
+// DeleteSchedule converts echo context to params.
+func (w *ServerInterfaceWrapper) DeleteSchedule(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
+	}
+
+	// ------------- Path parameter "scheduleId" -------------
+	var scheduleId ScheduleId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scheduleId", ctx.Param("scheduleId"), &scheduleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter scheduleId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.DeleteSchedule(ctx, streamId, scheduleId)
+	return err
+}
+
+// UpdateSchedule converts echo context to params.
+func (w *ServerInterfaceWrapper) UpdateSchedule(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
+	}
+
+	// ------------- Path parameter "scheduleId" -------------
+	var scheduleId ScheduleId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scheduleId", ctx.Param("scheduleId"), &scheduleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter scheduleId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.UpdateSchedule(ctx, streamId, scheduleId)
 	return err
 }
 
@@ -2595,10 +2933,15 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	router.PUT(options.BaseURL+"/playlists/:playlistId/items", wrapper.ReplacePlaylistItems, options.OperationMiddlewares["replacePlaylistItems"]...)
 	router.DELETE(options.BaseURL+"/playlists/:playlistId/items/:itemId", wrapper.RemovePlaylistItem, options.OperationMiddlewares["removePlaylistItem"]...)
 	router.POST(options.BaseURL+"/streams/:streamId/autodj/skip", wrapper.SkipTrack, options.OperationMiddlewares["skipTrack"]...)
-	router.GET(options.BaseURL+"/streams/:streamId/autodj/queue", wrapper.ListQueue, options.OperationMiddlewares["listQueue"]...)
-	router.POST(options.BaseURL+"/streams/:streamId/autodj/queue", wrapper.AddToQueue, options.OperationMiddlewares["addToQueue"]...)
-	router.DELETE(options.BaseURL+"/streams/:streamId/autodj/queue/:entryId", wrapper.RemoveFromQueue, options.OperationMiddlewares["removeFromQueue"]...)
 	router.POST(options.BaseURL+"/streams/:streamId/dj/on-air", wrapper.PutDjOnAir, options.OperationMiddlewares["putDjOnAir"]...)
+	router.GET(options.BaseURL+"/streams/:streamId/schedules", wrapper.ListSchedules, options.OperationMiddlewares["listSchedules"]...)
+	router.POST(options.BaseURL+"/streams/:streamId/schedules", wrapper.CreateSchedule, options.OperationMiddlewares["createSchedule"]...)
+	router.DELETE(options.BaseURL+"/streams/:streamId/schedules/:scheduleId", wrapper.DeleteSchedule, options.OperationMiddlewares["deleteSchedule"]...)
+	router.PATCH(options.BaseURL+"/streams/:streamId/schedules/:scheduleId", wrapper.UpdateSchedule, options.OperationMiddlewares["updateSchedule"]...)
+	router.GET(options.BaseURL+"/streams/:streamId/inserts", wrapper.ListInserts, options.OperationMiddlewares["listInserts"]...)
+	router.POST(options.BaseURL+"/streams/:streamId/inserts", wrapper.CreateInsert, options.OperationMiddlewares["createInsert"]...)
+	router.DELETE(options.BaseURL+"/streams/:streamId/inserts/:insertId", wrapper.DeleteInsert, options.OperationMiddlewares["deleteInsert"]...)
+	router.PATCH(options.BaseURL+"/streams/:streamId/inserts/:insertId", wrapper.UpdateInsert, options.OperationMiddlewares["updateInsert"]...)
 	router.GET(options.BaseURL+"/streams/:streamId/history", wrapper.GetHistory, options.OperationMiddlewares["getHistory"]...)
 	router.GET(options.BaseURL+"/events", wrapper.SubscribeEvents, options.OperationMiddlewares["subscribeEvents"]...)
 

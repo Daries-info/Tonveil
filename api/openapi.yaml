@@ -991,7 +991,7 @@ paths:
     delete:
       operationId: deleteCategory
       tags: [library]
-      summary: Delete a category; titles stay
+      summary: Delete a category; titles stay, the default category cannot be deleted
       x-permission: media:write
       responses:
         "204": { description: Deleted }
@@ -1089,7 +1089,7 @@ paths:
     delete:
       operationId: deletePlaylist
       tags: [playlists]
-      summary: Delete a playlist
+      summary: Delete a playlist; the default playlist cannot be deleted
       x-permission: playlists:write
       responses:
         "204": { description: Deleted }
@@ -1155,59 +1155,6 @@ paths:
       responses:
         "204": { description: Skipping }
         default: { $ref: "#/components/responses/Error" }
-  /streams/{streamId}/autodj/queue:
-    parameters:
-      - $ref: "#/components/parameters/StreamId"
-    get:
-      operationId: listQueue
-      tags: [autodj]
-      summary: Requested titles in order
-      x-permission: streams:read
-      x-stream-scoped: true
-      responses:
-        "200":
-          description: Queue
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties:
-                  items:
-                    type: array
-                    items: { $ref: "#/components/schemas/QueueEntry" }
-        default: { $ref: "#/components/responses/Error" }
-    post:
-      operationId: addToQueue
-      tags: [autodj]
-      summary: Request a title
-      x-permission: streams:control
-      x-stream-scoped: true
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/QueueAdd" }
-      responses:
-        "201":
-          description: Queued
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/QueueEntry" }
-        default: { $ref: "#/components/responses/Error" }
-  /streams/{streamId}/autodj/queue/{entryId}:
-    parameters:
-      - $ref: "#/components/parameters/StreamId"
-      - $ref: "#/components/parameters/EntryId"
-    delete:
-      operationId: removeFromQueue
-      tags: [autodj]
-      summary: Remove a requested title
-      x-permission: streams:control
-      x-stream-scoped: true
-      responses:
-        "204": { description: Removed }
-        default: { $ref: "#/components/responses/Error" }
   /streams/{streamId}/dj/on-air:
     parameters:
       - $ref: "#/components/parameters/StreamId"
@@ -1219,6 +1166,148 @@ paths:
       x-stream-scoped: true
       responses:
         "204": { description: The title fades out }
+        default: { $ref: "#/components/responses/Error" }
+  /streams/{streamId}/schedules:
+    parameters:
+      - $ref: "#/components/parameters/StreamId"
+    get:
+      operationId: listSchedules
+      tags: [autodj]
+      summary: Schedules of a stream
+      x-permission: streams:read
+      x-stream-scoped: true
+      responses:
+        "200":
+          description: List
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Schedule" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createSchedule
+      tags: [autodj]
+      summary: Play a playlist at certain times
+      x-permission: streams:write
+      x-stream-scoped: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ScheduleCreate" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Schedule" }
+        default: { $ref: "#/components/responses/Error" }
+  /streams/{streamId}/schedules/{scheduleId}:
+    parameters:
+      - $ref: "#/components/parameters/StreamId"
+      - $ref: "#/components/parameters/ScheduleId"
+    patch:
+      operationId: updateSchedule
+      tags: [autodj]
+      summary: Change a schedule
+      x-permission: streams:write
+      x-stream-scoped: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ScheduleUpdate" }
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Schedule" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteSchedule
+      tags: [autodj]
+      summary: Delete a schedule
+      x-permission: streams:write
+      x-stream-scoped: true
+      responses:
+        "204": { description: Removed }
+        default: { $ref: "#/components/responses/Error" }
+  /streams/{streamId}/inserts:
+    parameters:
+      - $ref: "#/components/parameters/StreamId"
+    get:
+      operationId: listInserts
+      tags: [autodj]
+      summary: Inserts of a stream
+      x-permission: streams:read
+      x-stream-scoped: true
+      responses:
+        "200":
+          description: List
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Insert" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createInsert
+      tags: [autodj]
+      summary: Play titles between others, such as jingles and ads
+      x-permission: streams:write
+      x-stream-scoped: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InsertCreate" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Insert" }
+        default: { $ref: "#/components/responses/Error" }
+  /streams/{streamId}/inserts/{insertId}:
+    parameters:
+      - $ref: "#/components/parameters/StreamId"
+      - $ref: "#/components/parameters/InsertId"
+    patch:
+      operationId: updateInsert
+      tags: [autodj]
+      summary: Change an insert
+      x-permission: streams:write
+      x-stream-scoped: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InsertUpdate" }
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Insert" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteInsert
+      tags: [autodj]
+      summary: Delete an insert
+      x-permission: streams:write
+      x-stream-scoped: true
+      responses:
+        "204": { description: Removed }
         default: { $ref: "#/components/responses/Error" }
   /streams/{streamId}/history:
     parameters:
@@ -1262,7 +1351,7 @@ paths:
         `stream.state` (running or stopped), `dj.state` (none, live, waiting,
         stalled, grace),
         `title.changed`, `listeners.count` (at most every 5 seconds),
-        `track.started`, `autodj.queue`, `media.ready`, `media.failed`,
+        `track.started`, `media.ready`, `media.failed`,
         `media.needs_info`, `library.import`, `library.check` and `error` with a
         `code` in its data: `no_program`,
         `start_failed`, `encoder_failed`, `playlist_empty`,
@@ -1328,8 +1417,13 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
-    EntryId:
-      name: entryId
+    ScheduleId:
+      name: scheduleId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    InsertId:
+      name: insertId
       in: path
       required: true
       schema: { type: string, format: uuid }
@@ -1471,6 +1565,7 @@ components:
         - listener_port
         - grace_seconds
         - max_wait_seconds
+        - crossfade_ms
         - dj_buffer_ms
         - default_bitrate
         - autodj_enabled
@@ -1487,6 +1582,7 @@ components:
         listener_port: { type: integer }
         grace_seconds: { type: integer }
         max_wait_seconds: { type: integer, nullable: true }
+        crossfade_ms: { type: integer }
         dj_buffer_ms: { type: integer }
         default_bitrate: { type: integer }
         autodj_enabled: { type: boolean }
@@ -1506,7 +1602,13 @@ components:
         dj_port: { type: integer, minimum: 1024, maximum: 65535 }
         listener_port: { type: integer, minimum: 1024, maximum: 65535 }
         grace_seconds: { type: integer, minimum: 0, maximum: 3600, default: 60 }
-        max_wait_seconds: { type: integer, minimum: 1, maximum: 86400, nullable: true }
+        max_wait_seconds:
+          type: integer
+          minimum: 1
+          maximum: 86400
+          nullable: true
+          description: Longest time a waiting DJ or a new schedule waits for the title on air to end; null = no limit
+        crossfade_ms: { type: integer, minimum: 0, maximum: 10000, default: 0, description: How long titles overlap; 0 switches the crossfade off. Jingles and ads are not crossfaded }
         dj_buffer_ms: { type: integer, minimum: 200, maximum: 10000, default: 2000 }
         default_bitrate: { type: integer, enum: [128, 192, 256, 320], default: 128 }
         autodj_enabled: { type: boolean, default: false }
@@ -1514,7 +1616,7 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: A shared playlist or one of this stream
+          description: A shared playlist or one of this stream; null plays the default playlist
 
     StreamUpdate:
       type: object
@@ -1532,7 +1634,8 @@ components:
           minimum: 1
           maximum: 86400
           nullable: true
-          description: null switches the maximum wait off
+          description: Longest time a waiting DJ or a new schedule waits for the title on air to end; null = no limit
+        crossfade_ms: { type: integer, minimum: 0, maximum: 10000, description: How long titles overlap; 0 switches the crossfade off. Jingles and ads are not crossfaded }
         dj_buffer_ms:
           type: integer
           minimum: 200
@@ -1546,7 +1649,7 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: A shared playlist or one of this stream
+          description: A shared playlist or one of this stream; null plays the default playlist
 
     StreamStatus:
       type: object
@@ -1770,7 +1873,6 @@ components:
             - title.changed
             - listeners.count
             - track.started
-            - autodj.queue
             - media.ready
             - media.failed
             - media.needs_info
@@ -2032,11 +2134,12 @@ components:
 
     Category:
       type: object
-      required: [id, name, media_count]
+      required: [id, name, media_count, is_default]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
         media_count: { type: integer }
+        is_default: { type: boolean, description: New music goes into this category }
 
     CategoryWrite:
       type: object
@@ -2065,7 +2168,7 @@ components:
 
     Playlist:
       type: object
-      required: [id, name, stream_id, kind, shuffle, category_ids, item_count, created_at, updated_at]
+      required: [id, name, stream_id, kind, shuffle, category_ids, item_count, is_default, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -2076,6 +2179,7 @@ components:
           type: array
           items: { type: string, format: uuid }
         item_count: { type: integer }
+        is_default: { type: boolean, description: Plays on streams without an own base playlist }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
 
@@ -2151,28 +2255,202 @@ components:
 
     Track:
       type: object
-      required: [media_id, artist, title, duration_ms]
+      required: [media_id, artist, title, duration_ms, source, schedule_id, insert_id]
       properties:
         media_id: { type: string, format: uuid }
         artist: { type: string }
         title: { type: string }
         duration_ms: { type: integer, format: int64 }
         position_ms: { type: integer, format: int64, description: Only for the running title }
+        source: { type: string, enum: [autodj, insert] }
+        schedule_id: { type: string, format: uuid, nullable: true, description: Schedule that chose the title }
+        insert_id: { type: string, format: uuid, nullable: true, description: Insert that chose the title }
 
-    QueueEntry:
+    Schedule:
       type: object
-      required: [id, media]
+      required: [id, stream_id, name, playlist_id, priority, enabled, weekdays, start_time, end_time, from_date, to_date, from_start, repeat, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
-        media: { $ref: "#/components/schemas/Media" }
+        stream_id: { type: string, format: uuid }
+        name: { type: string }
+        playlist_id: { type: string, format: uuid }
+        priority: { type: integer }
+        enabled: { type: boolean }
+        weekdays:
+          type: array
+          items: { type: integer }
+        start_time: { type: string, nullable: true }
+        end_time: { type: string, nullable: true }
+        from_date: { type: string, format: date, nullable: true }
+        to_date: { type: string, format: date, nullable: true }
+        from_start: { type: boolean }
+        repeat: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
 
-    QueueAdd:
+    ScheduleCreate:
       type: object
       additionalProperties: false
-      required: [media_id]
+      required: [name, playlist_id]
+      description: Defaults are priority 50, enabled, repeat, not from_start, always
       properties:
-        media_id: { type: string, format: uuid }
-        next: { type: boolean, default: false, description: Put it in front of the queue }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        playlist_id: { type: string, format: uuid, description: A shared playlist or one of this stream }
+        priority: { type: integer, minimum: 0, maximum: 100, description: The higher one wins }
+        enabled: { type: boolean }
+        weekdays:
+          type: array
+          description: Days the window starts on, 1 = Monday; empty means every day
+          uniqueItems: true
+          maxItems: 7
+          items: { type: integer, minimum: 1, maximum: 7 }
+        start_time:
+          type: string
+          nullable: true
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          description: Local time of the stream as HH:MM; together with end_time, both null means all day
+        end_time:
+          type: string
+          nullable: true
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          description: Excluded; before start_time runs over midnight
+        from_date: { type: string, format: date, nullable: true, description: "First day, included" }
+        to_date: { type: string, format: date, nullable: true, description: "Last day, included" }
+        from_start: { type: boolean, description: A playlist in order starts at its beginning each time }
+        repeat: { type: boolean, description: A playlist in order starts over at its end; else it plays once }
+
+    ScheduleUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Fields that are absent stay; null removes a limit
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        playlist_id: { type: string, format: uuid, description: A shared playlist or one of this stream }
+        priority: { type: integer, minimum: 0, maximum: 100, description: The higher one wins }
+        enabled: { type: boolean }
+        weekdays:
+          type: array
+          description: Days the window starts on, 1 = Monday; empty means every day
+          uniqueItems: true
+          maxItems: 7
+          items: { type: integer, minimum: 1, maximum: 7 }
+        start_time:
+          type: string
+          nullable: true
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          description: Local time of the stream as HH:MM; together with end_time, both null means all day
+        end_time:
+          type: string
+          nullable: true
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          description: Excluded; before start_time runs over midnight
+        from_date: { type: string, format: date, nullable: true, description: "First day, included" }
+        to_date: { type: string, format: date, nullable: true, description: "Last day, included" }
+        from_start: { type: boolean, description: A playlist in order starts at its beginning each time }
+        repeat: { type: boolean, description: A playlist in order starts over at its end; else it plays once }
+
+    Insert:
+      type: object
+      required: [id, stream_id, name, playlist_id, priority, enabled, weekdays, start_time, end_time, from_date, to_date, count, every_minutes, every_songs, at_minutes, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        stream_id: { type: string, format: uuid }
+        name: { type: string }
+        playlist_id: { type: string, format: uuid }
+        priority: { type: integer }
+        enabled: { type: boolean }
+        weekdays:
+          type: array
+          items: { type: integer }
+        start_time: { type: string, nullable: true }
+        end_time: { type: string, nullable: true }
+        from_date: { type: string, format: date, nullable: true }
+        to_date: { type: string, format: date, nullable: true }
+        count: { type: integer }
+        every_minutes: { type: integer, nullable: true }
+        every_songs: { type: integer, nullable: true }
+        at_minutes:
+          type: array
+          items: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    InsertCreate:
+      type: object
+      additionalProperties: false
+      required: [name, playlist_id]
+      description: Exactly one of every_minutes, every_songs and at_minutes; defaults are priority 50, enabled, one title, always
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        playlist_id: { type: string, format: uuid, description: A shared playlist or one of this stream }
+        priority: { type: integer, minimum: 0, maximum: 100, description: The higher one wins }
+        enabled: { type: boolean }
+        weekdays:
+          type: array
+          description: Days the window starts on, 1 = Monday; empty means every day
+          uniqueItems: true
+          maxItems: 7
+          items: { type: integer, minimum: 1, maximum: 7 }
+        start_time:
+          type: string
+          nullable: true
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          description: Local time of the stream as HH:MM; together with end_time, both null means all day
+        end_time:
+          type: string
+          nullable: true
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          description: Excluded; before start_time runs over midnight
+        from_date: { type: string, format: date, nullable: true, description: "First day, included" }
+        to_date: { type: string, format: date, nullable: true, description: "Last day, included" }
+        count: { type: integer, minimum: 1, maximum: 10, description: Titles of one run }
+        every_minutes: { type: integer, minimum: 1, maximum: 1440, nullable: true }
+        every_songs: { type: integer, minimum: 1, maximum: 1000, nullable: true, description: Titles of music in between }
+        at_minutes:
+          type: array
+          description: Fixed minutes of each hour
+          uniqueItems: true
+          maxItems: 60
+          items: { type: integer, minimum: 0, maximum: 59 }
+
+    InsertUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Fields that are absent stay. The result has exactly one of every_minutes, every_songs and at_minutes
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        playlist_id: { type: string, format: uuid, description: A shared playlist or one of this stream }
+        priority: { type: integer, minimum: 0, maximum: 100, description: The higher one wins }
+        enabled: { type: boolean }
+        weekdays:
+          type: array
+          description: Days the window starts on, 1 = Monday; empty means every day
+          uniqueItems: true
+          maxItems: 7
+          items: { type: integer, minimum: 1, maximum: 7 }
+        start_time:
+          type: string
+          nullable: true
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          description: Local time of the stream as HH:MM; together with end_time, both null means all day
+        end_time:
+          type: string
+          nullable: true
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          description: Excluded; before start_time runs over midnight
+        from_date: { type: string, format: date, nullable: true, description: "First day, included" }
+        to_date: { type: string, format: date, nullable: true, description: "Last day, included" }
+        count: { type: integer, minimum: 1, maximum: 10, description: Titles of one run }
+        every_minutes: { type: integer, minimum: 1, maximum: 1440, nullable: true }
+        every_songs: { type: integer, minimum: 1, maximum: 1000, nullable: true, description: Titles of music in between }
+        at_minutes:
+          type: array
+          description: Fixed minutes of each hour
+          uniqueItems: true
+          maxItems: 60
+          items: { type: integer, minimum: 0, maximum: 59 }
 
     HistoryEntry:
       type: object
@@ -2180,7 +2458,7 @@ components:
       properties:
         id: { type: integer, format: int64 }
         media_id: { type: string, format: uuid, nullable: true }
-        source: { type: string, enum: [autodj, queue, dj] }
+        source: { type: string, enum: [autodj, insert, dj] }
         artist: { type: string }
         title: { type: string }
         dj_name: { type: string }

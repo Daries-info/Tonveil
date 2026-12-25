@@ -63,7 +63,12 @@ const (
 	ErrPlaylistKind         Key = "err.playlist_kind"
 	ErrPlaylistInUse        Key = "err.playlist_in_use"
 	ErrPlaylistForStream    Key = "err.playlist_for_stream"
-	ErrMediaNotPlayable     Key = "err.media_not_playable"
+	ErrDefaultCategory      Key = "err.default_category"
+	ErrDefaultPlaylist      Key = "err.default_playlist"
+	ErrTimes                Key = "err.times"
+	ErrDateRange            Key = "err.date_range"
+	ErrInsertRule           Key = "err.insert_rule"
+	ErrTooManyRules         Key = "err.too_many_rules"
 	ErrUnknownMedia         Key = "err.unknown_media"
 	ErrNotPlaying           Key = "err.not_playing"
 	ErrNotWaiting           Key = "err.not_waiting"
@@ -160,10 +165,15 @@ var catalog = map[Key]text{
 	ErrNotRemoved:           {"The title was not removed", "Der Titel wurde nicht entfernt"},
 	ErrCuts:                 {"end_cut_ms must be after start_cut_ms and within the title", "end_cut_ms muss nach start_cut_ms liegen und innerhalb des Titels"},
 	ErrPlaylistKind:         {"A playlist of categories has no single entries and is always shuffled", "Eine Kategorie-Playlist hat keine einzelnen Einträge und spielt immer zufällig"},
-	ErrPlaylistInUse:        {"The playlist is the base playlist of a stream", "Die Playlist ist die Basis-Playlist eines Streams"},
-	ErrPlaylistForStream:    {"The base playlist must be shared or belong to the stream", "Die Basis-Playlist muss gemeinsam sein oder zum Stream gehören"},
-	ErrMediaNotPlayable:     {"This title cannot be played", "Dieser Titel kann nicht gespielt werden"},
+	ErrPlaylistInUse:        {"The playlist is used by a stream, a schedule or an insert", "Die Playlist wird von einem Stream, Zeitplan oder Einschub verwendet"},
+	ErrPlaylistForStream:    {"The playlist must be shared or belong to the stream", "Die Playlist muss gemeinsam sein oder zum Stream gehören"},
 	ErrUnknownMedia:         {"Unknown title", "Unbekannter Titel"},
+	ErrDefaultCategory:      {"The default category cannot be deleted", "Die Standard-Kategorie kann nicht gelöscht werden"},
+	ErrDefaultPlaylist:      {"The default playlist cannot be deleted, stays shared and keeps the default category", "Die Standard-Playlist kann nicht gelöscht werden, bleibt gemeinsam und behält die Standard-Kategorie"},
+	ErrTimes:                {"start_time and end_time belong together and differ", "start_time und end_time gehören zusammen und sind verschieden"},
+	ErrDateRange:            {"to_date must not be before from_date", "to_date darf nicht vor from_date liegen"},
+	ErrInsertRule:           {"Set exactly one of every_minutes, every_songs and at_minutes", "Genau eines von every_minutes, every_songs und at_minutes angeben"},
+	ErrTooManyRules:         {"A stream can have %d of them at most", "Ein Stream kann davon höchstens %d haben"},
 	ErrNotPlaying:           {"The AutoDJ is not playing a title on this stream", "Der AutoDJ spielt auf diesem Stream gerade keinen Titel"},
 	ErrNotWaiting:           {"No DJ is waiting on this stream", "Auf diesem Stream wartet kein DJ"},
 

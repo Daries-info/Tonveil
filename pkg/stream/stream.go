@@ -2,6 +2,7 @@ package stream
 
 import (
 	"context"
+	"math"
 	"net"
 	"sync"
 	"sync/atomic"
@@ -84,6 +85,8 @@ const (
 	skipFade     = audio.Rate * 3 / 10
 	// stableBlocks of continuous audio bring a stalled DJ back on air.
 	stableBlocks = int(3 * time.Second / audio.BlockDuration)
+	// minBlend is the shortest crossfade; below it titles just follow.
+	minBlend = audio.Rate / 2
 	// lateEntry is how long after the end of a title a waiting DJ may still
 	// cut into the next one.
 	lateEntry = 5 * time.Second
@@ -131,8 +134,10 @@ type Stream struct {
 	// cur is the title on air, paused one that was interrupted by the return
 	// of a stalled DJ and continues at the next dropout.
 	cur, paused *onAir
-	fade        fade
-	silent      bool // silence has been reported
+	// tail is the end of the title before cur while they are crossfaded.
+	tail   *tail
+	fade   fade
+	silent bool // silence has been reported
 
 	audience     int
 	sentAudience int
@@ -149,6 +154,13 @@ type onAir struct {
 }
 
 func (o *onAir) position() time.Duration { return audio.Duration(int(o.played)) }
+
+// tail is the sound of a title that left the air and still blends into the
+// next one.
+type tail struct {
+	track       Track
+	left, total int // frames
+}
 
 // fade lets the title on air die away and then does what follows.
 type fade struct {
@@ -399,6 +411,7 @@ func (s *Stream) goLive(offset int) {
 	s.slot.state, s.slot.waitUntil, s.slot.late = DJLive, time.Time{}, time.Time{}
 	s.source, s.pending, s.playing = d, nil, false
 	s.silent = false
+	s.dropTail()
 	delay := 0
 	if !d.buffer.Ready() && d.buffer.Fill() < d.buffer.Target() && s.slot.stable == 0 {
 		delay = int(audio.Frames(d.buffer.Target() - d.buffer.Fill()))
@@ -417,14 +430,19 @@ func (s *Stream) playTracks(block []float32, offset int, dj []float32, djFrames 
 				break
 			}
 		}
+		s.crossfade(offset, now)
 		cur := s.cur
 		part := block[offset*audio.Channels:]
 		n, done := cur.track.Read(part)
+		read := n
+		if s.tail != nil {
+			n = s.blend(part, n)
+		}
 		if s.fade.left > 0 {
 			n, done = s.applyFade(part, n, done)
 		}
 		offset += n
-		cur.played += int64(n)
+		cur.played += int64(min(read, n))
 		if !done {
 			// Either the block is full or the decoder is behind.
 			break
@@ -433,6 +451,7 @@ func (s *Stream) playTracks(block []float32, offset int, dj []float32, djFrames 
 		s.fade = fade{}
 		if action == fadeTakeover && s.slot != nil && s.slot.session != nil {
 			if s.slot.state == DJStalled || s.slot.state == DJGrace {
+				s.dropTail()
 				s.paused, s.cur = cur, nil
 			} else {
 				s.endTrack(now)
@@ -481,6 +500,68 @@ func (s *Stream) playTracks(block []float32, offset int, dj []float32, djFrames 
 	}
 }
 
+// crossfade puts the next title on air while the one on air still plays out,
+// if the stream crossfades and both titles allow it. A waiting DJ follows the
+// title without one.
+func (s *Stream) crossfade(offset int, now time.Time) {
+	cur := s.cur
+	setting := audio.Frames(time.Duration(s.Config().CrossfadeMS) * time.Millisecond)
+	if setting <= 0 || s.tail != nil || s.fade.left != 0 || s.feeder == nil || !cur.info.Blend ||
+		(s.slot != nil && s.slot.state == DJWaiting) {
+		return
+	}
+	// The end has to be known; a title is decoded well before it.
+	rest, final := cur.track.Left()
+	if !final || rest < minBlend || rest > min(setting, audio.Frames(cur.info.Duration)/2) {
+		return
+	}
+	next := s.feeder.Take(func(info TrackInfo) bool {
+		return info.Blend && rest <= audio.Frames(info.Duration)/2
+	})
+	if next == nil {
+		return
+	}
+	// The title leaves the air now; what is still to be heard of it counts.
+	s.report(Event{Kind: TrackEnded, Track: cur.info, Played: cur.position() + audio.Duration(rest), At: now})
+	s.tail = &tail{track: cur.track, left: rest, total: rest}
+	s.cur = &onAir{track: next, info: next.Info(), reported: now}
+	s.timeline.Set(s.pos+int64(offset), s.shownTitle(s.cur.info))
+	s.report(Event{Kind: TrackStarted, Track: s.cur.info, At: now})
+}
+
+// blend mixes the tail into part, of which the title on air filled n frames,
+// with equal power. It returns how many frames of part carry sound.
+func (s *Stream) blend(part []float32, n int) int {
+	t := s.tail
+	want := min(t.left, len(part)/audio.Channels)
+	old := make([]float32, want*audio.Channels)
+	got, done := t.track.Read(old)
+	for i := range want {
+		x := float64(t.total-t.left+i) / float64(t.total) * math.Pi / 2
+		in, out := float32(math.Sin(x)), float32(math.Cos(x))
+		for c := range audio.Channels {
+			j := i*audio.Channels + c
+			v := part[j] * in
+			if i < got {
+				v += old[j] * out
+			}
+			part[j] = max(-1, min(1, v))
+		}
+	}
+	t.left -= want
+	if t.left == 0 || done {
+		s.dropTail()
+	}
+	return max(n, want)
+}
+
+func (s *Stream) dropTail() {
+	if s.tail != nil {
+		s.tail.track.Close()
+		s.tail = nil
+	}
+}
+
 // startTrack puts the next title on air at offset of the current block.
 func (s *Stream) startTrack(offset int, now time.Time) bool {
 	resumed := s.paused != nil
@@ -490,7 +571,7 @@ func (s *Stream) startTrack(offset int, now time.Time) bool {
 		if s.feeder == nil {
 			return false
 		}
-		track := s.feeder.Take()
+		track := s.feeder.Take(nil)
 		if track == nil {
 			return false
 		}
@@ -512,6 +593,7 @@ func (s *Stream) shownTitle(info TrackInfo) string {
 }
 
 func (s *Stream) endTrack(now time.Time) {
+	s.dropTail()
 	if s.cur == nil {
 		return
 	}
@@ -660,6 +742,7 @@ func (s *Stream) shutdown() {
 			s.report(Event{Kind: StreamStopping, Track: s.cur.info, Played: s.cur.position()})
 		}
 		s.dropPaused()
+		s.dropTail()
 		s.kickSlot(CodeStreamStopped, 0)
 		for kbit := range s.encoders {
 			s.removeEncoder(kbit)
@@ -703,6 +786,20 @@ func (s *Stream) Skip() bool {
 		}
 	})
 	return skipped
+}
+
+// Cut fades the title with this number out and goes on with the next one; false
+// if it is not on air any more.
+func (s *Stream) Cut(seq uint64) bool {
+	cut := false
+	s.call(func() {
+		if s.stopping || s.cur == nil || s.cur.info.Seq != seq || s.fade.left != 0 {
+			return
+		}
+		cut = true
+		s.fade = fade{left: takeoverFade, total: takeoverFade, after: fadeSkip}
+	})
+	return cut
 }
 
 // OnAir puts a waiting or stalled DJ on air at once; false if there is none.

@@ -8,6 +8,8 @@ import (
 
 // TrackInfo describes a title of the library.
 type TrackInfo struct {
+	// Seq tells the starts of titles apart; the same title may play twice.
+	Seq     uint64
 	MediaID uuid.UUID
 	Artist  string
 	Title   string
@@ -17,6 +19,13 @@ type TrackInfo struct {
 	Duration time.Duration
 	// Offset is how much of it was played before, by a title that continues.
 	Offset time.Duration
+	// Blend says that the title may be crossfaded; jingles and ads are not.
+	Blend bool
+	// Source is "autodj" or "insert"; ScheduleID and InsertID say which rule
+	// chose the title, uuid.Nil for none.
+	Source     string
+	ScheduleID uuid.UUID
+	InsertID   uuid.UUID
 }
 
 // Track is a prepared title. Only the loop of a stream reads it; no method may
@@ -26,6 +35,9 @@ type Track interface {
 	// Read fills out with the next audio and returns the number of frames.
 	// done says that no further audio follows.
 	Read(out []float32) (frames int, done bool)
+	// Left is how much audio is still to be read. It is only certain once
+	// final, which it is when the title is decoded to its end.
+	Left() (frames int, final bool)
 	// Close releases the title.
 	Close()
 }
@@ -44,7 +56,7 @@ const (
 	DJTitle
 	// StreamStopping: the stream stops while a title is on air.
 	StreamStopping
-	// DJTookOver: a DJ is on air instead of the titles.
+	// DJTookOver: a DJ is on air, instead of titles or of silence.
 	DJTookOver
 )
 
@@ -62,9 +74,10 @@ type Event struct {
 // Feeder supplies the titles of one running stream. All methods are called by
 // the loop of the stream and return at once, except Close.
 type Feeder interface {
-	// Take hands over the prepared title, or nil if none is ready or the
-	// AutoDJ is off. The next one is prepared then.
-	Take() Track
+	// Take hands over the prepared title, or nil if none is ready, the AutoDJ
+	// is off or accept refuses it. The next one is prepared then. accept, if
+	// not nil, must not call the feeder.
+	Take(accept func(TrackInfo) bool) Track
 	// Next describes the prepared title.
 	Next() (TrackInfo, bool)
 	// Report passes on an event.

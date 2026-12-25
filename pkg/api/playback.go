@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
+	"github.com/oapi-codegen/nullable"
 
 	"github.com/Daries-info/Tonveil/pkg/storage"
 	"github.com/Daries-info/Tonveil/pkg/stream"
@@ -53,8 +54,19 @@ func (s *Server) toStreamStatus(st storage.Stream) StreamStatus {
 	return result
 }
 
+// optionalID turns the nil UUID into null.
+func optionalID(id uuid.UUID) nullable.Nullable[uuid.UUID] {
+	if id == uuid.Nil {
+		return nullable.NewNullNullable[uuid.UUID]()
+	}
+	return nullable.NewNullableWithValue(id)
+}
+
 func toTrack(t stream.TrackInfo) *Track {
-	return &Track{MediaId: t.MediaID, Artist: t.Artist, Title: t.Title, DurationMs: t.Duration.Milliseconds()}
+	return &Track{
+		MediaId: t.MediaID, Artist: t.Artist, Title: t.Title, DurationMs: t.Duration.Milliseconds(),
+		Source: TrackSource(t.Source), ScheduleId: optionalID(t.ScheduleID), InsertId: optionalID(t.InsertID),
+	}
 }
 
 // committing is the context for writes that must not stop half way because the

@@ -329,12 +329,9 @@ func (q Queries) DeleteMedia(ctx context.Context, id uuid.UUID) error {
 	return affected(q.db.Exec(ctx, "DELETE FROM media WHERE id = $1", id))
 }
 
-// Withdraw takes a title out of playlists and queues, e.g. when it is removed.
+// Withdraw takes a title out of playlists, e.g. when it is removed.
 func (q Queries) Withdraw(ctx context.Context, id uuid.UUID) error {
-	if _, err := q.db.Exec(ctx, "DELETE FROM playlist_items WHERE media_id = $1", id); err != nil {
-		return mapError(err)
-	}
-	_, err := q.db.Exec(ctx, "DELETE FROM autodj_queue WHERE media_id = $1", id)
+	_, err := q.db.Exec(ctx, "DELETE FROM playlist_items WHERE media_id = $1", id)
 	return mapError(err)
 }
 

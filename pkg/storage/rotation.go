@@ -13,15 +13,17 @@ type Category struct {
 	ID    uuid.UUID `json:"id"`
 	Name  string    `json:"name"`
 	Count int       `json:"-"`
+	// IsDefault marks the category new music goes into; it cannot be deleted.
+	IsDefault bool `json:"-"`
 }
 
 const selectCategory = `SELECT c.id, c.name, (SELECT count(*) FROM media_categories mc
-	JOIN media m ON m.id = mc.media_id WHERE mc.category_id = c.id AND m.state <> 'removed')
-	FROM categories c`
+	JOIN media m ON m.id = mc.media_id WHERE mc.category_id = c.id AND m.state <> 'removed'),
+	c.is_default FROM categories c`
 
 func scanCategory(row pgx.Row) (Category, error) {
 	var c Category
-	err := row.Scan(&c.ID, &c.Name, &c.Count)
+	err := row.Scan(&c.ID, &c.Name, &c.Count, &c.IsDefault)
 	return c, mapError(err)
 }
 
@@ -77,6 +79,29 @@ func (q Queries) SetMediaCategories(ctx context.Context, media uuid.UUID, catego
 	_, err := q.db.Exec(ctx,
 		`INSERT INTO media_categories (media_id, category_id)
 		 SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING`, media, categories)
+	return mapError(err)
+}
+
+// DefaultCategory returns the ID of the default category.
+func (q Queries) DefaultCategory(ctx context.Context) (uuid.UUID, error) {
+	var id uuid.UUID
+	err := q.db.QueryRow(ctx, "SELECT id FROM categories WHERE is_default").Scan(&id)
+	return id, mapError(err)
+}
+
+// AddToDefaultCategory puts a title into the default category.
+func (q Queries) AddToDefaultCategory(ctx context.Context, media uuid.UUID) error {
+	_, err := q.db.Exec(ctx,
+		`INSERT INTO media_categories (media_id, category_id)
+		 SELECT $1, id FROM categories WHERE is_default ON CONFLICT DO NOTHING`, media)
+	return mapError(err)
+}
+
+// RemoveFromDefaultCategory takes a title out of the default category.
+func (q Queries) RemoveFromDefaultCategory(ctx context.Context, media uuid.UUID) error {
+	_, err := q.db.Exec(ctx,
+		`DELETE FROM media_categories WHERE media_id = $1
+		 AND category_id IN (SELECT id FROM categories WHERE is_default)`, media)
 	return mapError(err)
 }
 

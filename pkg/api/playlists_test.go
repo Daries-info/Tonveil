@@ -1,6 +1,7 @@
 package api
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -69,7 +70,7 @@ func TestRestrictedPlaylists(t *testing.T) {
 	theirs, theirsItem := s.newPlaylist(admin, "theirs", foreign, title)
 	key, _ := s.newKey(admin, "manager", own)
 
-	if got := names(s.must(200, "GET", "/playlists", key, nil)); len(got) != 2 || got[0] != "mine" || got[1] != "shared" {
+	if got := names(s.must(200, "GET", "/playlists", key, nil)); !slices.Equal(got, []string{"Default", "mine", "shared"}) {
 		t.Errorf("list: %v", got)
 	}
 	s.must(200, "GET", "/playlists?stream_id="+own, key, nil)
@@ -215,15 +216,11 @@ func TestPlaylistRules(t *testing.T) {
 	s.must(204, "DELETE", "/streams/"+two, admin, nil)
 	s.must(404, "GET", "/playlists/"+mine, admin, nil)
 
-	// A removed title leaves playlists and queues and cannot be added.
+	// A removed title leaves playlists and cannot be added.
 	other, _ := s.newPlaylist(admin, "other", nil, a, b)
-	entry := s.must(201, "POST", "/streams/"+one+"/autodj/queue", admin, map[string]any{"media_id": a})
 	s.must(204, "DELETE", "/media/"+a, admin, nil)
 	if got := order(s.must(200, "GET", "/playlists/"+other, admin, nil)); got != "b" {
 		t.Errorf("after removing: %s", got)
-	}
-	if items := s.must(200, "GET", "/streams/"+one+"/autodj/queue", admin, nil).items(); len(items) != 0 {
-		t.Errorf("queue after removing: %v (%s)", items, entry.raw)
 	}
 	s.must(400, "PUT", "/playlists/"+other+"/items", admin, map[string]any{"media_ids": []string{a}})
 	if total := s.must(200, "GET", "/media", admin, nil).num("total"); total != 2 {
@@ -337,23 +334,16 @@ func TestSettingsOfStageC(t *testing.T) {
 	s.must(400, "PATCH", "/settings", admin, map[string]any{"weight_low": 0})
 }
 
-func TestQueueAndActions(t *testing.T) {
+func TestActions(t *testing.T) {
 	s := startServer(t)
 	admin := s.admin()
 	stream := s.newStream(admin, "one").str("id")
 	path := "/streams/" + stream
-	a, b := s.newTitle("A", "a"), s.newTitle("B", "b")
+	a := s.newTitle("A", "a")
 
-	s.must(201, "POST", path+"/autodj/queue", admin, map[string]any{"media_id": a})
-	entry := s.must(201, "POST", path+"/autodj/queue", admin, map[string]any{"media_id": b, "next": true}).str("id")
-	queue := s.must(200, "GET", path+"/autodj/queue", admin, nil).items()
-	if len(queue) != 2 || queue[0]["id"] != entry {
-		t.Errorf("next goes first: %v", queue)
-	}
-	s.must(204, "DELETE", path+"/autodj/queue/"+entry, admin, nil)
-	s.must(404, "DELETE", path+"/autodj/queue/"+entry, admin, nil)
-	s.must(400, "POST", path+"/autodj/queue", admin, map[string]any{"media_id": uuid.NewString()})
-	s.must(404, "POST", "/streams/"+uuid.NewString()+"/autodj/queue", admin, map[string]any{"media_id": a})
+	// Nothing but the schedule decides what plays: there is no queue.
+	s.must(404, "GET", path+"/autodj/queue", admin, nil)
+	s.must(404, "POST", path+"/autodj/queue", admin, map[string]any{"media_id": a})
 
 	if r := s.do("POST", path+"/autodj/skip", admin, nil); r.status != 409 || r.code() != codeNotPlaying {
 		t.Errorf("skip without a title: %d %s", r.status, r.raw)

@@ -24,6 +24,7 @@ func (s *Server) toStream(st storage.Stream) Stream {
 		ListenerPort:    st.ListenerPort,
 		GraceSeconds:    st.GraceSeconds,
 		MaxWaitSeconds:  nullableOf(st.MaxWaitSeconds),
+		CrossfadeMs:     st.CrossfadeMS,
 		DjBufferMs:      st.DJBufferMS,
 		DefaultBitrate:  st.DefaultBitrate,
 		AutodjEnabled:   st.AutoDJEnabled,
@@ -112,6 +113,7 @@ func (s *Server) CreateStream(c echo.Context) error {
 		DJBufferMS:     valueOr(req.DjBufferMs, 2000),
 		DefaultBitrate: 128,
 		AutoDJEnabled:  valueOr(req.AutodjEnabled, false),
+		CrossfadeMS:    valueOr(req.CrossfadeMs, 0),
 		BasePlaylistID: pointerOf(req.BasePlaylistId),
 	}
 	if req.DefaultBitrate != nil {
@@ -187,6 +189,7 @@ func (s *Server) UpdateStream(c echo.Context, streamID StreamId) error {
 			next.MaxWaitSeconds = pointerOf(req.MaxWaitSeconds)
 		}
 		next.AutoDJEnabled = valueOr(req.AutodjEnabled, old.AutoDJEnabled)
+		next.CrossfadeMS = valueOr(req.CrossfadeMs, old.CrossfadeMS)
 		if req.BasePlaylistId.IsSpecified() {
 			next.BasePlaylistID = pointerOf(req.BasePlaylistId)
 			if err := checkBase(ctx, q, streamID, next.BasePlaylistID); err != nil {

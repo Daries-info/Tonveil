@@ -23,9 +23,12 @@ type Playlist struct {
 	Kind        string      `json:"kind"`
 	Shuffle     bool        `json:"shuffle"`
 	CategoryIDs []uuid.UUID `json:"category_ids"`
-	ItemCount   int         `json:"-"`
-	CreatedAt   time.Time   `json:"-"`
-	UpdatedAt   time.Time   `json:"-"`
+	// IsDefault marks the playlist of streams without an own one; it cannot
+	// be deleted.
+	IsDefault bool      `json:"-"`
+	ItemCount int       `json:"-"`
+	CreatedAt time.Time `json:"-"`
+	UpdatedAt time.Time `json:"-"`
 }
 
 // PlaylistItem is one entry of a playlist of titles.
@@ -38,13 +41,13 @@ type PlaylistItem struct {
 const selectPlaylist = `SELECT p.id, p.name, p.stream_id, p.kind, p.shuffle,
 	ARRAY(SELECT c.category_id FROM playlist_categories c WHERE c.playlist_id = p.id ORDER BY c.category_id),
 	(SELECT count(*) FROM playlist_items i WHERE i.playlist_id = p.id),
-	p.created_at, p.updated_at
+	p.created_at, p.updated_at, p.is_default
 	FROM playlists p`
 
 func scanPlaylist(row pgx.Row) (Playlist, error) {
 	var p Playlist
 	err := row.Scan(&p.ID, &p.Name, &p.StreamID, &p.Kind, &p.Shuffle, &p.CategoryIDs, &p.ItemCount,
-		&p.CreatedAt, &p.UpdatedAt)
+		&p.CreatedAt, &p.UpdatedAt, &p.IsDefault)
 	return p, mapError(err)
 }
 
@@ -106,13 +109,16 @@ func (q Queries) SetPlaylistCategories(ctx context.Context, playlist uuid.UUID, 
 	return mapError(err)
 }
 
-// StreamsUsingPlaylist returns the streams that use the playlist as base.
+// StreamsUsingPlaylist returns the streams that use the playlist as base, in a
+// schedule or in an insert.
 func (q Queries) StreamsUsingPlaylist(ctx context.Context, playlist uuid.UUID) ([]uuid.UUID, error) {
 	return collect(ctx, q, func(row pgx.Row) (uuid.UUID, error) {
 		var id uuid.UUID
 		err := row.Scan(&id)
 		return id, mapError(err)
-	}, "SELECT id FROM streams WHERE base_playlist_id = $1", playlist)
+	}, `SELECT id FROM streams WHERE base_playlist_id = $1
+		UNION SELECT stream_id FROM schedules WHERE playlist_id = $1
+		UNION SELECT stream_id FROM inserts WHERE playlist_id = $1`, playlist)
 }
 
 // PlaylistItems returns the entries in order.

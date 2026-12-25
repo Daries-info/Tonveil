@@ -111,6 +111,13 @@ func (t *track) ready() (ready, failed bool) {
 
 func (t *track) Info() stream.TrackInfo { return t.info }
 
+// Left is what is still to be read; final once the decoder is through.
+func (t *track) Left() (int, bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.frames, t.eof
+}
+
 func (t *track) Read(out []float32) (int, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()

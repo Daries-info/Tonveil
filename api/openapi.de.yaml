@@ -129,8 +129,6 @@
     Fehlt die Angabe, gilt true, außer `stream_ids` ist angegeben, dann
     false. `true` zusammen mit `stream_ids` ist ein Fehler. Bei Rolle
     admin immer true.
-- en: null switches the maximum wait off
-  de: null schaltet die Höchstwartezeit ab
 - en: Restricted keys only see their own streams here
   de: Beschränkte Schlüssel sehen hier nur ihre eigenen Streams
 - en: Secrets are masked
@@ -253,8 +251,8 @@
   de: Kategorie anlegen
 - en: Rename a category
   de: Kategorie umbenennen
-- en: Delete a category; titles stay
-  de: Kategorie löschen; die Titel bleiben
+- en: Delete a category; titles stay, the default category cannot be deleted
+  de: Kategorie löschen; die Titel bleiben, die Standard-Kategorie kann nicht gelöscht werden
 - en: Add and remove titles of a category
   de: Titel einer Kategorie hinzufügen und entfernen
 - en: Category
@@ -271,8 +269,8 @@
   de: Playlist
 - en: Change a playlist
   de: Playlist ändern
-- en: Delete a playlist
-  de: Playlist löschen
+- en: Delete a playlist; the default playlist cannot be deleted
+  de: Playlist löschen; die Standard-Playlist kann nicht gelöscht werden
 - en: Replace all entries
   de: Alle Einträge ersetzen
 - en: Insert titles
@@ -283,16 +281,6 @@
   de: Laufenden Titel ausblenden und den nächsten spielen
 - en: Skipping
   de: Wird übersprungen
-- en: Requested titles in order
-  de: Gewünschte Titel in Reihenfolge
-- en: Queue
-  de: Warteschlange
-- en: Request a title
-  de: Titel wünschen
-- en: Queued
-  de: Eingereiht
-- en: Remove a requested title
-  de: Gewünschten Titel entfernen
 - en: Put the waiting DJ on air now
   de: Wartenden DJ sofort on air schalten
 - en: The title fades out
@@ -303,8 +291,12 @@
   de: 'Standard: 24 Stunden vor to'
 - en: Default is now
   de: 'Standard: jetzt'
-- en: A shared playlist or one of this stream
-  de: Eine gemeinsame Playlist oder eine dieses Streams
+- en: A shared playlist or one of this stream; null plays the default playlist
+  de: Eine gemeinsame Playlist oder eine dieses Streams; null spielt die Standard-Playlist
+- en: New music goes into this category
+  de: Neue Musik kommt in diese Kategorie
+- en: Plays on streams without an own base playlist
+  de: Läuft auf Streams ohne eigene Basis-Playlist
 - en: Switching off takes effect at the end of the running title
   de: Ausschalten wirkt am Ende des laufenden Titels
 - en: When a waiting DJ is expected on air
@@ -349,8 +341,6 @@
   de: Index, vor dem eingefügt wird; ohne Angabe ans Ende
 - en: Only for the running title
   de: Nur beim laufenden Titel
-- en: Put it in front of the queue
-  de: An den Anfang der Warteschlange setzen
 - en: |-
     Only the server stores files in a storage location, so the directory
     must be empty. Existing files are taken over through an import folder.
@@ -519,7 +509,7 @@
     `stream.state` (running or stopped), `dj.state` (none, live, waiting,
     stalled, grace),
     `title.changed`, `listeners.count` (at most every 5 seconds),
-    `track.started`, `autodj.queue`, `media.ready`, `media.failed`,
+    `track.started`, `media.ready`, `media.failed`,
     `media.needs_info`, `library.import`, `library.check` and `error` with a
     `code` in its data: `no_program`,
     `start_failed`, `encoder_failed`, `playlist_empty`,
@@ -536,9 +526,65 @@
     Ereignisse: `stream.created`, `stream.updated`, `stream.deleted`,
     `stream.state` (running oder stopped), `dj.state` (none, live, waiting,
     stalled, grace), `title.changed`, `listeners.count` (höchstens alle
-    5 Sekunden), `track.started`, `autodj.queue`, `media.ready`,
+    5 Sekunden), `track.started`, `media.ready`,
     `media.failed`, `media.needs_info`,
     `library.import`, `library.check` und `error` mit einem `code` in den Daten:
     `no_program`, `start_failed`, `encoder_failed`, `playlist_empty`,
     `playlist_too_small`. Ereignisse der Bibliothek gehören zu keinem Stream,
     beschränkte Schlüssel erhalten sie daher nicht.
+- en: "Schedules of a stream"
+  de: "Zeitpläne eines Streams"
+- en: "Play a playlist at certain times"
+  de: "Eine Playlist zu bestimmten Zeiten spielen"
+- en: "Change a schedule"
+  de: "Zeitplan ändern"
+- en: "Delete a schedule"
+  de: "Zeitplan löschen"
+- en: "Inserts of a stream"
+  de: "Einschübe eines Streams"
+- en: "Play titles between others, such as jingles and ads"
+  de: "Titel zwischen anderen spielen, etwa Jingles und Werbung"
+- en: "Change an insert"
+  de: "Einschub ändern"
+- en: "Delete an insert"
+  de: "Einschub löschen"
+- en: "Days the window starts on, 1 = Monday; empty means every day"
+  de: "Tage, an denen das Fenster beginnt, 1 = Montag; leer bedeutet jeden Tag"
+- en: "Local time of the stream as HH:MM; together with end_time, both null means all day"
+  de: "Ortszeit des Streams als HH:MM; gehört zu end_time, beide null bedeutet ganztägig"
+- en: "Excluded; before start_time runs over midnight"
+  de: "Ausschließlich; vor start_time läuft es über Mitternacht"
+- en: "First day, included"
+  de: "Erster Tag, einschließlich"
+- en: "Last day, included"
+  de: "Letzter Tag, einschließlich"
+- en: "A shared playlist or one of this stream"
+  de: "Eine gemeinsame Playlist oder eine dieses Streams"
+- en: "The higher one wins"
+  de: "Die höhere gewinnt"
+- en: "A playlist in order starts at its beginning each time"
+  de: "Eine Playlist mit fester Reihenfolge beginnt jedes Mal von vorn"
+- en: "A playlist in order starts over at its end; else it plays once"
+  de: "Eine Playlist mit fester Reihenfolge beginnt am Ende von vorn; sonst läuft sie einmal"
+- en: "Titles of one run"
+  de: "Titel eines Durchgangs"
+- en: "Titles of music in between"
+  de: "Musiktitel dazwischen"
+- en: "Fixed minutes of each hour"
+  de: "Feste Minuten jeder Stunde"
+- en: "Defaults are priority 50, enabled, repeat, not from_start, always"
+  de: "Vorgaben sind Priorität 50, aktiv, wiederholen, nicht von vorn, immer"
+- en: "Fields that are absent stay; null removes a limit"
+  de: "Fehlende Felder bleiben; null hebt eine Begrenzung auf"
+- en: "Exactly one of every_minutes, every_songs and at_minutes; defaults are priority 50, enabled, one title, always"
+  de: "Genau eines von every_minutes, every_songs und at_minutes; Vorgaben sind Priorität 50, aktiv, ein Titel, immer"
+- en: "Fields that are absent stay. The result has exactly one of every_minutes, every_songs and at_minutes"
+  de: "Fehlende Felder bleiben. Das Ergebnis hat genau eines von every_minutes, every_songs und at_minutes"
+- en: "Longest time a waiting DJ or a new schedule waits for the title on air to end; null = no limit"
+  de: "Längste Zeit, die ein wartender DJ oder ein neuer Zeitplan auf das Ende des laufenden Titels wartet; null = unbegrenzt"
+- en: "How long titles overlap; 0 switches the crossfade off. Jingles and ads are not crossfaded"
+  de: "Wie lange sich Titel überblenden; 0 schaltet den Crossfade aus. Jingles und Werbung werden nicht überblendet"
+- en: "Schedule that chose the title"
+  de: "Zeitplan, der den Titel gewählt hat"
+- en: "Insert that chose the title"
+  de: "Einschub, der den Titel gewählt hat"

@@ -32,7 +32,7 @@ func usableMedia(ctx context.Context, q storage.Queries, ids []uuid.UUID) (map[u
 }
 
 func toCategory(c storage.Category) Category {
-	return Category{Id: c.ID, Name: c.Name, MediaCount: c.Count}
+	return Category{Id: c.ID, Name: c.Name, MediaCount: c.Count, IsDefault: c.IsDefault}
 }
 
 func (s *Server) ListCategories(c echo.Context) error {
@@ -111,6 +111,9 @@ func (s *Server) DeleteCategory(c echo.Context, categoryID CategoryId) error {
 		old, err := q.GetCategory(ctx, categoryID)
 		if err != nil {
 			return err
+		}
+		if old.IsDefault {
+			return fail(http.StatusConflict, codeConflict, i18n.ErrDefaultCategory)
 		}
 		if err := q.DeleteCategory(ctx, categoryID); err != nil {
 			return err

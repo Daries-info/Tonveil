@@ -40,6 +40,7 @@ func toPlaylist(p storage.Playlist) Playlist {
 		Shuffle:     p.Shuffle,
 		CategoryIds: categories,
 		ItemCount:   p.ItemCount,
+		IsDefault:   p.IsDefault,
 		CreatedAt:   p.CreatedAt.UTC(),
 		UpdatedAt:   p.UpdatedAt.UTC(),
 	}
@@ -69,7 +70,7 @@ func (s *Server) answerPlaylist(c echo.Context, status int, id uuid.UUID) error 
 	base := toPlaylist(p)
 	detail := PlaylistDetail{
 		Id: base.Id, Name: base.Name, StreamId: base.StreamId, Kind: base.Kind, Shuffle: base.Shuffle,
-		CategoryIds: base.CategoryIds, ItemCount: base.ItemCount, CreatedAt: base.CreatedAt, UpdatedAt: base.UpdatedAt,
+		CategoryIds: base.CategoryIds, ItemCount: base.ItemCount, IsDefault: base.IsDefault, CreatedAt: base.CreatedAt, UpdatedAt: base.UpdatedAt,
 		Items: make([]PlaylistEntry, 0, len(items)),
 	}
 	for _, item := range items {
@@ -191,6 +192,11 @@ func (s *Server) UpdatePlaylist(c echo.Context, playlistID PlaylistId) error {
 		req.Name = &name
 	}
 	err = s.changePlaylist(c, playlistID, func(ctx context.Context, q storage.Queries, old storage.Playlist) error {
+		if old.IsDefault {
+			if err := checkDefault(ctx, q, req); err != nil {
+				return err
+			}
+		}
 		next := old
 		next.Name = valueOr(req.Name, old.Name)
 		next.Shuffle = valueOr(req.Shuffle, old.Shuffle)
@@ -240,8 +246,29 @@ func (s *Server) UpdatePlaylist(c echo.Context, playlistID PlaylistId) error {
 	return s.answerPlaylist(c, http.StatusOK, playlistID)
 }
 
+// checkDefault keeps the default playlist shared and on the default category.
+func checkDefault(ctx context.Context, q storage.Queries, req PlaylistUpdate) error {
+	if req.StreamId.IsSpecified() && !req.StreamId.IsNull() {
+		return fail(http.StatusConflict, codeConflict, i18n.ErrDefaultPlaylist)
+	}
+	if req.CategoryIds == nil {
+		return nil
+	}
+	category, err := q.DefaultCategory(ctx)
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(*req.CategoryIds, category) {
+		return fail(http.StatusConflict, codeConflict, i18n.ErrDefaultPlaylist)
+	}
+	return nil
+}
+
 func (s *Server) DeletePlaylist(c echo.Context, playlistID PlaylistId) error {
 	err := s.changePlaylist(c, playlistID, func(ctx context.Context, q storage.Queries, old storage.Playlist) error {
+		if old.IsDefault {
+			return fail(http.StatusConflict, codeConflict, i18n.ErrDefaultPlaylist)
+		}
 		users, err := q.StreamsUsingPlaylist(ctx, playlistID)
 		if err != nil {
 			return err

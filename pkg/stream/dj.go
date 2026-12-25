@@ -295,7 +295,9 @@ func (s *Stream) switchSource(d *Session) {
 	}
 	s.source = d
 	s.playing, s.silent = false, false
+	s.dropTail()
 	s.timeline.Set(s.pos+int64(audio.Frames(delay)), d.shownTitle())
+	s.report(Event{Kind: DJTookOver})
 }
 
 // Leave ends the session. After a sign-off, or while it was only waiting, the

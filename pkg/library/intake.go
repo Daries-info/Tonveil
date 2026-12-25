@@ -308,13 +308,17 @@ func (l *Library) place(ctx context.Context, t target, s staged, e entry) (stora
 			if stored, err = q.InsertMedia(commitCtx, m); err != nil {
 				return err
 			}
-			if len(e.categories) > 0 {
-				if err := q.SetMediaCategories(commitCtx, stored.ID, e.categories); err != nil {
+			if err := q.SetMediaCategories(commitCtx, stored.ID, e.categories); err != nil {
+				return err
+			}
+			// New music is always in the default category, too.
+			if m.Type == storage.TypeMusic {
+				if err := q.AddToDefaultCategory(commitCtx, stored.ID); err != nil {
 					return err
 				}
-				if stored, err = q.GetMedia(commitCtx, stored.ID); err != nil {
-					return err
-				}
+			}
+			if stored, err = q.GetMedia(commitCtx, stored.ID); err != nil {
+				return err
 			}
 		}
 		if e.commit != nil && how != placedRemoved {

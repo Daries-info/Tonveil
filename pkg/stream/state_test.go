@@ -13,6 +13,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -27,11 +28,17 @@ import (
 type fakeTrack struct {
 	number, left, total int
 	closed              bool
+	// noBlend marks a jingle; the length is known once finalAt frames are
+	// left, always if that is 0.
+	noBlend bool
+	finalAt int
 }
 
 func (t *fakeTrack) Info() TrackInfo {
 	name := fmt.Sprintf("title %d", t.number)
-	return TrackInfo{Title: name, Display: name, Duration: audio.Duration(t.total)}
+	return TrackInfo{
+		Seq: uint64(t.number), Title: name, Display: name, Duration: audio.Duration(t.total), Blend: !t.noBlend,
+	}
 }
 
 func (t *fakeTrack) Read(out []float32) (int, bool) {
@@ -43,7 +50,8 @@ func (t *fakeTrack) Read(out []float32) (int, bool) {
 	return n, t.left == 0
 }
 
-func (t *fakeTrack) Close() { t.closed = true }
+func (t *fakeTrack) Left() (int, bool) { return t.left, t.finalAt == 0 || t.left <= t.finalAt }
+func (t *fakeTrack) Close()            { t.closed = true }
 
 type fakeFeeder struct {
 	tracks []*fakeTrack
@@ -51,8 +59,8 @@ type fakeFeeder struct {
 	events []Event
 }
 
-func (f *fakeFeeder) Take() Track {
-	if f.taken == len(f.tracks) {
+func (f *fakeFeeder) Take(accept func(TrackInfo) bool) Track {
+	if f.taken == len(f.tracks) || (accept != nil && !accept(f.tracks[f.taken].Info())) {
 		return nil
 	}
 	f.taken++
@@ -84,6 +92,8 @@ type rig struct {
 	// sending are the connections that deliver audio.
 	sending map[*Session]bool
 	out     []float32 // left channel of everything on air
+	// stop ends the stream; the end of the test calls it too.
+	stop func()
 }
 
 var (
@@ -111,7 +121,8 @@ func newRig(t *testing.T, change ...func(*storage.Stream)) *rig {
 	r := &rig{t: t, s: newStream(e, st), feeder: &fakeFeeder{}, sending: map[*Session]bool{}}
 	r.s.feeder = r.feeder
 	go r.s.loop()
-	t.Cleanup(r.s.shutdown)
+	r.stop = sync.OnceFunc(r.s.shutdown)
+	t.Cleanup(r.stop)
 	// Act between two blocks, never at the same moment.
 	time.Sleep(audio.BlockDuration / 2)
 	synctest.Wait()
@@ -322,6 +333,10 @@ func TestDJStates(t *testing.T) {
 		r := newRig(t)
 		r.login(anna)
 		r.expect(DJLive, ProgramDJ)
+		// The AutoDJ learns of the DJ although no title was on air.
+		if !slices.ContainsFunc(r.events(), func(e Event) bool { return e.Kind == DJTookOver }) {
+			t.Error("the DJ was not reported")
+		}
 		r.refused(bert, CodeStreamBusy)
 		r.run(time.Second)
 		if got := r.segments(0); !strings.Contains(got, "dj:") || r.gap(0) {

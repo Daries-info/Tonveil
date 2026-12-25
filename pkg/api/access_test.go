@@ -91,12 +91,18 @@ var expected = map[string][]string{
 	"addPlaylistItems":     managers,
 	"removePlaylistItem":   managers,
 
-	"listQueue":       everyRole,
-	"addToQueue":      controllers,
-	"removeFromQueue": controllers,
-	"skipTrack":       controllers,
-	"putDjOnAir":      controllers,
-	"getHistory":      everyRole,
+	"listSchedules":  everyRole,
+	"createSchedule": managers,
+	"updateSchedule": managers,
+	"deleteSchedule": managers,
+	"listInserts":    everyRole,
+	"createInsert":   managers,
+	"updateInsert":   managers,
+	"deleteInsert":   managers,
+
+	"skipTrack":  controllers,
+	"putDjOnAir": controllers,
+	"getHistory": everyRole,
 }
 
 // restrictedMayCall are the operations without a stream in their path that a
@@ -144,7 +150,8 @@ func (o operation) request(streamID string) (method, path string, body any) {
 		"{categoryId}", uuid.NewString(),
 		"{playlistId}", uuid.NewString(),
 		"{itemId}", uuid.NewString(),
-		"{entryId}", uuid.NewString(),
+		"{scheduleId}", uuid.NewString(),
+		"{insertId}", uuid.NewString(),
 		"{date}", "2030-01-01",
 	).Replace(o.path)
 	if o.method == "POST" || o.method == "PATCH" || o.id == "setTls" {

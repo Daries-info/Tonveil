@@ -9,41 +9,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// QueueEntry is a title requested to play next.
-type QueueEntry struct {
-	ID       uuid.UUID
-	StreamID uuid.UUID
-	MediaID  uuid.UUID
-}
-
-// Queue returns the requested titles of a stream in order.
-func (q Queries) Queue(ctx context.Context, stream uuid.UUID) ([]QueueEntry, error) {
-	return collect(ctx, q, func(row pgx.Row) (QueueEntry, error) {
-		var e QueueEntry
-		err := row.Scan(&e.ID, &e.StreamID, &e.MediaID)
-		return e, mapError(err)
-	}, "SELECT id, stream_id, media_id FROM autodj_queue WHERE stream_id = $1 ORDER BY rank, created_at", stream)
-}
-
-// Enqueue adds a title; next puts it in front.
-func (q Queries) Enqueue(ctx context.Context, stream, media uuid.UUID, next bool) (uuid.UUID, error) {
-	rank := "coalesce(max(rank), 0) + 1"
-	if next {
-		rank = "coalesce(min(rank), 0) - 1"
-	}
-	var id uuid.UUID
-	err := q.db.QueryRow(ctx,
-		`INSERT INTO autodj_queue (stream_id, media_id, rank)
-		 SELECT $1, $2, `+rank+` FROM autodj_queue WHERE stream_id = $1 RETURNING id`,
-		stream, media).Scan(&id)
-	return id, mapError(err)
-}
-
-// Dequeue removes an entry of a stream.
-func (q Queries) Dequeue(ctx context.Context, stream, entry uuid.UUID) error {
-	return affected(q.db.Exec(ctx, "DELETE FROM autodj_queue WHERE id = $1 AND stream_id = $2", entry, stream))
-}
-
 // ResumeState is what a stream played when it was last saved.
 type ResumeState struct {
 	StreamID   uuid.UUID
@@ -51,14 +16,20 @@ type ResumeState struct {
 	PositionMS int
 	LogID      *int64
 	SavedAt    time.Time
+	// Source, ScheduleID and InsertID say where the title came from.
+	Source     string
+	ScheduleID *uuid.UUID
+	InsertID   *uuid.UUID
 }
 
 // SaveResume stores where a stream is.
 func (q Queries) SaveResume(ctx context.Context, s ResumeState) error {
 	_, err := q.db.Exec(ctx,
-		`INSERT INTO autodj_state (stream_id, media_id, position_ms, log_id, saved_at) VALUES ($1, $2, $3, $4, $5)
-		 ON CONFLICT (stream_id) DO UPDATE SET media_id = $2, position_ms = $3, log_id = $4, saved_at = $5`,
-		s.StreamID, s.MediaID, s.PositionMS, s.LogID, s.SavedAt)
+		`INSERT INTO autodj_state (stream_id, media_id, position_ms, log_id, saved_at, source, schedule_id, insert_id)
+		 VALUES ($1, $2, $3, $4, $5, coalesce(nullif($6, ''), 'autodj'), $7, $8)
+		 ON CONFLICT (stream_id) DO UPDATE SET media_id = $2, position_ms = $3, log_id = $4, saved_at = $5,
+		 source = excluded.source, schedule_id = $7, insert_id = $8`,
+		s.StreamID, s.MediaID, s.PositionMS, s.LogID, s.SavedAt, s.Source, s.ScheduleID, s.InsertID)
 	return mapError(err)
 }
 
@@ -66,8 +37,9 @@ func (q Queries) SaveResume(ctx context.Context, s ResumeState) error {
 func (q Queries) Resume(ctx context.Context, stream uuid.UUID) (ResumeState, bool, error) {
 	var s ResumeState
 	err := q.db.QueryRow(ctx,
-		"SELECT stream_id, media_id, position_ms, log_id, saved_at FROM autodj_state WHERE stream_id = $1", stream).
-		Scan(&s.StreamID, &s.MediaID, &s.PositionMS, &s.LogID, &s.SavedAt)
+		`SELECT stream_id, media_id, position_ms, log_id, saved_at, source, schedule_id, insert_id
+		 FROM autodj_state WHERE stream_id = $1`, stream).
+		Scan(&s.StreamID, &s.MediaID, &s.PositionMS, &s.LogID, &s.SavedAt, &s.Source, &s.ScheduleID, &s.InsertID)
 	if errors.Is(mapError(err), ErrNotFound) {
 		return s, false, nil
 	}
@@ -151,8 +123,9 @@ type LogEntry struct {
 // Sources of a log entry.
 const (
 	SourceAutoDJ = "autodj"
-	SourceQueue  = "queue"
 	SourceDJ     = "dj"
+	// SourceInsert marks titles of an insert, such as jingles and ads.
+	SourceInsert = "insert"
 )
 
 // AddLog starts a log entry.

@@ -103,51 +103,94 @@ func (f *fixture) base(shuffle bool, media ...storage.Media) uuid.UUID {
 	return list.ID
 }
 
-// feeder is one without its goroutine, so a test drives it step by step.
-func (f *fixture) feeder() *feeder {
-	return &feeder{
-		s: f.service, id: f.stream.ID, failed: map[uuid.UUID]time.Time{},
-		wake: make(chan struct{}, 1), random: rand.New(rand.NewPCG(1, 2)),
-	}
+// feeder is one without its goroutine, so a test drives it step by step, with
+// a clock of its own.
+type driven struct {
+	*feeder
+	at time.Time
 }
 
-// choose prepares the next title as prepare would.
-func (f *fixture) choose(fd *feeder) *prepared {
+func (f *fixture) feeder() *driven {
+	d := &driven{feeder: f.service.newFeeder(f.stream.ID), at: time.Now()}
+	d.random = rand.New(rand.NewPCG(1, 2))
+	d.now = func() time.Time { return d.at }
+	f.t.Cleanup(d.drop)
+	return d
+}
+
+// ready waits until the prepared title can play; false if there is none.
+func ready(fd *driven) bool {
+	for range 1000 {
+		fd.mu.Lock()
+		next := fd.next
+		fd.mu.Unlock()
+		if next == nil {
+			return false
+		}
+		if ok, failed := next.track.ready(); ok || failed {
+			return ok
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	return false
+}
+
+// prepare runs one step of the feeder; nil if it has nothing to offer.
+func (f *fixture) prepare(fd *driven) *prepared {
 	f.t.Helper()
-	base := uuid.Nil
-	if f.stream.BasePlaylistID != nil {
-		base = *f.stream.BasePlaylistID
+	fd.drain(f.t.Context())
+	fd.prepare(f.t.Context(), f.stream)
+	if !ready(fd) {
+		return nil
 	}
-	p, err := fd.choose(f.t.Context(), f.stream, base, fd.last)
-	if err != nil {
-		f.t.Fatal(err)
+	fd.mu.Lock()
+	defer fd.mu.Unlock()
+	return fd.next
+}
+
+// take hands the prepared title over, as the loop does.
+func (f *fixture) take(fd *driven) *prepared {
+	f.t.Helper()
+	p := f.prepare(fd)
+	if p == nil {
+		f.t.Fatal("nothing to play")
 	}
-	if p != nil {
-		f.t.Cleanup(p.track.Close)
+	track := fd.Take(nil)
+	if track == nil {
+		f.t.Fatal("the prepared title was not handed over")
 	}
+	f.t.Cleanup(track.Close)
 	return p
 }
 
 // start chooses the next title and puts it on air.
-func (f *fixture) start(fd *feeder) *prepared {
+func (f *fixture) start(fd *driven) *prepared {
 	f.t.Helper()
-	p := f.choose(fd)
-	if p == nil {
-		f.t.Fatal("nothing to play")
-	}
-	fd.last = p.meta
+	p := f.take(fd)
 	f.report(fd, stream.TrackStarted, p, 0)
 	return p
 }
 
-func (f *fixture) report(fd *feeder, kind stream.EventKind, p *prepared, played time.Duration) {
-	fd.record(f.t.Context(), stream.Event{Kind: kind, Track: p.meta.info, Played: played, At: time.Now()})
+func (f *fixture) report(fd *driven, kind stream.EventKind, p *prepared, played time.Duration) {
+	fd.record(f.t.Context(), stream.Event{Kind: kind, Track: p.meta.info, Played: played, At: fd.at})
+}
+
+// play puts the next title on air and lets it run to its end.
+func (f *fixture) play(fd *driven) *prepared {
+	f.t.Helper()
+	p := f.start(fd)
+	f.prepare(fd) // the next one is chosen while this one plays
+	length := p.meta.info.Duration - p.meta.info.Offset
+	fd.at = fd.at.Add(length)
+	f.report(fd, stream.TrackEnded, p, length)
+	p.track.Close()
+	return p
 }
 
 // log lists the history, oldest first.
 func (f *fixture) log() []storage.LogEntry {
 	f.t.Helper()
-	entries, err := f.store.History(f.t.Context(), f.stream.ID, time.Now().Add(-time.Hour), time.Now().Add(time.Hour), 100)
+	entries, err := f.store.History(f.t.Context(), f.stream.ID, time.Time{}, time.Now().AddDate(20, 0, 0), 1000)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -157,36 +200,11 @@ func (f *fixture) log() []storage.LogEntry {
 
 func (f *fixture) plays(m storage.Media) int {
 	f.t.Helper()
-	plays, err := f.store.LastPlays(f.t.Context(), f.stream.ID, []uuid.UUID{m.ID}, time.Now())
+	plays, err := f.store.LastPlays(f.t.Context(), f.stream.ID, []uuid.UUID{m.ID}, time.Now().AddDate(100, 0, 0))
 	if err != nil {
 		f.t.Fatal(err)
 	}
 	return len(plays)
-}
-
-func TestQueueGoesFirst(t *testing.T) {
-	f := newFixture(t)
-	ctx := t.Context()
-	a, b, c := f.title("a", time.Minute), f.title("b", time.Minute), f.title("c", time.Minute)
-	f.base(false, a)
-	for _, m := range []storage.Media{b, c} {
-		if _, err := f.store.Enqueue(ctx, f.stream.ID, m.ID, false); err != nil {
-			t.Fatal(err)
-		}
-	}
-	fd := f.feeder()
-	var got []string
-	for range 4 {
-		p := f.start(fd)
-		got = append(got, p.meta.info.Title+" "+p.meta.source)
-		f.report(fd, stream.TrackEnded, p, time.Minute)
-	}
-	if want := []string{"b queue", "c queue", "a autodj", "a autodj"}; !slices.Equal(got, want) {
-		t.Errorf("order %v, want %v", got, want)
-	}
-	if queue, _ := f.store.Queue(ctx, f.stream.ID); len(queue) != 0 {
-		t.Errorf("queue not emptied: %v", queue)
-	}
 }
 
 func TestOrderedPlaylistKeepsItsPlace(t *testing.T) {
@@ -216,11 +234,11 @@ func TestShuffleDoesNotRepeatTheTitleOnAir(t *testing.T) {
 	p := f.start(fd)
 	// The next one is chosen while p is on air and not yet counted.
 	for range 10 {
-		next := f.choose(fd)
-		if next.meta.info.MediaID == p.meta.info.MediaID {
-			t.Fatal("the title on air was chosen again")
+		fd.stale = true
+		next := f.prepare(fd)
+		if next == nil || next.meta.info.MediaID == p.meta.info.MediaID {
+			t.Fatal("the title on air was chosen again, or nothing")
 		}
-		next.track.Close()
 	}
 }
 
@@ -414,36 +432,40 @@ func TestChangeNeverLeavesAGap(t *testing.T) {
 	a, b := f.title("a", time.Minute), f.title("b", time.Minute)
 	f.base(false, a)
 	fd := f.feeder()
-	t.Cleanup(fd.drop)
-	ready := func() string {
-		for range 500 {
-			if info, ok := fd.Next(); ok {
-				return info.Title
-			}
-			time.Sleep(10 * time.Millisecond)
+	title := func() string {
+		if !ready(fd) {
+			return ""
 		}
-		return ""
+		info, _ := fd.Next()
+		return info.Title
 	}
 	fd.prepare(ctx, f.stream)
-	if got := ready(); got != "a" {
+	if got := title(); got != "a" {
 		t.Fatalf("prepared %q", got)
 	}
 
-	// A requested title replaces the prepared one once it can play.
-	entry, err := f.store.Enqueue(ctx, f.stream.ID, b.ID, false)
-	if err != nil {
-		t.Fatal(err)
+	// A changed playlist replaces the prepared title once the new one can play.
+	replace := func(media ...storage.Media) {
+		t.Helper()
+		ids := make([]uuid.UUID, len(media))
+		for i, m := range media {
+			ids[i] = m.ID
+		}
+		if err := f.store.InTx(ctx, func(q storage.Queries) error {
+			return q.ReplaceItems(ctx, *f.stream.BasePlaylistID, ids)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		fd.stale = true
 	}
-	fd.stale = true
+	replace(b)
 	fd.prepare(ctx, f.stream)
 	if info, ok := fd.Next(); !ok || info.Title != "b" {
-		t.Fatalf("after the request: %q %v", info.Title, ok)
+		t.Fatalf("after the change: %q %v", info.Title, ok)
 	}
 
 	// While a slow file is opened, the old choice can still go on air.
-	if err := f.store.Dequeue(ctx, f.stream.ID, entry); err != nil {
-		t.Fatal(err)
-	}
+	replace(a)
 	plain := f.service.o.Files.(files)
 	slow := slowFiles{files: plain, entered: make(chan struct{}), gate: make(chan struct{})}
 	f.service.o.Files = slow
@@ -454,7 +476,7 @@ func TestChangeNeverLeavesAGap(t *testing.T) {
 		fd.prepare(ctx, f.stream)
 	}()
 	<-slow.entered
-	if fd.Take() == nil {
+	if fd.Take(nil) == nil {
 		t.Fatal("nothing to play while the new title is opened")
 	}
 	close(slow.gate)
@@ -465,17 +487,12 @@ func TestChangeNeverLeavesAGap(t *testing.T) {
 	}
 	f.service.o.Files = plain
 	fd.prepare(ctx, f.stream)
-	if got := ready(); got != "a" {
+	if got := title(); got != "a" {
 		t.Errorf("then %q", got)
 	}
 
 	// With nothing left to choose from, the old choice goes too.
-	if err := f.store.InTx(ctx, func(q storage.Queries) error {
-		return q.ReplaceItems(ctx, *f.stream.BasePlaylistID, nil)
-	}); err != nil {
-		t.Fatal(err)
-	}
-	fd.stale = true
+	replace()
 	fd.prepare(ctx, f.stream)
 	if info, ok := fd.Next(); ok {
 		t.Errorf("still prepared: %s", info.Title)

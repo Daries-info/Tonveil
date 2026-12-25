@@ -473,8 +473,18 @@ func (s *Server) UpdateMedia(c echo.Context, mediaID MediaId) error {
 		if err := q.UpdateMedia(ctx, next); err != nil {
 			return err
 		}
-		if req.CategoryIds != nil {
+		switch {
+		case req.CategoryIds != nil:
 			if err := q.SetMediaCategories(ctx, mediaID, *req.CategoryIds); err != nil {
+				return err
+			}
+		// Only music is put into the default category by itself.
+		case next.Type != old.Type && next.Type == storage.TypeMusic:
+			if err := q.AddToDefaultCategory(ctx, mediaID); err != nil {
+				return err
+			}
+		case next.Type != old.Type && old.Type == storage.TypeMusic:
+			if err := q.RemoveFromDefaultCategory(ctx, mediaID); err != nil {
 				return err
 			}
 		}
