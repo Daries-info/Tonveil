@@ -80,9 +80,14 @@ func (p *port) run(ctx context.Context, c *websocket.Conn, session *stream.Sessi
 	}
 
 	config := p.stream.Config()
+	initial := session.Initial()
 	welcome := ServerMessage{
-		Type: TypeWelcome, Stream: config.Name, State: string(stream.DJLive),
+		Type: TypeWelcome, Stream: config.Name, State: string(initial.State),
 		BufferMS: int(session.Buffer().Milliseconds()), GraceSeconds: config.GraceSeconds,
+	}
+	if initial.State == stream.DJWaiting {
+		ms := int(initial.OnAirIn.Milliseconds())
+		welcome.OnAirInMS = &ms
 	}
 	writeCtx, cancel := context.WithTimeout(ctx, writeTimeout)
 	err := wsjson.Write(writeCtx, c, welcome)
@@ -206,6 +211,15 @@ func (r *receiver) supervise(ctx context.Context, gone <-chan struct{}) {
 		case n := <-r.session.Notices():
 			writeCtx, cancel := context.WithTimeout(ctx, writeTimeout)
 			_ = wsjson.Write(writeCtx, r.conn, ServerMessage{Type: n.Type, FillMS: &n.FillMS})
+			cancel()
+		case n := <-r.session.States():
+			message := ServerMessage{Type: TypeState, State: string(n.State)}
+			if n.State == stream.DJWaiting {
+				ms := int(n.OnAirIn.Milliseconds())
+				message.OnAirInMS = &ms
+			}
+			writeCtx, cancel := context.WithTimeout(ctx, writeTimeout)
+			_ = wsjson.Write(writeCtx, r.conn, message)
 			cancel()
 		case <-ping.C:
 			pingCtx, cancel := context.WithTimeout(ctx, pingEvery)

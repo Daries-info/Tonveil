@@ -26,6 +26,7 @@ import (
 	"github.com/coder/websocket/wsjson"
 	"golang.org/x/term"
 
+	"github.com/Daries-info/Tonveil/pkg/stream"
 	"github.com/Daries-info/Tonveil/pkg/stream/audio"
 	"github.com/Daries-info/Tonveil/pkg/stream/ingest"
 	"github.com/Daries-info/Tonveil/pkg/utils"
@@ -75,12 +76,101 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		}
 	}
 
-	if err := send(ctx, o, stdin, func(name string) { fmt.Fprintln(stderr, language.T(i18n.CLIDJOnAir, name)) }); err != nil {
+	status := newStatus(func(key i18n.Key, args ...any) { fmt.Fprintln(stderr, language.T(key, args...)) })
+	err = send(ctx, o, stdin, status.update)
+	status.close()
+	if err != nil {
 		fmt.Fprintln(stderr, language.T(i18n.CLIDJFailed, err))
 		return 1
 	}
 	fmt.Fprintln(stderr, language.T(i18n.CLIDJDone))
 	return 0
+}
+
+// status shows what the server says about the DJ place and counts the wait
+// down, which the server does not do.
+type status struct {
+	show func(i18n.Key, ...any)
+
+	mu     sync.Mutex
+	name   string
+	state  stream.DJState
+	onAir  time.Time // zero unless waiting
+	closed bool
+	stop   chan struct{}
+}
+
+func newStatus(show func(i18n.Key, ...any)) *status {
+	s := &status{show: show, stop: make(chan struct{})}
+	go func() {
+		tick := time.NewTicker(time.Second)
+		defer tick.Stop()
+		for {
+			select {
+			case <-s.stop:
+				return
+			case now := <-tick.C:
+				s.count(now)
+			}
+		}
+	}()
+	return s
+}
+
+// count reports every ten seconds and each of the last five.
+func (s *status) count(now time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.onAir.IsZero() {
+		return
+	}
+	if left := seconds(s.onAir.Sub(now)); left > 0 && (left <= 5 || left%10 == 0) {
+		s.show(i18n.CLIDJWaiting, left)
+	}
+}
+
+func seconds(d time.Duration) int { return int(d.Round(time.Second) / time.Second) }
+
+// update takes the welcome and every later state message.
+func (s *status) update(message ingest.ServerMessage) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if message.Type == ingest.TypeWelcome {
+		s.name = message.Stream
+		s.show(i18n.CLIDJConnected, s.name)
+	}
+	// The welcome and the first state message may say the same.
+	state := stream.DJState(message.State)
+	if state == s.state && state != stream.DJWaiting {
+		return
+	}
+	s.state = state
+	previous := s.onAir
+	s.onAir = time.Time{}
+	switch state {
+	case stream.DJLive:
+		s.show(i18n.CLIDJOnAir, s.name)
+	case stream.DJStalled:
+		s.show(i18n.CLIDJStalled)
+	case stream.DJWaiting:
+		if message.OnAirInMS != nil {
+			wait := time.Duration(*message.OnAirInMS) * time.Millisecond
+			s.onAir = time.Now().Add(wait)
+			// The same estimate again is not news.
+			if previous.IsZero() || s.onAir.Sub(previous).Abs() >= 2*time.Second {
+				s.show(i18n.CLIDJWaiting, max(1, seconds(wait)))
+			}
+		}
+	}
+}
+
+func (s *status) close() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.closed {
+		s.closed = true
+		close(s.stop)
+	}
 }
 
 // askPassword reads from the terminal, also when audio comes in on stdin.
@@ -150,7 +240,8 @@ func source(ctx context.Context, o options, stdin io.Reader) (io.Reader, func() 
 	return out, sync.OnceValue(cmd.Wait), nil
 }
 
-func send(ctx context.Context, o options, stdin io.Reader, onAir func(stream string)) error {
+// send streams the audio; report gets the welcome and the state messages.
+func send(ctx context.Context, o options, stdin io.Reader, report func(ingest.ServerMessage)) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
@@ -175,7 +266,7 @@ func send(ctx context.Context, o options, stdin io.Reader, onAir func(stream str
 	if welcome.Type != ingest.TypeWelcome {
 		return fmt.Errorf("%s (%s)", welcome.Message, welcome.Code)
 	}
-	onAir(welcome.Stream)
+	report(welcome)
 
 	// Reading answers the pings and tells why the server ends the connection.
 	ended := make(chan error, 1)
@@ -187,7 +278,14 @@ func send(ctx context.Context, o options, stdin io.Reader, onAir func(stream str
 				return
 			}
 			var message ingest.ServerMessage
-			if json.Unmarshal(data, &message) == nil && message.Type == ingest.TypeError {
+			if json.Unmarshal(data, &message) != nil {
+				continue
+			}
+			// Unknown types are ignored, so the server may add more.
+			switch message.Type {
+			case ingest.TypeState:
+				report(message)
+			case ingest.TypeError:
 				ended <- fmt.Errorf("%s (%s)", message.Message, message.Code)
 				return
 			}

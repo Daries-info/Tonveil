@@ -35,8 +35,37 @@ The server answers with `welcome` or `error`:
 {"type": "welcome", "stream": "Radio", "state": "live", "buffer_ms": 2000, "grace_seconds": 60}
 ```
 
-After `welcome` the DJ is on air. Listeners hear the audio once the buffer of
-`buffer_ms` is filled.
+`state` says whether the DJ is on air. Listeners hear the audio of a DJ on air
+once the buffer of `buffer_ms` is filled.
+
+## States
+
+A DJ who connects while the AutoDJ plays a title waits for its end. Start
+sending at once nevertheless: the audio is read and discarded until then, so it
+is current the moment the DJ goes on air. A program that sends a recording loses
+its beginning this way.
+
+| `state`   | Meaning                                                             |
+|-----------|---------------------------------------------------------------------|
+| `live`    | on air                                                              |
+| `waiting` | a title plays; the DJ follows at its end                            |
+| `stalled` | no audio arrives, the AutoDJ plays; 3 s of steady audio bring the DJ back |
+
+The server sends every change. Only the latest state is kept if the client reads
+slowly.
+
+```json
+{"type": "state", "state": "waiting", "on_air_in_ms": 42000}
+```
+
+`on_air_in_ms` is an estimate, given with `waiting` here and in `welcome`. The
+client counts it down itself. An operator can end the wait at once, and a stream
+can limit it.
+
+A connected DJ who sends no audio for `grace_seconds` (10 s if that is 0) is
+disconnected with `no_audio`. This also applies to a DJ who never sent any.
+
+Clients ignore message types and fields they do not know.
 
 ## Sending
 
@@ -68,9 +97,11 @@ The server reports the buffer level every 2 seconds:
 
 ## Losing the connection
 
-If the connection ends without `bye`, the place stays reserved for this DJ for
-`grace_seconds`. Buffered audio still plays. Reconnecting within that time puts
-the DJ straight back on air; other DJs get `slot_reserved`.
+If the connection of a DJ on air ends without `bye`, the place stays reserved for
+this DJ for `grace_seconds`. Buffered audio still plays, then the AutoDJ takes
+over. A DJ who reconnects within that time is back on air after 3 s of steady
+audio, or at once if nothing else plays; other DJs get `slot_reserved`. A DJ who
+was only waiting loses the place.
 
 A second connection of the same DJ takes over. The old one receives `replaced`
 and **must not reconnect automatically**, or two programs would push each other
@@ -96,6 +127,7 @@ The server sends the reason and closes the connection. `code` never changes,
 | `bad_message`        | invalid message                               | no                           |
 | `unsupported_format` | unknown format, or the data does not match it | no                           |
 | `too_fast`           | audio arrived much faster than it plays       | yes                          |
+| `no_audio`           | no audio arrived for too long                 | once the source works again  |
 | `replaced`           | a newer connection of this DJ took over       | **no**                       |
 | `decoder_failed`     | processing failed on the server               | yes                          |
 | `stream_stopped`     | the stream was stopped or restarted           | later, with growing pauses   |

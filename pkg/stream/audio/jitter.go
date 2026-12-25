@@ -61,15 +61,15 @@ func (b *JitterBuffer) Write(samples []float32) {
 }
 
 // Read fills out with the next audio; missing audio becomes silence. It
-// reports whether out contains audio of the source.
-func (b *JitterBuffer) Read(out []float32) bool {
+// returns how many frames of out hold audio of the source.
+func (b *JitterBuffer) Read(out []float32) int {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	clear(out)
 	frames := b.frames()
 	if !b.playing {
 		if frames < b.target && !(b.closed && frames > 0) {
-			return false
+			return 0
 		}
 		b.playing = true
 		b.average = float64(frames)
@@ -105,13 +105,13 @@ func (b *JitterBuffer) Read(out []float32) bool {
 	if produced < want {
 		// Ran empty: fill up to the target again before continuing.
 		b.data, b.head, b.phase, b.playing = b.data[:0], 0, 0, false
-		return produced > 0
+		return produced
 	}
 	end := b.phase + float64(want)*ratio
 	used := min(int(end), frames)
 	b.head += used * Channels
 	b.phase = end - float64(used)
-	return true
+	return want
 }
 
 // interpolate computes the frame at position head+k+frac. It works on local

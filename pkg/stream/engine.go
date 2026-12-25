@@ -57,6 +57,8 @@ type Options struct {
 	Listener Factory
 	// Codecs defaults to ffmpeg.
 	Codecs Codecs
+	// AutoDJ supplies titles; nil leaves streams without DJ silent.
+	AutoDJ AutoDJ
 	// EncoderIdle is how long an encoder runs without listeners.
 	EncoderIdle time.Duration
 }
@@ -186,6 +188,9 @@ func (e *Engine) start(ctx context.Context, en *entry, st storage.Stream, persis
 		return err
 	}
 	s := newStream(e, st)
+	if e.o.AutoDJ != nil {
+		s.feeder = e.o.AutoDJ.Attach(s)
+	}
 	go s.loop()
 	if e.o.DJ != nil {
 		s.endpoints = append(s.endpoints, e.o.DJ(s, dj))
@@ -202,7 +207,6 @@ func (e *Engine) start(ctx context.Context, en *entry, st storage.Stream, persis
 
 	e.o.Logger.Info(e.o.Lang.T(i18n.LogStreamStarted), "stream", st.ID, "dj_port", st.DJPort, "listener_port", st.ListenerPort)
 	e.publish(st.ID, "stream.state", map[string]any{"state": "running"})
-	s.call(s.announceSilence)
 	return nil
 }
 
@@ -367,6 +371,18 @@ func (e *Engine) Status(st storage.Stream) Status {
 		status.LastError = *msg
 	}
 	return status
+}
+
+// Skip fades out the title a stream plays; false if none plays.
+func (e *Engine) Skip(id uuid.UUID) bool {
+	s := e.running(id)
+	return s != nil && s.Skip()
+}
+
+// OnAir puts the waiting DJ of a stream on air at once.
+func (e *Engine) OnAir(id uuid.UUID) bool {
+	s := e.running(id)
+	return s != nil && s.OnAir()
 }
 
 // Disconnect removes the DJ of a stream, including a reserved place, and keeps

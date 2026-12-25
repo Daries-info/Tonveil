@@ -21,14 +21,21 @@ const (
 	ProgramOffline Program = "offline"
 	ProgramSilence Program = "silence"
 	ProgramDJ      Program = "dj"
+	ProgramAutoDJ  Program = "autodj"
 )
 
 // DJState is the state of the DJ place of a stream.
 type DJState string
 
 const (
-	DJNone  DJState = "none"
-	DJLive  DJState = "live"
+	DJNone DJState = "none"
+	// DJLive is on air.
+	DJLive DJState = "live"
+	// DJWaiting waits for the end of the title.
+	DJWaiting DJState = "waiting"
+	// DJStalled is connected but sends no audio; something else plays.
+	DJStalled DJState = "stalled"
+	// DJGrace lost the connection; the place is reserved.
 	DJGrace DJState = "grace"
 )
 
@@ -39,6 +46,14 @@ type DJStatus struct {
 	DisplayName string
 	// GraceUntil is set in the state grace.
 	GraceUntil time.Time
+	// OnAirAt is when a waiting DJ is expected to go on air.
+	OnAirAt time.Time
+}
+
+// TrackStatus is a title on air.
+type TrackStatus struct {
+	TrackInfo
+	Position time.Duration
 }
 
 // Status is a snapshot of a stream.
@@ -49,6 +64,9 @@ type Status struct {
 	Title     string
 	Listeners int
 	LastError string
+	// Track is the title on air, Next the prepared one.
+	Track *TrackStatus
+	Next  *TrackInfo
 }
 
 const (
@@ -61,6 +79,16 @@ const (
 	countEvery = 5 * time.Second
 	// fillEvery is how often a DJ learns the buffer level.
 	fillEvery = 2 * time.Second
+	// takeoverFade ends a title when a DJ takes over, skipFade when it is skipped.
+	takeoverFade = audio.Rate
+	skipFade     = audio.Rate * 3 / 10
+	// stableBlocks of continuous audio bring a stalled DJ back on air.
+	stableBlocks = int(3 * time.Second / audio.BlockDuration)
+	// lateEntry is how long after the end of a title a waiting DJ may still
+	// cut into the next one.
+	lateEntry = 5 * time.Second
+	// minNoAudio is the shortest time a DJ may send nothing.
+	minNoAudio = 10 * time.Second
 )
 
 // Stream is a running stream. All fields below "owned by loop" are touched only
@@ -73,6 +101,8 @@ type Stream struct {
 	// endpoints and listeners are set by the engine while it holds the entry.
 	endpoints []Endpoint
 	listeners []net.Listener
+	// feeder is set before the loop starts; nil without AutoDJ.
+	feeder Feeder
 
 	config atomic.Pointer[storage.Stream]
 	status atomic.Pointer[Status]
@@ -98,12 +128,43 @@ type Stream struct {
 	pending  *Session // takes over once its buffer is filled
 	playing  bool     // the source delivered audio and has not run empty since
 
+	// cur is the title on air, paused one that was interrupted by the return
+	// of a stalled DJ and continues at the next dropout.
+	cur, paused *onAir
+	fade        fade
+	silent      bool // silence has been reported
+
 	audience     int
 	sentAudience int
 	lastCount    time.Time
 	lastFill     time.Time
 	title        string
 }
+
+type onAir struct {
+	track    Track
+	info     TrackInfo
+	played   int64 // frames
+	reported time.Time
+}
+
+func (o *onAir) position() time.Duration { return audio.Duration(int(o.played)) }
+
+// fade lets the title on air die away and then does what follows.
+type fade struct {
+	left, total int
+	after       fadeAction
+}
+
+type fadeAction int
+
+const (
+	fadeNone fadeAction = iota
+	// fadeTakeover puts the DJ of the slot on air.
+	fadeTakeover
+	// fadeSkip goes to the next title.
+	fadeSkip
+)
 
 func newStream(e *Engine, st storage.Stream) *Stream {
 	ctx, cancel := context.WithCancel(context.Background())
@@ -184,19 +245,12 @@ func (s *Stream) tick(now time.Time) {
 	}
 
 	block := make([]float32, audio.BlockSamples)
-	if s.source != nil {
-		played := s.source.buffer.Read(block)
-		// A live DJ who stops delivering leaves silence behind; report it once.
-		if stalled := s.playing && !played && s.slot != nil && s.slot.session == s.source; stalled {
-			s.publishNoProgram()
-		}
-		s.playing = played
-		if s.source.buffer.Drained() {
-			s.source = nil
-			s.timeline.Set(s.pos+audio.BlockFrames, s.Config().Name)
-			s.announceSilence()
-		}
+	filled, dj, djFrames := s.readDJ(block, now)
+	s.checkSlot(now)
+	if s.source == nil && s.pending == nil && !s.stopping {
+		s.playTracks(block, filled, dj, djFrames, now)
 	}
+	s.watchWaiting(djFrames, now)
 
 	if len(s.history) == prerollBlocks {
 		s.history = append(s.history[:0], s.history[1:]...)
@@ -213,14 +267,8 @@ func (s *Stream) tick(now time.Time) {
 	}
 	s.pos += audio.BlockFrames
 
-	if s.slot != nil && s.slot.state == DJGrace && !now.Before(s.slot.until) {
-		s.slot = nil
-		s.publishDJ()
-	}
-	if title := s.timeline.At(s.pos); title != s.title {
-		s.title = title
-		s.engine.publish(s.ID, "title.changed", map[string]any{"title": title})
-	}
+	s.announceTitle(now)
+	s.reportProgress(now)
 	if s.audience != s.sentAudience && now.Sub(s.lastCount) >= countEvery {
 		s.sentAudience, s.lastCount = s.audience, now
 		s.engine.publish(s.ID, "listeners.count", map[string]any{"count": s.audience})
@@ -231,36 +279,370 @@ func (s *Stream) tick(now time.Time) {
 	}
 }
 
+// readDJ reads the source into block and the connection of the DJ place, if it
+// is off air, into dj: reading it keeps its signal fresh. filled is how much of
+// block holds audio of the source.
+func (s *Stream) readDJ(block []float32, now time.Time) (filled int, dj []float32, djFrames int) {
+	var session *Session
+	if s.slot != nil {
+		session = s.slot.session
+	}
+	if session != nil && session != s.source && session != s.pending {
+		dj = make([]float32, audio.BlockSamples)
+		djFrames = session.buffer.Read(dj)
+	}
+	if s.source != nil {
+		source := s.source
+		filled = source.buffer.Read(block)
+		if source == session {
+			dj, djFrames = block, filled
+		}
+		switch {
+		case source.buffer.Drained():
+			s.source = nil
+			if s.pending == nil {
+				s.timeline.Set(s.pos+int64(filled), s.Config().Name)
+			}
+		case filled < audio.BlockFrames && source == session && s.slot.state == DJLive:
+			s.dropout(filled, now)
+		}
+		s.playing = filled == audio.BlockFrames
+	}
+	if session != nil {
+		if djFrames > 0 {
+			s.slot.lastAudio = now
+			s.slot.stable++
+		} else {
+			s.slot.stable = 0
+		}
+	}
+	return filled, dj, djFrames
+}
+
+// dropout handles a DJ on air whose audio ran out.
+func (s *Stream) dropout(filled int, now time.Time) {
+	session := s.source
+	// A new source is silent until its buffer is filled.
+	if !s.playing && now.Sub(s.slot.lastAudio) <= session.buffer.Target()+2*time.Second {
+		return
+	}
+	if s.paused == nil && !s.canPlay() {
+		// Without titles the DJ stays on air; report the gap once.
+		if s.playing {
+			s.publishNoProgram()
+		}
+		return
+	}
+	s.slot.state, s.slot.stable = DJStalled, 0
+	s.source = nil
+	s.publishDJ()
+}
+
+// canPlay reports whether the AutoDJ has a title ready.
+func (s *Stream) canPlay() bool {
+	if s.feeder == nil {
+		return false
+	}
+	_, ready := s.feeder.Next()
+	return ready
+}
+
+// checkSlot ends places that timed out.
+func (s *Stream) checkSlot(now time.Time) {
+	slot := s.slot
+	if slot == nil {
+		return
+	}
+	switch {
+	case slot.state == DJGrace && !now.Before(slot.until):
+		s.releaseSlot()
+		s.publishDJ()
+	case slot.session != nil && now.Sub(slot.lastAudio) >= s.noAudioAfter():
+		s.kickSlot(CodeNoAudio, 0)
+	case slot.state == DJWaiting && !slot.waitUntil.IsZero() && !now.Before(slot.waitUntil):
+		s.takeover()
+	}
+}
+
+func (s *Stream) noAudioAfter() time.Duration {
+	if grace := time.Duration(s.Config().GraceSeconds) * time.Second; grace > 0 {
+		return grace
+	}
+	return minNoAudio
+}
+
+// releaseSlot frees the DJ place and everything that belonged to it.
+func (s *Stream) releaseSlot() {
+	s.slot = nil
+	s.dropPaused()
+	if s.fade.after == fadeTakeover {
+		s.fade = fade{}
+	}
+}
+
+// takeover ends the title on air and puts the DJ of the place on air.
+func (s *Stream) takeover() {
+	if s.slot == nil || s.slot.session == nil || s.fade.after == fadeTakeover {
+		return
+	}
+	if s.cur == nil {
+		s.goLive(0)
+		return
+	}
+	s.fade = fade{left: takeoverFade, total: takeoverFade, after: fadeTakeover}
+}
+
+// goLive makes the connection of the DJ place the source; its audio starts
+// after offset frames of the current block.
+func (s *Stream) goLive(offset int) {
+	d := s.slot.session
+	s.slot.state, s.slot.waitUntil, s.slot.late = DJLive, time.Time{}, time.Time{}
+	s.source, s.pending, s.playing = d, nil, false
+	s.silent = false
+	delay := 0
+	if !d.buffer.Ready() && d.buffer.Fill() < d.buffer.Target() && s.slot.stable == 0 {
+		delay = int(audio.Frames(d.buffer.Target() - d.buffer.Fill()))
+	}
+	s.timeline.Set(s.pos+int64(offset+delay), d.shownTitle())
+	s.report(Event{Kind: DJTookOver})
+	s.publishDJ()
+}
+
+// playTracks fills block from offset on with titles. dj holds what the waiting
+// or stalled DJ sent for this block.
+func (s *Stream) playTracks(block []float32, offset int, dj []float32, djFrames int, now time.Time) {
+	for offset < audio.BlockFrames {
+		if s.cur == nil {
+			if !s.startTrack(offset, now) {
+				break
+			}
+		}
+		cur := s.cur
+		part := block[offset*audio.Channels:]
+		n, done := cur.track.Read(part)
+		if s.fade.left > 0 {
+			n, done = s.applyFade(part, n, done)
+		}
+		offset += n
+		cur.played += int64(n)
+		if !done {
+			// Either the block is full or the decoder is behind.
+			break
+		}
+		action := s.fade.after
+		s.fade = fade{}
+		if action == fadeTakeover && s.slot != nil && s.slot.session != nil {
+			if s.slot.state == DJStalled || s.slot.state == DJGrace {
+				s.paused, s.cur = cur, nil
+			} else {
+				s.endTrack(now)
+			}
+			s.goLive(offset)
+			return
+		}
+		s.endTrack(now)
+		if s.slot != nil && s.slot.state == DJWaiting {
+			if djFrames > 0 {
+				// The waiting DJ follows without a gap.
+				if offset < audio.BlockFrames && dj != nil {
+					copy(block[offset*audio.Channels:], dj[offset*audio.Channels:])
+				}
+				s.goLive(offset)
+				return
+			}
+			s.slot.late = now.Add(lateEntry)
+			s.notifyDJ()
+		}
+	}
+	// A title ended exactly with the block: put the next one on air now, so no
+	// command or status between two ticks sees an empty stream.
+	if s.cur == nil && offset == audio.BlockFrames {
+		s.startTrack(offset, now.Add(audio.BlockDuration))
+	}
+	// Nothing to play: a DJ in the place goes on air as soon as there is audio.
+	// A title that ended with the block leaves no room to tell; the next tick
+	// does.
+	if s.cur == nil && offset < audio.BlockFrames {
+		switch {
+		case s.slot != nil && s.slot.session != nil && s.slot.state != DJLive &&
+			(s.slot.state == DJWaiting || djFrames > 0):
+			if dj != nil {
+				copy(block[offset*audio.Channels:], dj[offset*audio.Channels:])
+			}
+			s.goLive(offset)
+		case !s.silent && (s.slot == nil || s.slot.state != DJLive):
+			s.silent = true
+			s.timeline.Set(s.pos+int64(offset), s.Config().Name)
+			// With an AutoDJ the feeder reports why nothing plays.
+			if s.feeder == nil || !s.Config().AutoDJEnabled {
+				s.publishNoProgram()
+			}
+		}
+	}
+}
+
+// startTrack puts the next title on air at offset of the current block.
+func (s *Stream) startTrack(offset int, now time.Time) bool {
+	resumed := s.paused != nil
+	if resumed {
+		s.cur, s.paused = s.paused, nil
+	} else {
+		if s.feeder == nil {
+			return false
+		}
+		track := s.feeder.Take()
+		if track == nil {
+			return false
+		}
+		s.cur = &onAir{track: track, info: track.Info(), reported: now}
+	}
+	s.silent = false
+	s.timeline.Set(s.pos+int64(offset), s.shownTitle(s.cur.info))
+	if !resumed {
+		s.report(Event{Kind: TrackStarted, Track: s.cur.info, At: now})
+	}
+	return true
+}
+
+func (s *Stream) shownTitle(info TrackInfo) string {
+	if info.Display != "" {
+		return info.Display
+	}
+	return s.Config().Name
+}
+
+func (s *Stream) endTrack(now time.Time) {
+	if s.cur == nil {
+		return
+	}
+	s.report(Event{Kind: TrackEnded, Track: s.cur.info, Played: s.cur.position(), At: now})
+	s.cur.track.Close()
+	s.cur = nil
+}
+
+func (s *Stream) dropPaused() {
+	if s.paused == nil {
+		return
+	}
+	s.report(Event{Kind: TrackEnded, Track: s.paused.info, Played: s.paused.position()})
+	s.paused.track.Close()
+	s.paused = nil
+}
+
+// applyFade lowers the volume and ends the title when nothing is left of it.
+func (s *Stream) applyFade(part []float32, n int, done bool) (int, bool) {
+	for i := range n {
+		if s.fade.left == 0 {
+			clear(part[i*audio.Channels:])
+			return i, true
+		}
+		gain := float32(s.fade.left) / float32(s.fade.total)
+		part[i*audio.Channels] *= gain
+		part[i*audio.Channels+1] *= gain
+		s.fade.left--
+	}
+	if s.fade.left == 0 {
+		return n, true
+	}
+	return n, done
+}
+
+// watchWaiting brings a stalled DJ back, and lets a late waiting DJ cut in.
+func (s *Stream) watchWaiting(djFrames int, now time.Time) {
+	slot := s.slot
+	if slot == nil || slot.session == nil || s.cur == nil {
+		return
+	}
+	switch {
+	case slot.state == DJStalled && slot.stable >= stableBlocks:
+		s.takeover()
+	case slot.state == DJWaiting && !slot.late.IsZero():
+		if now.After(slot.late) {
+			slot.late = time.Time{}
+		} else if djFrames > 0 {
+			s.takeover()
+		}
+	}
+}
+
+func (s *Stream) announceTitle(now time.Time) {
+	title := s.timeline.At(s.pos)
+	if title == s.title {
+		return
+	}
+	s.title = title
+	s.engine.publish(s.ID, "title.changed", map[string]any{"title": title})
+	if s.source != nil {
+		s.report(Event{Kind: DJTitle, Title: title, DJName: s.source.dj.DisplayName, At: now})
+	}
+}
+
+func (s *Stream) reportProgress(now time.Time) {
+	if s.cur != nil && now.Sub(s.cur.reported) >= progressEvery {
+		s.cur.reported = now
+		s.report(Event{Kind: TrackProgress, Track: s.cur.info, Played: s.cur.position(), At: now})
+	}
+}
+
+func (s *Stream) report(e Event) {
+	if s.feeder == nil {
+		return
+	}
+	if e.At.IsZero() {
+		e.At = time.Now()
+	}
+	s.feeder.Report(e)
+}
+
 // snapshot publishes the state for readers outside the loop.
 func (s *Stream) snapshot() {
 	status := Status{Running: !s.stopping, Program: ProgramSilence, DJ: DJStatus{State: DJNone}, Title: s.title, Listeners: s.audience}
+	if s.cur != nil {
+		status.Program = ProgramAutoDJ
+		status.Track = &TrackStatus{TrackInfo: s.cur.info, Position: s.cur.info.Offset + s.cur.position()}
+	}
 	if s.source != nil || (s.slot != nil && s.slot.state == DJLive) {
 		status.Program = ProgramDJ
 	}
 	if s.slot != nil {
 		status.DJ = DJStatus{State: s.slot.state, ID: s.slot.dj.ID, DisplayName: s.slot.dj.DisplayName}
-		if s.slot.state == DJGrace {
+		switch s.slot.state {
+		case DJGrace:
 			status.DJ.GraceUntil = s.slot.until
+		case DJWaiting:
+			status.DJ.OnAirAt = time.Now().Add(s.onAirIn())
+		}
+	}
+	if s.feeder != nil {
+		if next, ok := s.feeder.Next(); ok {
+			status.Next = &next
 		}
 	}
 	s.status.Store(&status)
+}
+
+// onAirIn estimates how long a waiting DJ still waits.
+func (s *Stream) onAirIn() time.Duration {
+	if s.cur == nil {
+		return 0
+	}
+	left := max(0, s.cur.info.Duration-s.cur.info.Offset-s.cur.position())
+	if s.fade.after == fadeTakeover {
+		left = audio.Duration(s.fade.left)
+	}
+	if s.slot != nil && !s.slot.waitUntil.IsZero() {
+		left = min(left, max(0, time.Until(s.slot.waitUntil))+audio.Duration(takeoverFade))
+	}
+	return left
 }
 
 // configure applies a changed configuration.
 func (s *Stream) configure(st storage.Stream) {
 	old := s.Config()
 	s.config.Store(&st)
-	if old.Name != st.Name && s.source == nil {
+	if old.Name != st.Name && s.source == nil && (s.cur == nil || s.cur.info.Display == "") {
 		s.timeline.Set(s.pos, st.Name)
 	}
-}
-
-// announceSilence reports that no program is running.
-func (s *Stream) announceSilence() {
-	if s.stopping || s.source != nil || s.pending != nil || (s.slot != nil && s.slot.state == DJLive) {
-		return
-	}
-	s.publishNoProgram()
 }
 
 func (s *Stream) publishNoProgram() {
@@ -270,13 +652,21 @@ func (s *Stream) publishNoProgram() {
 }
 
 // shutdown ends the stream: first the DJ and the listeners, then the ports and
-// their connections, last the loop and the encoders.
+// their connections, last the loop, the encoders and the AutoDJ.
 func (s *Stream) shutdown() {
 	s.call(func() {
 		s.stopping = true
+		if s.cur != nil {
+			s.report(Event{Kind: StreamStopping, Track: s.cur.info, Played: s.cur.position()})
+		}
+		s.dropPaused()
 		s.kickSlot(CodeStreamStopped, 0)
 		for kbit := range s.encoders {
 			s.removeEncoder(kbit)
+		}
+		if s.cur != nil {
+			s.cur.track.Close()
+			s.cur = nil
 		}
 	})
 	s.cancel()
@@ -289,7 +679,41 @@ func (s *Stream) shutdown() {
 	close(s.quit)
 	<-s.done
 	s.work.Wait()
+	if s.feeder != nil {
+		s.feeder.Close()
+	}
 }
 
 // Done is closed when the stream is shutting down.
 func (s *Stream) Done() <-chan struct{} { return s.ctx.Done() }
+
+// Context ends when the stream stops.
+func (s *Stream) Context() context.Context { return s.ctx }
+
+// Skip fades out the title on air; false if none plays.
+func (s *Stream) Skip() bool {
+	skipped := false
+	s.call(func() {
+		if s.cur == nil || s.stopping {
+			return
+		}
+		skipped = true
+		if s.fade.left == 0 {
+			s.fade = fade{left: skipFade, total: skipFade, after: fadeSkip}
+		}
+	})
+	return skipped
+}
+
+// OnAir puts a waiting or stalled DJ on air at once; false if there is none.
+func (s *Stream) OnAir() bool {
+	found := false
+	s.call(func() {
+		if s.slot == nil || s.slot.session == nil || s.slot.state == DJLive || s.stopping {
+			return
+		}
+		found = true
+		s.takeover()
+	})
+	return found
+}

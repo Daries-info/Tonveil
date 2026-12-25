@@ -28,6 +28,8 @@ const (
 	CodeReplaced          Code = "replaced"
 	CodeDecoderFailed     Code = "decoder_failed"
 	CodeStreamStopped     Code = "stream_stopped"
+	// CodeNoAudio ends a connection that sent no audio for too long.
+	CodeNoAudio Code = "no_audio"
 )
 
 var codeTexts = map[Code]i18n.Key{
@@ -43,6 +45,7 @@ var codeTexts = map[Code]i18n.Key{
 	CodeReplaced:          i18n.DJReplaced,
 	CodeDecoderFailed:     i18n.DJDecoderFailed,
 	CodeStreamStopped:     i18n.DJStreamStopped,
+	CodeNoAudio:           i18n.DJNoAudio,
 }
 
 // Text is the message of a code.
@@ -53,8 +56,11 @@ func (c Code) Error() string { return i18n.EN.T(c.Text()) }
 
 // Notice is something the DJ is told.
 type Notice struct {
-	Type   string // "buffer"
+	Type   string // "buffer" or "state"
 	FillMS int
+	// State and OnAirIn belong to "state".
+	State   DJState
+	OnAirIn time.Duration
 }
 
 const (
@@ -70,7 +76,14 @@ type slot struct {
 	dj      storage.DJ
 	state   DJState
 	session *Session
-	until   time.Time
+	until   time.Time // end of the grace period
+
+	lastAudio time.Time // last block with audio of the session
+	stable    int       // blocks with audio in a row
+	// waitUntil ends the wait at the latest; late is how long a waiting DJ may
+	// still cut into the title after the awaited end.
+	waitUntil time.Time
+	late      time.Time
 }
 
 // Session is one connection of a DJ.
@@ -80,9 +93,13 @@ type Session struct {
 	buffer *audio.JitterBuffer
 
 	notices chan Notice
-	kicked  chan struct{}
-	code    Code
-	once    sync.Once
+	// states holds the latest state the DJ was not told yet.
+	states chan Notice
+	kicked chan struct{}
+	code   Code
+	once   sync.Once
+	// initial is the state at login.
+	initial Notice
 
 	// owned by the loop: the title sent before this session feeds the program
 	title string
@@ -94,6 +111,12 @@ type Session struct {
 
 // Notices delivers information for the DJ.
 func (d *Session) Notices() <-chan Notice { return d.notices }
+
+// States delivers changes of the state; only the latest one is kept.
+func (d *Session) States() <-chan Notice { return d.states }
+
+// Initial is the state right after the login.
+func (d *Session) Initial() Notice { return d.initial }
 
 // Kicked is closed when the server ends the session; then Code tells why.
 func (d *Session) Kicked() <-chan struct{} { return d.kicked }
@@ -114,6 +137,18 @@ func (d *Session) kick(code Code) {
 func (d *Session) send(n Notice) {
 	select {
 	case d.notices <- n:
+	default:
+	}
+}
+
+// sendState replaces an unread state with the newer one. Loop only.
+func (d *Session) sendState(n Notice) {
+	select {
+	case <-d.states:
+	default:
+	}
+	select {
+	case d.states <- n:
 	default:
 	}
 }
@@ -176,6 +211,7 @@ func (s *Stream) Login(ctx context.Context, dj storage.DJ) (*Session, error) {
 		stream:  s,
 		dj:      dj,
 		notices: make(chan Notice, 4),
+		states:  make(chan Notice, 1),
 		kicked:  make(chan struct{}),
 		budget:  rateBurst,
 		last:    time.Now(),
@@ -187,7 +223,7 @@ func (s *Stream) Login(ctx context.Context, dj storage.DJ) (*Session, error) {
 			result = CodeStreamStopped
 		case s.engine.blocked(s.ID, dj.ID):
 			result = CodeBlocked
-		case s.slot != nil && s.slot.dj.ID != dj.ID && s.slot.state == DJLive:
+		case s.slot != nil && s.slot.dj.ID != dj.ID && s.slot.state != DJGrace:
 			result = CodeStreamBusy
 		case s.slot != nil && s.slot.dj.ID != dj.ID:
 			result = CodeSlotReserved
@@ -214,20 +250,39 @@ func (s *Stream) Login(ctx context.Context, dj storage.DJ) (*Session, error) {
 	return d, nil
 }
 
-// take puts the session into the DJ place, replacing an own older one.
+// take puts the session into the DJ place, replacing an own older one. A new
+// DJ waits while a title plays.
 func (s *Stream) take(d *Session) {
 	d.buffer = audio.NewJitterBuffer(time.Duration(s.Config().DJBufferMS) * time.Millisecond)
-	if s.slot != nil && s.slot.session != nil {
+	old := s.slot
+	if old != nil && old.session != nil {
 		// The old audio plays out while the new buffer fills up.
-		s.slot.session.kick(CodeReplaced)
-		s.slot.session.buffer.CloseInput()
+		old.session.kick(CodeReplaced)
+		old.session.buffer.CloseInput()
 	}
-	s.slot = &slot{dj: d.dj, state: DJLive, session: d}
-	if s.source == nil {
+	now := time.Now()
+	s.slot = &slot{dj: d.dj, state: DJLive, session: d, lastAudio: now}
+	switch {
+	case s.source != nil:
+		// Audio of a DJ is still on air; the new connection follows it.
+		s.pending = d
+	case old != nil && old.state == DJWaiting:
+		s.slot.state, s.slot.waitUntil, s.slot.late = DJWaiting, old.waitUntil, old.late
+	case old != nil && (old.state == DJStalled || old.state == DJGrace) && s.cur != nil:
+		// Back on air once the audio is stable again.
+		s.slot.state = DJStalled
+	case old == nil && s.cur != nil:
+		s.slot.state = DJWaiting
+		if wait := s.Config().MaxWaitSeconds; wait != nil {
+			s.slot.waitUntil = now.Add(time.Duration(*wait) * time.Second)
+		}
+	default:
 		s.switchSource(d)
 		s.pending = nil
-	} else {
-		s.pending = d
+	}
+	d.initial = Notice{Type: "state", State: s.slot.state}
+	if s.slot.state == DJWaiting {
+		d.initial.OnAirIn = s.onAirIn()
 	}
 	s.publishDJ()
 }
@@ -239,12 +294,13 @@ func (s *Stream) switchSource(d *Session) {
 		delay = 0
 	}
 	s.source = d
-	s.playing = false
+	s.playing, s.silent = false, false
 	s.timeline.Set(s.pos+int64(audio.Frames(delay)), d.shownTitle())
 }
 
-// Leave ends the session. After a sign-off the place is free; after a lost
-// connection it stays reserved for the grace period. Buffered audio still plays.
+// Leave ends the session. After a sign-off, or while it was only waiting, the
+// place is free; after a lost connection it stays reserved for the grace
+// period. Buffered audio still plays.
 func (d *Session) Leave(signedOff bool) {
 	d.buffer.CloseInput()
 	s := d.stream
@@ -253,16 +309,20 @@ func (d *Session) Leave(signedOff bool) {
 			return // replaced or kicked
 		}
 		grace := time.Duration(s.Config().GraceSeconds) * time.Second
-		if signedOff || grace <= 0 {
-			s.slot = nil
+		if signedOff || grace <= 0 || s.slot.state == DJWaiting {
+			s.releaseSlot()
 		} else {
 			s.slot.state, s.slot.session, s.slot.until = DJGrace, nil, time.Now().Add(grace)
+			if s.fade.after == fadeTakeover {
+				s.fade = fade{}
+			}
 		}
 		s.publishDJ()
 	})
 }
 
 // kickSlot removes the DJ at once: no grace period, buffered audio is dropped.
+// A title on air plays on.
 func (s *Stream) kickSlot(code Code, block time.Duration) bool {
 	if s.slot == nil {
 		return false
@@ -274,11 +334,12 @@ func (s *Stream) kickSlot(code Code, block time.Duration) bool {
 	}
 	if s.source != nil || s.pending != nil {
 		s.source, s.pending = nil, nil
-		s.timeline.Set(s.pos, s.Config().Name)
+		if s.cur == nil {
+			s.timeline.Set(s.pos, s.Config().Name)
+		}
 	}
-	s.slot = nil
+	s.releaseSlot()
 	s.publishDJ()
-	s.announceSilence()
 	return true
 }
 
@@ -326,7 +387,21 @@ func (s *Stream) recheckDJ(ctx context.Context) {
 	})
 }
 
+// notifyDJ tells the connected DJ the current state.
+func (s *Stream) notifyDJ() {
+	if s.slot == nil || s.slot.session == nil {
+		return
+	}
+	n := Notice{Type: "state", State: s.slot.state}
+	if s.slot.state == DJWaiting {
+		n.OnAirIn = s.onAirIn()
+	}
+	s.slot.session.sendState(n)
+}
+
+// publishDJ reports a change of the DJ place.
 func (s *Stream) publishDJ() {
+	s.notifyDJ()
 	data := map[string]any{"state": DJNone}
 	if s.slot != nil {
 		data["state"] = s.slot.state

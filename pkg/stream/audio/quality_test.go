@@ -78,7 +78,7 @@ func TestJitterBufferKeepsHighFrequencies(t *testing.T) {
 					n := int(due)
 					due -= float64(n)
 					write(n)
-					if !b.Read(out) {
+					if b.Read(out) == 0 {
 						t.Fatal("gap")
 					}
 					if i < 5 {

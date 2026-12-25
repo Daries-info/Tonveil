@@ -39,7 +39,7 @@ func TestJitterBufferClockDrift(t *testing.T) {
 				b.Write(chunk)
 				sent += SamplesPerMP3Frame
 			}
-			if b.Read(out) {
+			if b.Read(out) > 0 {
 				started = true
 			} else if started {
 				gaps++
@@ -61,19 +61,19 @@ func TestJitterBufferStartsAtTargetAndRefills(t *testing.T) {
 	b := NewJitterBuffer(200 * time.Millisecond)
 	out := make([]float32, BlockSamples)
 	b.Write(tone(Frames(100 * time.Millisecond)))
-	if b.Read(out) {
+	if b.Read(out) > 0 {
 		t.Fatal("played before the target was reached")
 	}
 	b.Write(tone(Frames(100 * time.Millisecond)))
 	blocks := 0
-	for b.Read(out) {
+	for b.Read(out) > 0 {
 		blocks++
 	}
 	if blocks < 9 || blocks > 11 {
 		t.Fatalf("200 ms played as %d blocks", blocks)
 	}
 	b.Write(tone(Frames(40 * time.Millisecond)))
-	if b.Read(out) {
+	if b.Read(out) > 0 {
 		t.Fatal("after running empty the buffer must fill up again")
 	}
 }
@@ -92,7 +92,7 @@ func TestJitterBufferPlaysOutAfterClose(t *testing.T) {
 	b.CloseInput()
 	out := make([]float32, BlockSamples)
 	blocks := 0
-	for b.Read(out) {
+	for b.Read(out) > 0 {
 		blocks++
 	}
 	if blocks != 5 || !b.Drained() {
