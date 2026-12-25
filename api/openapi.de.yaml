@@ -1,0 +1,201 @@
+# German texts for openapi.yaml. A test fails when a text is missing here.
+- en: |
+    Administration of the streaming server. HTTPS only.
+
+    **Authentication:** `Authorization: Bearer <API key>`.
+
+    **Permissions:** every operation names the permission it needs in
+    `x-permission`. `x-roles` lists which role has which permission.
+
+    **Restricted keys** (`all_streams: false`) only see their streams.
+    Operations without `x-stream-scoped: true` are forbidden for them
+    (except `GET /me`, `GET /streams` and `GET /events`, which filter by the
+    allowed streams). A foreign stream answers with `404`.
+
+    **Changes** apply immediately. If a running stream needs a restart for a
+    change, the response contains `restart_required: true`.
+  de: |
+    Verwaltung des Streaming-Servers. Nur über HTTPS.
+
+    **Anmeldung:** `Authorization: Bearer <API-Schlüssel>`.
+
+    **Rechte:** Jede Operation nennt in `x-permission` das nötige Recht.
+    Welche Rolle welches Recht hat, steht in `x-roles`.
+
+    **Beschränkte Schlüssel** (`all_streams: false`) sehen nur ihre Streams.
+    Operationen ohne `x-stream-scoped: true` sind für sie gesperrt
+    (Ausnahmen: `GET /me`, `GET /streams` und `GET /events`, die nach den
+    erlaubten Streams filtern). Ein fremder Stream antwortet mit `404`.
+
+    **Änderungen** wirken sofort. Braucht ein laufender Stream dafür einen
+    Neustart, steht in der Antwort `restart_required: true`.
+- en: Sign of life without authentication
+  de: Lebenszeichen ohne Anmeldung
+- en: Server and database are reachable
+  de: Server und Datenbank sind erreichbar
+- en: This API description in the system language
+  de: Diese API-Beschreibung in der Systemsprache
+- en: OpenAPI document
+  de: OpenAPI-Dokument
+- en: The key in use with role and permissions
+  de: Verwendeter Schlüssel mit Rolle und Rechten
+- en: Details of the key in use
+  de: Angaben zum verwendeten Schlüssel
+- en: All API keys (without secrets)
+  de: Alle API-Schlüssel (ohne Geheimnisse)
+- en: List
+  de: Liste
+- en: Create a key; the secret only appears in this response
+  de: Schlüssel anlegen; das Geheimnis erscheint nur in dieser Antwort
+- en: Created
+  de: Angelegt
+- en: One key
+  de: Ein Schlüssel
+- en: Key
+  de: Schlüssel
+- en: Revoke a key (applies immediately, open WebSockets are closed)
+  de: Schlüssel widerrufen (wirkt sofort, offene WebSockets werden geschlossen)
+- en: >
+    The last active admin key and the last admin key without an expiry
+    date cannot be revoked (`409 last_admin_key`).
+  de: >
+    Der letzte aktive Admin-Schlüssel und der letzte Admin-Schlüssel ohne
+    Ablaufdatum können nicht widerrufen werden (`409 last_admin_key`).
+- en: Revoked
+  de: Widerrufen
+- en: Streams the key may see
+  de: Streams, die der Schlüssel sehen darf
+- en: Create a stream
+  de: Stream anlegen
+- en: Ports that are not given are assigned from the range.
+  de: Nicht angegebene Ports werden aus dem Bereich vergeben.
+- en: One stream
+  de: Ein Stream
+- en: Stream
+  de: Stream
+- en: Change a stream
+  de: Stream ändern
+- en: Changed
+  de: Geändert
+- en: Delete a stream and release its ports
+  de: Stream löschen und Ports freigeben
+- en: Deleted
+  de: Gelöscht
+- en: DJs allowed on this stream
+  de: Für diesen Stream freigegebene DJs
+- en: Allow a DJ on the stream
+  de: DJ für den Stream freigeben
+- en: Allowed
+  de: Freigegeben
+- en: Withdraw access
+  de: Freigabe entziehen
+- en: Withdrawn
+  de: Entzogen
+- en: All DJ accounts
+  de: Alle DJ-Konten
+- en: Create a DJ account
+  de: DJ-Konto anlegen
+- en: One DJ account
+  de: Ein DJ-Konto
+- en: Account
+  de: Konto
+- en: Change a DJ account
+  de: DJ-Konto ändern
+- en: Delete a DJ account
+  de: DJ-Konto löschen
+- en: Global settings
+  de: Globale Einstellungen
+- en: Settings
+  de: Einstellungen
+- en: Change settings (applies immediately)
+  de: Einstellungen ändern (wirkt sofort)
+- en: >
+    A new port range applies to new assignments. Existing streams keep
+    their ports.
+  de: >
+    Ein neuer Portbereich gilt für neue Vergaben. Bestehende Streams
+    behalten ihre Ports.
+- en: The active certificate (without the private key)
+  de: Das aktive Zertifikat (ohne privaten Schlüssel)
+- en: Certificate
+  de: Zertifikat
+- en: Install a certificate (used for new connections, no restart)
+  de: Zertifikat hinterlegen (gilt für neue Verbindungen, ohne Neustart)
+- en: Certificate including intermediate certificates
+  de: Zertifikat samt Zwischenzertifikaten
+- en: Installed
+  de: Übernommen
+- en: Change log, newest first
+  de: Änderungsprotokoll, neueste zuerst
+- en: Only entries with a smaller ID (for paging)
+  de: Nur Einträge mit kleinerer ID (zum Weiterblättern)
+- en: Entries
+  de: Einträge
+- en: WebSocket with events
+  de: WebSocket mit Ereignissen
+- en: |
+    WebSocket upgrade, authenticated by the `Authorization` header like
+    every request. Each message is an `Event` object. Restricted keys only
+    receive events of their streams. When the key is revoked or expires,
+    the server closes the connection with code 1008. A client that reads too
+    slowly is closed with code 1013 and may reconnect.
+
+    Events so far: `stream.created`, `stream.updated`, `stream.deleted`.
+    Errors, titles, DJ state and listener counts follow in later stages.
+  de: |
+    WebSocket-Upgrade, Anmeldung wie bei jeder Anfrage über den
+    `Authorization`-Header. Jede Nachricht ist ein `Event`-Objekt.
+    Beschränkte Schlüssel erhalten nur Ereignisse ihrer Streams. Wird der
+    Schlüssel widerrufen oder läuft er ab, schließt der Server die
+    Verbindung mit Code 1008. Wer zu langsam liest, wird mit Code 1013
+    getrennt und darf sich neu verbinden.
+
+    Bisherige Ereignisse: `stream.created`, `stream.updated`,
+    `stream.deleted`. Fehler, Titel, DJ-Status und Listenerzahl folgen in
+    späteren Etappen.
+- en: Switching to WebSocket
+  de: Wechsel zu WebSocket
+- en: |
+    Error. Codes: `validation_failed` (400), `unauthorized` (401),
+    `forbidden` (403), `not_found` (404), `conflict`, `port_in_use`,
+    `port_range_exhausted`, `last_admin_key` (409), `method_not_allowed`
+    (405), `too_large` (413), `rate_limited` (429), `internal` (500),
+    `unavailable` (503). Codes are stable, messages follow the system
+    language.
+  de: |
+    Fehler. Codes: `validation_failed` (400), `unauthorized` (401),
+    `forbidden` (403), `not_found` (404), `conflict`, `port_in_use`,
+    `port_range_exhausted`, `last_admin_key` (409), `method_not_allowed`
+    (405), `too_large` (413), `rate_limited` (429), `internal` (500),
+    `unavailable` (503). Codes bleiben gleich, Meldungen folgen der
+    Systemsprache.
+- en: The key is missing, wrong, expired or revoked
+  de: Schlüssel fehlt, ist falsch, abgelaufen oder widerrufen
+- en: Permission is missing
+  de: Recht fehlt
+- en: >
+    Too many failed attempts from this address. Valid keys stored in the
+    database keep working.
+  de: >
+    Zu viele Fehlversuche von dieser Adresse. Gültige Schlüssel aus der
+    Datenbank funktionieren weiter.
+- en: Database is not reachable
+  de: Datenbank nicht erreichbar
+- en: Absent for the admin key from .env
+  de: Fehlt beim Admin-Schlüssel aus .env
+- en: First characters to recognise the key
+  de: Erste Zeichen zum Wiedererkennen
+- en: >
+    When absent it is true, unless `stream_ids` is given, then false.
+    `true` together with `stream_ids` is an error. Always true for the
+    role admin.
+  de: >
+    Fehlt die Angabe, gilt true, außer `stream_ids` ist angegeben, dann
+    false. `true` zusammen mit `stream_ids` ist ein Fehler. Bei Rolle
+    admin immer true.
+- en: null switches the maximum wait off
+  de: null schaltet die Höchstwartezeit ab
+- en: Restricted keys only see their own streams here
+  de: Beschränkte Schlüssel sehen hier nur ihre eigenen Streams
+- en: Secrets are masked
+  de: Geheimnisse sind maskiert

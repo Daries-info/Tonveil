@@ -1,0 +1,10 @@
+package: api
+output: ../pkg/api/gen.go
+generate:
+  echo-server: true
+  models: true
+output-options:
+  # tells "absent" from "null" in PATCH requests
+  nullable-type: true
+  # keep schemas that only appear in WebSocket messages
+  skip-prune: true

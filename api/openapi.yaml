@@ -1,0 +1,807 @@
+openapi: 3.0.3
+info:
+  title: Tonveil API
+  version: "1.0.0"
+  description: |
+    Administration of the streaming server. HTTPS only.
+
+    **Authentication:** `Authorization: Bearer <API key>`.
+
+    **Permissions:** every operation names the permission it needs in
+    `x-permission`. `x-roles` lists which role has which permission.
+
+    **Restricted keys** (`all_streams: false`) only see their streams.
+    Operations without `x-stream-scoped: true` are forbidden for them
+    (except `GET /me`, `GET /streams` and `GET /events`, which filter by the
+    allowed streams). A foreign stream answers with `404`.
+
+    **Changes** apply immediately. If a running stream needs a restart for a
+    change, the response contains `restart_required: true`.
+
+# Single source of the permission matrix; the server loads it from here.
+x-roles:
+  admin:
+    - streams:read
+    - streams:write
+    - djs:read
+    - djs:write
+    - keys:manage
+    - settings:read
+    - settings:write
+    - tls:manage
+    - audit:read
+    - events:read
+  manager:
+    - streams:read
+    - streams:write
+    - djs:read
+    - djs:write
+    - settings:read
+    - events:read
+  operator:
+    - streams:read
+    - djs:read
+    - events:read
+  viewer:
+    - streams:read
+    - events:read
+
+servers:
+  - url: https://{host}:{port}/api/v1
+    variables:
+      host: { default: localhost }
+      port: { default: "9443" }
+
+security:
+  - apiKey: []
+
+tags:
+  - name: system
+  - name: keys
+  - name: streams
+  - name: djs
+  - name: settings
+  - name: audit
+  - name: events
+
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      tags: [system]
+      summary: Sign of life without authentication
+      security: []
+      responses:
+        "200":
+          description: Server and database are reachable
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [ok] }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /openapi.yaml:
+    get:
+      operationId: getOpenapi
+      tags: [system]
+      summary: This API description in the system language
+      security: []
+      responses:
+        "200":
+          description: OpenAPI document
+          content:
+            application/yaml:
+              schema: { type: string }
+
+  /me:
+    get:
+      operationId: getMe
+      tags: [system]
+      summary: The key in use with role and permissions
+      x-permission: authenticated
+      responses:
+        "200":
+          description: Details of the key in use
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Identity" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /keys:
+    get:
+      operationId: listKeys
+      tags: [keys]
+      summary: All API keys (without secrets)
+      x-permission: keys:manage
+      responses:
+        "200":
+          description: List
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/ApiKey" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createKey
+      tags: [keys]
+      summary: Create a key; the secret only appears in this response
+      x-permission: keys:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApiKeyCreate" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiKeyCreated" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /keys/{keyId}:
+    parameters:
+      - $ref: "#/components/parameters/KeyId"
+    get:
+      operationId: getKey
+      tags: [keys]
+      summary: One key
+      x-permission: keys:manage
+      responses:
+        "200":
+          description: Key
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiKey" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: revokeKey
+      tags: [keys]
+      summary: Revoke a key (applies immediately, open WebSockets are closed)
+      description: >
+        The last active admin key and the last admin key without an expiry
+        date cannot be revoked (`409 last_admin_key`).
+      x-permission: keys:manage
+      responses:
+        "204": { description: Revoked }
+        default: { $ref: "#/components/responses/Error" }
+
+  /streams:
+    get:
+      operationId: listStreams
+      tags: [streams]
+      summary: Streams the key may see
+      x-permission: streams:read
+      responses:
+        "200":
+          description: List
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Stream" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createStream
+      tags: [streams]
+      summary: Create a stream
+      description: Ports that are not given are assigned from the range.
+      x-permission: streams:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StreamCreate" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Stream" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /streams/{streamId}:
+    parameters:
+      - $ref: "#/components/parameters/StreamId"
+    get:
+      operationId: getStream
+      tags: [streams]
+      summary: One stream
+      x-permission: streams:read
+      x-stream-scoped: true
+      responses:
+        "200":
+          description: Stream
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Stream" }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: updateStream
+      tags: [streams]
+      summary: Change a stream
+      x-permission: streams:write
+      x-stream-scoped: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StreamUpdate" }
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Stream" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteStream
+      tags: [streams]
+      summary: Delete a stream and release its ports
+      x-permission: streams:write
+      x-stream-scoped: true
+      responses:
+        "204": { description: Deleted }
+        default: { $ref: "#/components/responses/Error" }
+
+  /streams/{streamId}/djs:
+    parameters:
+      - $ref: "#/components/parameters/StreamId"
+    get:
+      operationId: listStreamDjs
+      tags: [djs]
+      summary: DJs allowed on this stream
+      x-permission: djs:read
+      x-stream-scoped: true
+      responses:
+        "200":
+          description: List
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DjList" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /streams/{streamId}/djs/{djId}:
+    parameters:
+      - $ref: "#/components/parameters/StreamId"
+      - $ref: "#/components/parameters/DjId"
+    put:
+      operationId: grantStreamDj
+      tags: [djs]
+      summary: Allow a DJ on the stream
+      x-permission: djs:write
+      x-stream-scoped: true
+      responses:
+        "204": { description: Allowed }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: revokeStreamDj
+      tags: [djs]
+      summary: Withdraw access
+      x-permission: djs:write
+      x-stream-scoped: true
+      responses:
+        "204": { description: Withdrawn }
+        default: { $ref: "#/components/responses/Error" }
+
+  /djs:
+    get:
+      operationId: listDjs
+      tags: [djs]
+      summary: All DJ accounts
+      x-permission: djs:read
+      responses:
+        "200":
+          description: List
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DjList" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createDj
+      tags: [djs]
+      summary: Create a DJ account
+      x-permission: djs:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DjCreate" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dj" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /djs/{djId}:
+    parameters:
+      - $ref: "#/components/parameters/DjId"
+    get:
+      operationId: getDj
+      tags: [djs]
+      summary: One DJ account
+      x-permission: djs:read
+      responses:
+        "200":
+          description: Account
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dj" }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: updateDj
+      tags: [djs]
+      summary: Change a DJ account
+      x-permission: djs:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DjUpdate" }
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dj" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteDj
+      tags: [djs]
+      summary: Delete a DJ account
+      x-permission: djs:write
+      responses:
+        "204": { description: Deleted }
+        default: { $ref: "#/components/responses/Error" }
+
+  /settings:
+    get:
+      operationId: getSettings
+      tags: [settings]
+      summary: Global settings
+      x-permission: settings:read
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settings" }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: updateSettings
+      tags: [settings]
+      summary: Change settings (applies immediately)
+      description: >
+        A new port range applies to new assignments. Existing streams keep
+        their ports.
+      x-permission: settings:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SettingsUpdate" }
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settings" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /tls:
+    get:
+      operationId: getTls
+      tags: [settings]
+      summary: The active certificate (without the private key)
+      x-permission: tls:manage
+      responses:
+        "200":
+          description: Certificate
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TlsInfo" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      operationId: setTls
+      tags: [settings]
+      summary: Install a certificate (used for new connections, no restart)
+      x-permission: tls:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [certificate_pem, private_key_pem]
+              properties:
+                certificate_pem:
+                  type: string
+                  maxLength: 65536
+                  description: Certificate including intermediate certificates
+                private_key_pem:
+                  type: string
+                  maxLength: 16384
+      responses:
+        "200":
+          description: Installed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TlsInfo" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /audit:
+    get:
+      operationId: listAudit
+      tags: [audit]
+      summary: Change log, newest first
+      x-permission: audit:read
+      parameters:
+        - name: before
+          in: query
+          description: Only entries with a smaller ID (for paging)
+          schema: { type: integer, format: int64, minimum: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+      responses:
+        "200":
+          description: Entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/AuditEntry" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /events:
+    get:
+      operationId: subscribeEvents
+      tags: [events]
+      summary: WebSocket with events
+      description: |
+        WebSocket upgrade, authenticated by the `Authorization` header like
+        every request. Each message is an `Event` object. Restricted keys only
+        receive events of their streams. When the key is revoked or expires,
+        the server closes the connection with code 1008. A client that reads too
+        slowly is closed with code 1013 and may reconnect.
+
+        Events so far: `stream.created`, `stream.updated`, `stream.deleted`.
+        Errors, titles, DJ state and listener counts follow in later stages.
+      x-permission: events:read
+      responses:
+        "101": { description: Switching to WebSocket }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "426": { $ref: "#/components/responses/Error" }
+        default: { $ref: "#/components/responses/Error" }
+
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+
+  parameters:
+    StreamId:
+      name: streamId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    KeyId:
+      name: keyId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    DjId:
+      name: djId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    Error:
+      description: |
+        Error. Codes: `validation_failed` (400), `unauthorized` (401),
+        `forbidden` (403), `not_found` (404), `conflict`, `port_in_use`,
+        `port_range_exhausted`, `last_admin_key` (409), `method_not_allowed`
+        (405), `too_large` (413), `rate_limited` (429), `internal` (500),
+        `unavailable` (503). Codes are stable, messages follow the system
+        language.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: The key is missing, wrong, expired or revoked
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: Permission is missing
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    RateLimited:
+      description: >
+        Too many failed attempts from this address. Valid keys stored in the
+        database keep working.
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unavailable:
+      description: Database is not reachable
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details:
+              type: object
+              additionalProperties: true
+
+    Role:
+      type: string
+      enum: [admin, manager, operator, viewer]
+
+    Identity:
+      type: object
+      required: [name, role, permissions, all_streams, stream_ids]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Absent for the admin key from .env
+        name: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        permissions:
+          type: array
+          items: { type: string }
+        all_streams: { type: boolean }
+        stream_ids:
+          type: array
+          items: { type: string, format: uuid }
+
+    ApiKey:
+      type: object
+      required: [id, name, role, prefix, all_streams, stream_ids, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        prefix: { type: string, description: First characters to recognise the key }
+        all_streams: { type: boolean }
+        stream_ids:
+          type: array
+          items: { type: string, format: uuid }
+        expires_at: { type: string, format: date-time, nullable: true }
+        revoked_at: { type: string, format: date-time, nullable: true }
+        last_used_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+
+    ApiKeyCreate:
+      type: object
+      additionalProperties: false
+      required: [name, role]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        role: { $ref: "#/components/schemas/Role" }
+        all_streams:
+          type: boolean
+          description: >
+            When absent it is true, unless `stream_ids` is given, then false.
+            `true` together with `stream_ids` is an error. Always true for the
+            role admin.
+        stream_ids:
+          type: array
+          items: { type: string, format: uuid }
+        expires_at: { type: string, format: date-time, nullable: true }
+
+    ApiKeyCreated:
+      allOf:
+        - $ref: "#/components/schemas/ApiKey"
+        - type: object
+          required: [secret]
+          properties:
+            secret: { type: string }
+
+    Stream:
+      type: object
+      required:
+        - id
+        - name
+        - description
+        - timezone
+        - dj_port
+        - listener_port
+        - grace_seconds
+        - max_wait_seconds
+        - dj_buffer_ms
+        - restart_required
+        - created_at
+        - updated_at
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        timezone: { type: string }
+        dj_port: { type: integer }
+        listener_port: { type: integer }
+        grace_seconds: { type: integer }
+        max_wait_seconds: { type: integer, nullable: true }
+        dj_buffer_ms: { type: integer }
+        restart_required: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    StreamCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        description: { type: string, maxLength: 1000, default: "" }
+        timezone: { type: string, default: UTC }
+        dj_port: { type: integer, minimum: 1024, maximum: 65535 }
+        listener_port: { type: integer, minimum: 1024, maximum: 65535 }
+        grace_seconds: { type: integer, minimum: 0, maximum: 3600, default: 60 }
+        max_wait_seconds: { type: integer, minimum: 1, maximum: 86400, nullable: true }
+        dj_buffer_ms: { type: integer, minimum: 200, maximum: 10000, default: 2000 }
+
+    StreamUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        description: { type: string, maxLength: 1000 }
+        timezone: { type: string }
+        dj_port: { type: integer, minimum: 1024, maximum: 65535 }
+        listener_port: { type: integer, minimum: 1024, maximum: 65535 }
+        grace_seconds: { type: integer, minimum: 0, maximum: 3600 }
+        max_wait_seconds:
+          type: integer
+          minimum: 1
+          maximum: 86400
+          nullable: true
+          description: null switches the maximum wait off
+        dj_buffer_ms: { type: integer, minimum: 200, maximum: 10000 }
+
+    Dj:
+      type: object
+      required: [id, username, display_name, enabled, stream_ids, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        display_name: { type: string }
+        enabled: { type: boolean }
+        stream_ids:
+          type: array
+          items: { type: string, format: uuid }
+          description: Restricted keys only see their own streams here
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    DjList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Dj" }
+
+    DjCreate:
+      type: object
+      additionalProperties: false
+      required: [username, password]
+      properties:
+        username: { type: string, pattern: "^[A-Za-z0-9_.-]{1,64}$" }
+        display_name: { type: string, maxLength: 100, default: "" }
+        password: { type: string, minLength: 10, maxLength: 200, format: password }
+        enabled: { type: boolean, default: true }
+
+    DjUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        username: { type: string, pattern: "^[A-Za-z0-9_.-]{1,64}$" }
+        display_name: { type: string, maxLength: 100 }
+        password: { type: string, minLength: 10, maxLength: 200, format: password }
+        enabled: { type: boolean }
+
+    Settings:
+      type: object
+      required:
+        - port_range_min
+        - port_range_max
+        - auth_failure_limit
+        - auth_failure_window_seconds
+      properties:
+        port_range_min: { type: integer }
+        port_range_max: { type: integer }
+        auth_failure_limit: { type: integer }
+        auth_failure_window_seconds: { type: integer }
+
+    SettingsUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        port_range_min: { type: integer, minimum: 1024, maximum: 65535 }
+        port_range_max: { type: integer, minimum: 1024, maximum: 65535 }
+        auth_failure_limit: { type: integer, minimum: 1, maximum: 1000 }
+        auth_failure_window_seconds: { type: integer, minimum: 10, maximum: 86400 }
+
+    TlsInfo:
+      type: object
+      required: [self_signed, subject, dns_names, not_before, not_after, fingerprint_sha256]
+      properties:
+        self_signed: { type: boolean }
+        subject: { type: string }
+        dns_names:
+          type: array
+          items: { type: string }
+        not_before: { type: string, format: date-time }
+        not_after: { type: string, format: date-time }
+        fingerprint_sha256: { type: string }
+
+    AuditEntry:
+      type: object
+      required: [id, at, actor_name, action, resource_type, resource_id, changes]
+      properties:
+        id: { type: integer, format: int64 }
+        at: { type: string, format: date-time }
+        actor_key_id: { type: string, format: uuid, nullable: true }
+        actor_name: { type: string }
+        action: { type: string, example: stream.update }
+        resource_type: { type: string }
+        resource_id: { type: string }
+        changes:
+          type: object
+          additionalProperties: true
+          description: Secrets are masked
+
+    Event:
+      type: object
+      required: [type, at, data]
+      properties:
+        type:
+          type: string
+          enum: [stream.created, stream.updated, stream.deleted, error]
+        at: { type: string, format: date-time }
+        stream_id: { type: string, format: uuid }
+        data:
+          type: object
+          additionalProperties: true
