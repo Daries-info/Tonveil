@@ -57,6 +57,11 @@ func (q Queries) GetDJ(ctx context.Context, id uuid.UUID) (DJ, error) {
 	return scanDJ(q.db.QueryRow(ctx, selectDJ+" WHERE d.id = $1", id))
 }
 
+// DJByUsername returns the account with this name, ignoring case.
+func (q Queries) DJByUsername(ctx context.Context, username string) (DJ, error) {
+	return scanDJ(q.db.QueryRow(ctx, selectDJ+" WHERE lower(d.username) = lower($1)", username))
+}
+
 // CreateDJ creates an account.
 func (q Queries) CreateDJ(ctx context.Context, d DJ) (DJ, error) {
 	var id uuid.UUID

@@ -15,14 +15,19 @@ type Settings struct {
 	PortRangeMax             int `json:"port_range_max"`
 	AuthFailureLimit         int `json:"auth_failure_limit"`
 	AuthFailureWindowSeconds int `json:"auth_failure_window_seconds"`
+	MaxEncoders              int `json:"max_encoders"`
+	MaxListeners             int `json:"max_listeners"`
+	MaxListenersPerIP        int `json:"max_listeners_per_ip"`
 }
 
 // GetSettings reads the settings.
 func (q Queries) GetSettings(ctx context.Context) (Settings, error) {
 	var s Settings
 	err := q.db.QueryRow(ctx,
-		`SELECT port_range_min, port_range_max, auth_failure_limit, auth_failure_window_seconds
-		 FROM settings`).Scan(&s.PortRangeMin, &s.PortRangeMax, &s.AuthFailureLimit, &s.AuthFailureWindowSeconds)
+		`SELECT port_range_min, port_range_max, auth_failure_limit, auth_failure_window_seconds,
+		 max_encoders, max_listeners, max_listeners_per_ip
+		 FROM settings`).Scan(&s.PortRangeMin, &s.PortRangeMax, &s.AuthFailureLimit, &s.AuthFailureWindowSeconds,
+		&s.MaxEncoders, &s.MaxListeners, &s.MaxListenersPerIP)
 	return s, mapError(err)
 }
 
@@ -38,8 +43,10 @@ func (q Queries) LockSettings(ctx context.Context) (Settings, error) {
 func (q Queries) UpdateSettings(ctx context.Context, s Settings) error {
 	return affected(q.db.Exec(ctx,
 		`UPDATE settings SET port_range_min = $1, port_range_max = $2, auth_failure_limit = $3,
-		 auth_failure_window_seconds = $4, updated_at = now()`,
-		s.PortRangeMin, s.PortRangeMax, s.AuthFailureLimit, s.AuthFailureWindowSeconds))
+		 auth_failure_window_seconds = $4, max_encoders = $5, max_listeners = $6,
+		 max_listeners_per_ip = $7, updated_at = now()`,
+		s.PortRangeMin, s.PortRangeMax, s.AuthFailureLimit, s.AuthFailureWindowSeconds,
+		s.MaxEncoders, s.MaxListeners, s.MaxListenersPerIP))
 }
 
 // Certificate is the stored TLS certificate.

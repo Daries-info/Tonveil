@@ -21,12 +21,15 @@ type Stream struct {
 	GraceSeconds   int       `json:"grace_seconds"`
 	MaxWaitSeconds *int      `json:"max_wait_seconds"`
 	DJBufferMS     int       `json:"dj_buffer_ms"`
-	CreatedAt      time.Time `json:"-"`
-	UpdatedAt      time.Time `json:"-"`
+	DefaultBitrate int       `json:"default_bitrate"`
+	// Enabled says that the stream is meant to run.
+	Enabled   bool      `json:"enabled"`
+	CreatedAt time.Time `json:"-"`
+	UpdatedAt time.Time `json:"-"`
 }
 
 const selectStream = `SELECT s.id, s.name, s.description, s.timezone, dj.port, li.port,
-	s.grace_seconds, s.max_wait_seconds, s.dj_buffer_ms, s.created_at, s.updated_at
+	s.grace_seconds, s.max_wait_seconds, s.dj_buffer_ms, s.default_bitrate, s.enabled, s.created_at, s.updated_at
 	FROM streams s
 	JOIN stream_ports dj ON dj.stream_id = s.id AND dj.kind = 'dj'
 	JOIN stream_ports li ON li.stream_id = s.id AND li.kind = 'listener'`
@@ -34,7 +37,7 @@ const selectStream = `SELECT s.id, s.name, s.description, s.timezone, dj.port, l
 func scanStream(row pgx.Row) (Stream, error) {
 	var s Stream
 	err := row.Scan(&s.ID, &s.Name, &s.Description, &s.Timezone, &s.DJPort, &s.ListenerPort,
-		&s.GraceSeconds, &s.MaxWaitSeconds, &s.DJBufferMS, &s.CreatedAt, &s.UpdatedAt)
+		&s.GraceSeconds, &s.MaxWaitSeconds, &s.DJBufferMS, &s.DefaultBitrate, &s.Enabled, &s.CreatedAt, &s.UpdatedAt)
 	return s, mapError(err)
 }
 
@@ -79,9 +82,9 @@ type PortRequest struct {
 func (q Queries) CreateStream(ctx context.Context, s Stream, p PortRequest) (Stream, error) {
 	var id uuid.UUID
 	err := q.db.QueryRow(ctx,
-		`INSERT INTO streams (name, description, timezone, grace_seconds, max_wait_seconds, dj_buffer_ms)
-		 VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-		s.Name, s.Description, s.Timezone, s.GraceSeconds, s.MaxWaitSeconds, s.DJBufferMS).Scan(&id)
+		`INSERT INTO streams (name, description, timezone, grace_seconds, max_wait_seconds, dj_buffer_ms, default_bitrate)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+		s.Name, s.Description, s.Timezone, s.GraceSeconds, s.MaxWaitSeconds, s.DJBufferMS, s.DefaultBitrate).Scan(&id)
 	if err != nil {
 		return Stream{}, mapError(err)
 	}
@@ -96,8 +99,8 @@ func (q Queries) CreateStream(ctx context.Context, s Stream, p PortRequest) (Str
 func (q Queries) UpdateStream(ctx context.Context, old, s Stream, p PortRequest) (Stream, error) {
 	err := affected(q.db.Exec(ctx,
 		`UPDATE streams SET name = $2, description = $3, timezone = $4, grace_seconds = $5,
-		 max_wait_seconds = $6, dj_buffer_ms = $7, updated_at = now() WHERE id = $1`,
-		s.ID, s.Name, s.Description, s.Timezone, s.GraceSeconds, s.MaxWaitSeconds, s.DJBufferMS))
+		 max_wait_seconds = $6, dj_buffer_ms = $7, default_bitrate = $8, updated_at = now() WHERE id = $1`,
+		s.ID, s.Name, s.Description, s.Timezone, s.GraceSeconds, s.MaxWaitSeconds, s.DJBufferMS, s.DefaultBitrate))
 	if err != nil {
 		return Stream{}, err
 	}
@@ -118,6 +121,11 @@ func (q Queries) LockStream(ctx context.Context, id uuid.UUID) (Stream, error) {
 		return Stream{}, mapError(err)
 	}
 	return q.GetStream(ctx, id)
+}
+
+// SetStreamEnabled records whether the stream is meant to run.
+func (q Queries) SetStreamEnabled(ctx context.Context, id uuid.UUID, enabled bool) error {
+	return affected(q.db.Exec(ctx, "UPDATE streams SET enabled = $2, updated_at = now() WHERE id = $1", id, enabled))
 }
 
 // DeleteStream removes the stream with its ports and DJ grants.
