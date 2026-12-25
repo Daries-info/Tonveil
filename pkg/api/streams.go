@@ -1,0 +1,202 @@
+package api
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/labstack/echo/v4"
+
+	"github.com/Daries-info/Tonveil/pkg/storage"
+	"github.com/Daries-info/Tonveil/pkg/utils"
+	"github.com/Daries-info/Tonveil/pkg/utils/i18n"
+)
+
+func (s *Server) toStream(st storage.Stream) Stream {
+	return Stream{
+		Id:              st.ID,
+		Name:            st.Name,
+		Description:     st.Description,
+		Timezone:        st.Timezone,
+		DjPort:          st.DJPort,
+		ListenerPort:    st.ListenerPort,
+		GraceSeconds:    st.GraceSeconds,
+		MaxWaitSeconds:  nullableOf(st.MaxWaitSeconds),
+		DjBufferMs:      st.DJBufferMS,
+		RestartRequired: s.runtime.RestartRequired(st),
+		CreatedAt:       st.CreatedAt.UTC(),
+		UpdatedAt:       st.UpdatedAt.UTC(),
+	}
+}
+
+func checkTimezone(name string) error {
+	if _, err := time.LoadLocation(name); err != nil || name == "" || name == "Local" {
+		return badRequest(i18n.ErrTimezone, name)
+	}
+	return nil
+}
+
+// portRequest reads the current port range inside the transaction.
+func (s *Server) portRequest(ctx context.Context, q storage.Queries) (storage.PortRequest, error) {
+	settings, err := q.GetSettings(ctx)
+	if err != nil {
+		return storage.PortRequest{}, err
+	}
+	return storage.PortRequest{
+		RangeMin: settings.PortRangeMin,
+		RangeMax: settings.PortRangeMax,
+		Reserved: []int{s.cfg.APIPort, s.cfg.DBPort},
+		Free:     s.portFree,
+	}, nil
+}
+
+func (s *Server) publishStream(eventType string, id uuid.UUID, data map[string]any) {
+	s.hub.Publish(utils.Event{Type: eventType, StreamID: &id, Data: data})
+}
+
+func (s *Server) ListStreams(c echo.Context) error {
+	streams, err := s.store.ListStreams(c.Request().Context(), identityOf(c).VisibleStreams())
+	if err != nil {
+		return err
+	}
+	items := make([]Stream, 0, len(streams))
+	for _, st := range streams {
+		items = append(items, s.toStream(st))
+	}
+	return c.JSON(http.StatusOK, map[string]any{"items": items})
+}
+
+func (s *Server) GetStream(c echo.Context, streamID StreamId) error {
+	st, err := s.store.GetStream(c.Request().Context(), streamID)
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, s.toStream(st))
+}
+
+func (s *Server) CreateStream(c echo.Context) error {
+	req, err := decode[StreamCreate](c)
+	if err != nil {
+		return err
+	}
+	name, err := notBlank(req.Name)
+	if err != nil {
+		return err
+	}
+	st := storage.Stream{
+		Name:         name,
+		Description:  valueOr(req.Description, ""),
+		Timezone:     valueOr(req.Timezone, "UTC"),
+		GraceSeconds: valueOr(req.GraceSeconds, 60),
+		DJBufferMS:   valueOr(req.DjBufferMs, 2000),
+	}
+	if req.MaxWaitSeconds.IsSpecified() && !req.MaxWaitSeconds.IsNull() {
+		v := req.MaxWaitSeconds.MustGet()
+		st.MaxWaitSeconds = &v
+	}
+	if err := checkTimezone(st.Timezone); err != nil {
+		return err
+	}
+
+	ctx := c.Request().Context()
+	var created storage.Stream
+	err = s.store.InTx(ctx, func(q storage.Queries) error {
+		ports, err := s.portRequest(ctx, q)
+		if err != nil {
+			return err
+		}
+		ports.DJ, ports.Listener = valueOr(req.DjPort, 0), valueOr(req.ListenerPort, 0)
+		if created, err = q.CreateStream(ctx, st, ports); err != nil {
+			return err
+		}
+		return audit(ctx, q, c, "stream.create", "stream", created.ID.String(), map[string]any{"after": created})
+	})
+	if err != nil {
+		return err
+	}
+	s.publishStream("stream.created", created.ID, map[string]any{"name": created.Name})
+	return c.JSON(http.StatusCreated, s.toStream(created))
+}
+
+func (s *Server) UpdateStream(c echo.Context, streamID StreamId) error {
+	req, err := decode[StreamUpdate](c)
+	if err != nil {
+		return err
+	}
+	if req.Name != nil {
+		name, err := notBlank(*req.Name)
+		if err != nil {
+			return err
+		}
+		req.Name = &name
+	}
+	if req.Timezone != nil {
+		if err := checkTimezone(*req.Timezone); err != nil {
+			return err
+		}
+	}
+
+	ctx := c.Request().Context()
+	var updated storage.Stream
+	var changes map[string]any
+	err = s.store.InTx(ctx, func(q storage.Queries) error {
+		old, err := q.LockStream(ctx, streamID)
+		if err != nil {
+			return err
+		}
+		next := old
+		next.Name = valueOr(req.Name, old.Name)
+		next.Description = valueOr(req.Description, old.Description)
+		next.Timezone = valueOr(req.Timezone, old.Timezone)
+		next.DJPort = valueOr(req.DjPort, old.DJPort)
+		next.ListenerPort = valueOr(req.ListenerPort, old.ListenerPort)
+		next.GraceSeconds = valueOr(req.GraceSeconds, old.GraceSeconds)
+		next.DJBufferMS = valueOr(req.DjBufferMs, old.DJBufferMS)
+		if req.MaxWaitSeconds.IsSpecified() {
+			next.MaxWaitSeconds = nil
+			if !req.MaxWaitSeconds.IsNull() {
+				v := req.MaxWaitSeconds.MustGet()
+				next.MaxWaitSeconds = &v
+			}
+		}
+		ports, err := s.portRequest(ctx, q)
+		if err != nil {
+			return err
+		}
+		if updated, err = q.UpdateStream(ctx, old, next, ports); err != nil {
+			return err
+		}
+		if changes = diff(old, updated); len(changes) == 0 {
+			return nil
+		}
+		return audit(ctx, q, c, "stream.update", "stream", streamID.String(), changes)
+	})
+	if err != nil {
+		return err
+	}
+	if len(changes) > 0 {
+		s.publishStream("stream.updated", streamID, map[string]any{"name": updated.Name})
+	}
+	return c.JSON(http.StatusOK, s.toStream(updated))
+}
+
+func (s *Server) DeleteStream(c echo.Context, streamID StreamId) error {
+	ctx := c.Request().Context()
+	var old storage.Stream
+	err := s.store.InTx(ctx, func(q storage.Queries) error {
+		var err error
+		if old, err = q.LockStream(ctx, streamID); err != nil {
+			return err
+		}
+		if err := q.DeleteStream(ctx, streamID); err != nil {
+			return err
+		}
+		return audit(ctx, q, c, "stream.delete", "stream", streamID.String(), map[string]any{"before": old})
+	})
+	if err != nil {
+		return err
+	}
+	s.publishStream("stream.deleted", streamID, map[string]any{"name": old.Name})
+	return c.NoContent(http.StatusNoContent)
+}
