@@ -17,7 +17,8 @@ RUN apt-get update \
 	&& apt-get install -y --no-install-recommends ffmpeg \
 	&& rm -rf /var/lib/apt/lists/*
 WORKDIR /src
-CMD ["go", "test", "-race", "-p", "1", "./..."]
+# The audio simulations are too slow with the race detector and run without it.
+CMD ["sh", "-c", "go test -race -p 1 ./... && go test ./pkg/stream/audio"]
 
 FROM golang:${GO_VERSION}-alpine AS build
 WORKDIR /src
