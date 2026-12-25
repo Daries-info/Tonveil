@@ -50,6 +50,9 @@ func toSettings(v storage.Settings) Settings {
 		PortRangeMax:             v.PortRangeMax,
 		AuthFailureLimit:         v.AuthFailureLimit,
 		AuthFailureWindowSeconds: v.AuthFailureWindowSeconds,
+		MaxEncoders:              v.MaxEncoders,
+		MaxListeners:             v.MaxListeners,
+		MaxListenersPerIp:        v.MaxListenersPerIP,
 	}
 }
 
@@ -81,6 +84,9 @@ func (s *Server) UpdateSettings(c echo.Context) error {
 			PortRangeMax:             valueOr(req.PortRangeMax, old.PortRangeMax),
 			AuthFailureLimit:         valueOr(req.AuthFailureLimit, old.AuthFailureLimit),
 			AuthFailureWindowSeconds: valueOr(req.AuthFailureWindowSeconds, old.AuthFailureWindowSeconds),
+			MaxEncoders:              valueOr(req.MaxEncoders, old.MaxEncoders),
+			MaxListeners:             valueOr(req.MaxListeners, old.MaxListeners),
+			MaxListenersPerIP:        valueOr(req.MaxListenersPerIp, old.MaxListenersPerIP),
 		}
 		if next.PortRangeMin >= next.PortRangeMax {
 			return badRequest(i18n.ErrPortRangeOrder)

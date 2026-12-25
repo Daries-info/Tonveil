@@ -136,6 +136,7 @@ func (s *Server) UpdateDj(c echo.Context, djID DjId) error {
 	if err != nil {
 		return err
 	}
+	s.runtime.ReconcileDJs(ctx)
 	return c.JSON(http.StatusOK, toDJ(updated, identityOf(c)))
 }
 
@@ -154,6 +155,7 @@ func (s *Server) DeleteDj(c echo.Context, djID DjId) error {
 	if err != nil {
 		return err
 	}
+	s.runtime.ReconcileDJs(ctx)
 	return c.NoContent(http.StatusNoContent)
 }
 
@@ -172,6 +174,7 @@ func (s *Server) GrantStreamDj(c echo.Context, streamID StreamId, djID DjId) err
 	if err != nil {
 		return err
 	}
+	s.runtime.ReconcileDJs(ctx)
 	return c.NoContent(http.StatusNoContent)
 }
 
@@ -186,5 +189,6 @@ func (s *Server) RevokeStreamDj(c echo.Context, streamID StreamId, djID DjId) er
 	if err != nil {
 		return err
 	}
+	s.runtime.ReconcileDJs(ctx)
 	return c.NoContent(http.StatusNoContent)
 }

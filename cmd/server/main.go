@@ -17,7 +17,10 @@ import (
 
 	"github.com/Daries-info/Tonveil/pkg/api"
 	"github.com/Daries-info/Tonveil/pkg/api/auth"
+	"github.com/Daries-info/Tonveil/pkg/listener"
 	"github.com/Daries-info/Tonveil/pkg/storage"
+	"github.com/Daries-info/Tonveil/pkg/stream"
+	"github.com/Daries-info/Tonveil/pkg/stream/ingest"
 	"github.com/Daries-info/Tonveil/pkg/utils"
 	"github.com/Daries-info/Tonveil/pkg/utils/i18n"
 )
@@ -85,7 +88,24 @@ func translate(lang i18n.Lang, err error) string {
 }
 
 func serve(ctx context.Context, store *storage.Store, cfg utils.Config, logger *slog.Logger) error {
-	server, err := api.New(ctx, api.Options{Store: store, Config: cfg, Logger: logger})
+	hub, certs := utils.NewHub(), &utils.CertHolder{}
+	// The engine reads the settings through the API server, which exists
+	// before any stream starts.
+	var server *api.Server
+	settings := func() storage.Settings { return server.Settings() }
+	djs, err := ingest.New(ingest.Options{Store: store, Certs: certs, Lang: cfg.Lang, Logger: logger, Settings: settings})
+	if err != nil {
+		return err
+	}
+	engine := stream.New(stream.Options{
+		Store: store, Hub: hub, Lang: cfg.Lang, Logger: logger, Bind: cfg.Bind, Settings: settings,
+		DJ:       djs.Serve,
+		Listener: listener.New(listener.Options{Certs: certs, Lang: cfg.Lang, Logger: logger}).Serve,
+	})
+	// Streams end before the database closes; whether they run is kept.
+	defer engine.Close()
+
+	server, err = api.New(ctx, api.Options{Store: store, Config: cfg, Logger: logger, Runtime: engine, Hub: hub, Certs: certs})
 	if err != nil {
 		return err
 	}
@@ -98,11 +118,16 @@ func serve(ctx context.Context, store *storage.Store, cfg utils.Config, logger *
 			logger.Warn(cfg.Lang.T(i18n.LogNoAdmin))
 		}
 	}
-	listener, err := net.Listen("tcp", net.JoinHostPort(cfg.Bind, strconv.Itoa(cfg.APIPort)))
+	apiPort, err := net.Listen("tcp", net.JoinHostPort(cfg.Bind, strconv.Itoa(cfg.APIPort)))
 	if err != nil {
 		return err
 	}
-	return server.Serve(ctx, listener)
+	// The API port is open first, so a stream can never take it.
+	if err := engine.Restore(ctx); err != nil {
+		_ = apiPort.Close()
+		return err
+	}
+	return server.Serve(ctx, apiPort)
 }
 
 // resetAdmin is the way back in when no admin key is left.

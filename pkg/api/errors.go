@@ -25,6 +25,7 @@ const (
 	codePortInUse      = "port_in_use"
 	codeRangeExhausted = "port_range_exhausted"
 	codeLastAdmin      = "last_admin_key"
+	codeNoDJ           = "no_dj"
 	codeRateLimited    = "rate_limited"
 	codeUnavailable    = "unavailable"
 	codeInternal       = "internal"

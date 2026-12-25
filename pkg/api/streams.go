@@ -24,6 +24,7 @@ func (s *Server) toStream(st storage.Stream) Stream {
 		GraceSeconds:    st.GraceSeconds,
 		MaxWaitSeconds:  nullableOf(st.MaxWaitSeconds),
 		DjBufferMs:      st.DJBufferMS,
+		DefaultBitrate:  st.DefaultBitrate,
 		RestartRequired: s.runtime.RestartRequired(st),
 		CreatedAt:       st.CreatedAt.UTC(),
 		UpdatedAt:       st.UpdatedAt.UTC(),
@@ -37,8 +38,9 @@ func checkTimezone(name string) error {
 	return nil
 }
 
-// portRequest reads the current port range inside the transaction.
-func (s *Server) portRequest(ctx context.Context, q storage.Queries) (storage.PortRequest, error) {
+// portRequest reads the current port range inside the transaction. Ports the
+// running stream self already holds count as free.
+func (s *Server) portRequest(ctx context.Context, q storage.Queries, self uuid.UUID) (storage.PortRequest, error) {
 	settings, err := q.GetSettings(ctx)
 	if err != nil {
 		return storage.PortRequest{}, err
@@ -47,7 +49,9 @@ func (s *Server) portRequest(ctx context.Context, q storage.Queries) (storage.Po
 		RangeMin: settings.PortRangeMin,
 		RangeMax: settings.PortRangeMax,
 		Reserved: []int{s.cfg.APIPort, s.cfg.DBPort},
-		Free:     s.portFree,
+		Free: func(port int) bool {
+			return s.runtime.HoldsPort(self, port) || s.portFree(port)
+		},
 	}, nil
 }
 
@@ -85,11 +89,15 @@ func (s *Server) CreateStream(c echo.Context) error {
 		return err
 	}
 	st := storage.Stream{
-		Name:         name,
-		Description:  valueOr(req.Description, ""),
-		Timezone:     valueOr(req.Timezone, "UTC"),
-		GraceSeconds: valueOr(req.GraceSeconds, 60),
-		DJBufferMS:   valueOr(req.DjBufferMs, 2000),
+		Name:           name,
+		Description:    valueOr(req.Description, ""),
+		Timezone:       valueOr(req.Timezone, "UTC"),
+		GraceSeconds:   valueOr(req.GraceSeconds, 60),
+		DJBufferMS:     valueOr(req.DjBufferMs, 2000),
+		DefaultBitrate: 128,
+	}
+	if req.DefaultBitrate != nil {
+		st.DefaultBitrate = int(*req.DefaultBitrate)
 	}
 	if req.MaxWaitSeconds.IsSpecified() && !req.MaxWaitSeconds.IsNull() {
 		v := req.MaxWaitSeconds.MustGet()
@@ -102,7 +110,7 @@ func (s *Server) CreateStream(c echo.Context) error {
 	ctx := c.Request().Context()
 	var created storage.Stream
 	err = s.store.InTx(ctx, func(q storage.Queries) error {
-		ports, err := s.portRequest(ctx, q)
+		ports, err := s.portRequest(ctx, q, uuid.Nil)
 		if err != nil {
 			return err
 		}
@@ -153,6 +161,9 @@ func (s *Server) UpdateStream(c echo.Context, streamID StreamId) error {
 		next.ListenerPort = valueOr(req.ListenerPort, old.ListenerPort)
 		next.GraceSeconds = valueOr(req.GraceSeconds, old.GraceSeconds)
 		next.DJBufferMS = valueOr(req.DjBufferMs, old.DJBufferMS)
+		if req.DefaultBitrate != nil {
+			next.DefaultBitrate = int(*req.DefaultBitrate)
+		}
 		if req.MaxWaitSeconds.IsSpecified() {
 			next.MaxWaitSeconds = nil
 			if !req.MaxWaitSeconds.IsNull() {
@@ -160,7 +171,7 @@ func (s *Server) UpdateStream(c echo.Context, streamID StreamId) error {
 				next.MaxWaitSeconds = &v
 			}
 		}
-		ports, err := s.portRequest(ctx, q)
+		ports, err := s.portRequest(ctx, q, streamID)
 		if err != nil {
 			return err
 		}
@@ -176,6 +187,7 @@ func (s *Server) UpdateStream(c echo.Context, streamID StreamId) error {
 		return err
 	}
 	if len(changes) > 0 {
+		s.runtime.Reconcile(ctx, streamID)
 		s.publishStream("stream.updated", streamID, map[string]any{"name": updated.Name})
 	}
 	return c.JSON(http.StatusOK, s.toStream(updated))
@@ -197,6 +209,7 @@ func (s *Server) DeleteStream(c echo.Context, streamID StreamId) error {
 	if err != nil {
 		return err
 	}
+	s.runtime.Reconcile(ctx, streamID)
 	s.publishStream("stream.deleted", streamID, map[string]any{"name": old.Name})
 	return c.NoContent(http.StatusNoContent)
 }

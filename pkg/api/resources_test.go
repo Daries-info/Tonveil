@@ -158,7 +158,10 @@ func TestStreamUpdate(t *testing.T) {
 	}
 }
 
-type runningRuntime struct{ ports map[uuid.UUID]int }
+type runningRuntime struct {
+	idleRuntime
+	ports map[uuid.UUID]int
+}
 
 func (r runningRuntime) RestartRequired(s storage.Stream) bool {
 	port, running := r.ports[s.ID]
@@ -187,11 +190,11 @@ func TestTryListen(t *testing.T) {
 		t.Fatal(err)
 	}
 	port := listener.Addr().(*net.TCPAddr).Port
-	if tryListen(port) {
+	if tryListen("", port) {
 		t.Error("a port used on one address must count as busy")
 	}
 	_ = listener.Close()
-	if !tryListen(port) {
+	if !tryListen("", port) {
 		t.Error("a released port must count as free")
 	}
 }

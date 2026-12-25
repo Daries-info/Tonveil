@@ -1,0 +1,151 @@
+package api
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/labstack/echo/v4"
+
+	"github.com/Daries-info/Tonveil/pkg/storage"
+	"github.com/Daries-info/Tonveil/pkg/utils/i18n"
+)
+
+// defaultBlock keeps a disconnected DJ from reconnecting at once.
+const defaultBlock = 60 * time.Second
+
+func (s *Server) toStreamStatus(st storage.Stream) StreamStatus {
+	status := s.runtime.Status(st)
+	result := StreamStatus{
+		Running:         status.Running,
+		Enabled:         st.Enabled,
+		Program:         StreamStatusProgram(status.Program),
+		Title:           status.Title,
+		Listeners:       status.Listeners,
+		RestartRequired: s.runtime.RestartRequired(st),
+	}
+	result.Dj.State = StreamStatusDjState(status.DJ.State)
+	if status.DJ.ID != uuid.Nil {
+		id, name := status.DJ.ID, status.DJ.DisplayName
+		result.Dj.Id, result.Dj.DisplayName = &id, &name
+	}
+	if !status.DJ.GraceUntil.IsZero() {
+		until := status.DJ.GraceUntil.UTC()
+		result.Dj.GraceUntil = &until
+	}
+	if status.LastError != "" {
+		result.LastError = &status.LastError
+	}
+	return result
+}
+
+// committing is the context for writes that must not stop half way because the
+// client went away: the streams were already changed.
+func committing(c echo.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(c.Request().Context()), 10*time.Second)
+}
+
+// persistEnabled records whether the stream is meant to run, with its audit
+// entry. It does nothing if that is already so.
+func (s *Server) persistEnabled(c echo.Context, id uuid.UUID, enabled bool, action string) func() error {
+	return func() error {
+		ctx, cancel := committing(c)
+		defer cancel()
+		return s.store.InTx(ctx, func(q storage.Queries) error {
+			old, err := q.LockStream(ctx, id)
+			if err != nil {
+				return err
+			}
+			if old.Enabled != enabled {
+				if err := q.SetStreamEnabled(ctx, id, enabled); err != nil {
+					return err
+				}
+			} else if action != "stream.restart" {
+				return nil
+			}
+			return audit(ctx, q, c, action, "stream", id.String(), nil)
+		})
+	}
+}
+
+// answerStatus reads the stream again, so the answer shows the stored state.
+func (s *Server) answerStatus(ctx context.Context, c echo.Context, id uuid.UUID) error {
+	st, err := s.store.GetStream(ctx, id)
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, s.toStreamStatus(st))
+}
+
+func (s *Server) GetStreamStatus(c echo.Context, streamID StreamId) error {
+	return s.answerStatus(c.Request().Context(), c, streamID)
+}
+
+func (s *Server) StartStream(c echo.Context, streamID StreamId) error {
+	ctx := c.Request().Context()
+	st, err := s.store.GetStream(ctx, streamID)
+	if err != nil {
+		return err
+	}
+	if err := s.runtime.Start(ctx, st, s.persistEnabled(c, streamID, true, "stream.start")); err != nil {
+		return err
+	}
+	// The configuration may have changed while the stream was starting.
+	s.runtime.Reconcile(ctx, streamID)
+	return s.answerStatus(ctx, c, streamID)
+}
+
+func (s *Server) StopStream(c echo.Context, streamID StreamId) error {
+	ctx := c.Request().Context()
+	if _, err := s.store.GetStream(ctx, streamID); err != nil {
+		return err
+	}
+	if err := s.runtime.Stop(streamID, s.persistEnabled(c, streamID, false, "stream.stop")); err != nil {
+		return err
+	}
+	return s.answerStatus(ctx, c, streamID)
+}
+
+func (s *Server) RestartStream(c echo.Context, streamID StreamId) error {
+	ctx := c.Request().Context()
+	st, err := s.store.GetStream(ctx, streamID)
+	if err != nil {
+		return err
+	}
+	if err := s.runtime.Restart(ctx, st, s.persistEnabled(c, streamID, true, "stream.restart")); err != nil {
+		return err
+	}
+	s.runtime.Reconcile(ctx, streamID)
+	return s.answerStatus(ctx, c, streamID)
+}
+
+func (s *Server) DisconnectDj(c echo.Context, streamID StreamId) error {
+	ctx := c.Request().Context()
+	block := defaultBlock
+	if c.Request().ContentLength != 0 {
+		req, err := decode[DisconnectDjJSONRequestBody](c)
+		if err != nil {
+			return err
+		}
+		if req.BlockSeconds != nil {
+			block = time.Duration(*req.BlockSeconds) * time.Second
+		}
+	}
+	if _, err := s.store.GetStream(ctx, streamID); err != nil {
+		return err
+	}
+	if !s.runtime.Disconnect(streamID, block) {
+		return fail(http.StatusConflict, codeNoDJ, i18n.ErrNoDJ)
+	}
+	commit, cancel := committing(c)
+	defer cancel()
+	err := s.store.InTx(commit, func(q storage.Queries) error {
+		return audit(commit, q, c, "dj.disconnect", "stream", streamID.String(),
+			map[string]any{"block_seconds": int(block.Seconds())})
+	})
+	if err != nil {
+		return err
+	}
+	return c.NoContent(http.StatusNoContent)
+}

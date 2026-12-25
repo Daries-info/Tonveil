@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -17,11 +18,13 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/routers"
 	"github.com/getkin/kin-openapi/routers/gorillamux"
+	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
 
 	spec "github.com/Daries-info/Tonveil/api"
 	"github.com/Daries-info/Tonveil/pkg/api/auth"
 	"github.com/Daries-info/Tonveil/pkg/storage"
+	"github.com/Daries-info/Tonveil/pkg/stream"
 	"github.com/Daries-info/Tonveil/pkg/utils"
 	"github.com/Daries-info/Tonveil/pkg/utils/i18n"
 )
@@ -31,17 +34,45 @@ const (
 	maxBody  = 128 * 1024
 )
 
-// Runtime is what the stream engine of later stages reports back.
+// Runtime runs the streams; stream.Engine implements it. persist stores
+// whether a stream is meant to run, in the order the engine needs.
 type Runtime interface {
+	Start(ctx context.Context, s storage.Stream, persist func() error) error
+	Stop(id uuid.UUID, persist func() error) error
+	Restart(ctx context.Context, s storage.Stream, persist func() error) error
+	Status(s storage.Stream) stream.Status
 	// RestartRequired reports whether a running stream differs from its
 	// stored configuration.
 	RestartRequired(s storage.Stream) bool
+	// HoldsPort reports whether the running stream has the port open.
+	HoldsPort(id uuid.UUID, port int) bool
+	// Reconcile applies a committed change or deletion of a stream.
+	Reconcile(ctx context.Context, id uuid.UUID)
+	// ReconcileDJs applies committed changes of accounts and permissions.
+	ReconcileDJs(ctx context.Context)
+	Disconnect(id uuid.UUID, block time.Duration) bool
 }
 
-// idleRuntime stands in while no streams run.
+// idleRuntime stands in when no engine is given: nothing ever runs.
 type idleRuntime struct{}
 
-func (idleRuntime) RestartRequired(storage.Stream) bool { return false }
+func (idleRuntime) Start(_ context.Context, _ storage.Stream, persist func() error) error {
+	return persist()
+}
+func (idleRuntime) Stop(_ uuid.UUID, persist func() error) error { return persist() }
+func (idleRuntime) Restart(_ context.Context, _ storage.Stream, persist func() error) error {
+	return persist()
+}
+func (idleRuntime) Status(storage.Stream) stream.Status {
+	return stream.Status{Program: stream.ProgramOffline, DJ: stream.DJStatus{State: stream.DJNone}}
+}
+func (idleRuntime) RestartRequired(storage.Stream) bool  { return false }
+func (idleRuntime) HoldsPort(uuid.UUID, int) bool        { return false }
+func (idleRuntime) Reconcile(context.Context, uuid.UUID) {}
+func (idleRuntime) ReconcileDJs(context.Context)         {}
+func (idleRuntime) Disconnect(uuid.UUID, time.Duration) bool {
+	return false
+}
 
 // Options configure a Server.
 type Options struct {
@@ -50,6 +81,9 @@ type Options struct {
 	Logger *slog.Logger
 	// Runtime defaults to "nothing is running".
 	Runtime Runtime
+	// Hub and Certs are shared with the stream engine; default: own ones.
+	Hub   *utils.Hub
+	Certs *utils.CertHolder
 	// PortFree reports whether no program uses the port; default: try it.
 	PortFree func(port int) bool
 	// Revalidate is how often open WebSockets are checked again.
@@ -72,7 +106,7 @@ type Server struct {
 	spec    []byte
 	limiter *auth.Limiter
 	hub     *utils.Hub
-	certs   utils.CertHolder
+	certs   *utils.CertHolder
 
 	envKeyHash []byte
 
@@ -97,7 +131,14 @@ func New(ctx context.Context, o Options) (*Server, error) {
 		runtime:    o.Runtime,
 		portFree:   o.PortFree,
 		revalidate: o.Revalidate,
-		hub:        utils.NewHub(),
+		hub:        o.Hub,
+		certs:      o.Certs,
+	}
+	if s.hub == nil {
+		s.hub = utils.NewHub()
+	}
+	if s.certs == nil {
+		s.certs = &utils.CertHolder{}
 	}
 	if s.lang == "" {
 		s.lang = i18n.Default
@@ -109,7 +150,7 @@ func New(ctx context.Context, o Options) (*Server, error) {
 		s.runtime = idleRuntime{}
 	}
 	if s.portFree == nil {
-		s.portFree = tryListen
+		s.portFree = func(port int) bool { return tryListen(o.Config.Bind, port) }
 	}
 	if s.revalidate <= 0 {
 		s.revalidate = 30 * time.Second
@@ -247,9 +288,12 @@ func (s *Server) trackSocket() bool {
 	return true
 }
 
+// Settings returns the current global settings.
+func (s *Server) Settings() storage.Settings { return *s.settings.Load() }
+
 // tryListen checks a port by opening it for a moment.
-func tryListen(port int) bool {
-	l, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
+func tryListen(bind string, port int) bool {
+	l, err := net.Listen("tcp", net.JoinHostPort(bind, strconv.Itoa(port)))
 	if err != nil {
 		return false
 	}

@@ -23,6 +23,7 @@ x-roles:
   admin:
     - streams:read
     - streams:write
+    - streams:control
     - djs:read
     - djs:write
     - keys:manage
@@ -34,12 +35,14 @@ x-roles:
   manager:
     - streams:read
     - streams:write
+    - streams:control
     - djs:read
     - djs:write
     - settings:read
     - events:read
   operator:
     - streams:read
+    - streams:control
     - djs:read
     - events:read
   viewer:
@@ -255,6 +258,102 @@ paths:
       x-stream-scoped: true
       responses:
         "204": { description: Deleted }
+        default: { $ref: "#/components/responses/Error" }
+
+  /streams/{streamId}/start:
+    parameters:
+      - $ref: "#/components/parameters/StreamId"
+    post:
+      operationId: startStream
+      tags: [streams]
+      summary: Start a stream and open its ports
+      description: The stream is started again after a restart of the server. A running stream stays as it is.
+      x-permission: streams:control
+      x-stream-scoped: true
+      responses:
+        "200":
+          description: State after the action
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StreamStatus" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /streams/{streamId}/stop:
+    parameters:
+      - $ref: "#/components/parameters/StreamId"
+    post:
+      operationId: stopStream
+      tags: [streams]
+      summary: Stop a stream and close its ports
+      description: DJ and listeners are disconnected.
+      x-permission: streams:control
+      x-stream-scoped: true
+      responses:
+        "200":
+          description: State after the action
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StreamStatus" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /streams/{streamId}/restart:
+    parameters:
+      - $ref: "#/components/parameters/StreamId"
+    post:
+      operationId: restartStream
+      tags: [streams]
+      summary: Restart a stream with its stored configuration
+      description: Needed after a port change. A stopped stream is started.
+      x-permission: streams:control
+      x-stream-scoped: true
+      responses:
+        "200":
+          description: State after the action
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StreamStatus" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /streams/{streamId}/status:
+    parameters:
+      - $ref: "#/components/parameters/StreamId"
+    get:
+      operationId: getStreamStatus
+      tags: [streams]
+      summary: What a stream is doing right now
+      x-permission: streams:read
+      x-stream-scoped: true
+      responses:
+        "200":
+          description: Current state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StreamStatus" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /streams/{streamId}/dj/disconnect:
+    parameters:
+      - $ref: "#/components/parameters/StreamId"
+    post:
+      operationId: disconnectDj
+      tags: [streams]
+      summary: Disconnect the DJ or free a reserved place
+      description: >
+        The DJ is kept out of this stream for `block_seconds`. For a permanent
+        ban withdraw the access or disable the account.
+      x-permission: streams:control
+      x-stream-scoped: true
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                block_seconds: { type: integer, minimum: 0, maximum: 86400, default: 60 }
+      responses:
+        "204": { description: Disconnected }
         default: { $ref: "#/components/responses/Error" }
 
   /streams/{streamId}/djs:
@@ -485,8 +584,11 @@ paths:
         the server closes the connection with code 1008. A client that reads too
         slowly is closed with code 1013 and may reconnect.
 
-        Events so far: `stream.created`, `stream.updated`, `stream.deleted`.
-        Errors, titles, DJ state and listener counts follow in later stages.
+        Events: `stream.created`, `stream.updated`, `stream.deleted`,
+        `stream.state` (running or stopped), `dj.state` (none, live, grace),
+        `title.changed`, `listeners.count` (at most every 5 seconds) and `error`
+        with a `code` in its data: `no_program`, `start_failed`,
+        `encoder_failed`.
       x-permission: events:read
       responses:
         "101": { description: Switching to WebSocket }
@@ -524,7 +626,8 @@ components:
         Error. Codes: `validation_failed` (400), `unauthorized` (401),
         `forbidden` (403), `not_found` (404), `conflict`, `port_in_use`,
         `port_range_exhausted`, `last_admin_key` (409), `method_not_allowed`
-        (405), `too_large` (413), `rate_limited` (429), `internal` (500),
+        (405), `no_dj` (409), `too_large` (413), `rate_limited` (429),
+        `internal` (500),
         `unavailable` (503). Codes are stable, messages follow the system
         language.
       content:
@@ -648,6 +751,7 @@ components:
         - grace_seconds
         - max_wait_seconds
         - dj_buffer_ms
+        - default_bitrate
         - restart_required
         - created_at
         - updated_at
@@ -661,6 +765,7 @@ components:
         grace_seconds: { type: integer }
         max_wait_seconds: { type: integer, nullable: true }
         dj_buffer_ms: { type: integer }
+        default_bitrate: { type: integer }
         restart_required: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
@@ -678,6 +783,7 @@ components:
         grace_seconds: { type: integer, minimum: 0, maximum: 3600, default: 60 }
         max_wait_seconds: { type: integer, minimum: 1, maximum: 86400, nullable: true }
         dj_buffer_ms: { type: integer, minimum: 200, maximum: 10000, default: 2000 }
+        default_bitrate: { type: integer, enum: [128, 192, 256, 320], default: 128 }
 
     StreamUpdate:
       type: object
@@ -696,7 +802,38 @@ components:
           maximum: 86400
           nullable: true
           description: null switches the maximum wait off
-        dj_buffer_ms: { type: integer, minimum: 200, maximum: 10000 }
+        dj_buffer_ms:
+          type: integer
+          minimum: 200
+          maximum: 10000
+          description: Applies from the next DJ connection
+        default_bitrate: { type: integer, enum: [128, 192, 256, 320] }
+
+    StreamStatus:
+      type: object
+      required: [running, enabled, program, dj, title, listeners, restart_required]
+      properties:
+        running: { type: boolean }
+        enabled:
+          type: boolean
+          description: The stream is meant to run and is started with the server
+        program:
+          type: string
+          enum: [offline, silence, dj]
+        dj:
+          type: object
+          required: [state]
+          properties:
+            state: { type: string, enum: [none, live, grace] }
+            id: { type: string, format: uuid }
+            display_name: { type: string }
+            grace_until: { type: string, format: date-time }
+        title: { type: string }
+        listeners: { type: integer }
+        restart_required: { type: boolean }
+        last_error:
+          type: string
+          description: Why the stream could not be started
 
     Dj:
       type: object
@@ -748,11 +885,17 @@ components:
         - port_range_max
         - auth_failure_limit
         - auth_failure_window_seconds
+        - max_encoders
+        - max_listeners
+        - max_listeners_per_ip
       properties:
         port_range_min: { type: integer }
         port_range_max: { type: integer }
         auth_failure_limit: { type: integer }
         auth_failure_window_seconds: { type: integer }
+        max_encoders: { type: integer }
+        max_listeners: { type: integer }
+        max_listeners_per_ip: { type: integer }
 
     SettingsUpdate:
       type: object
@@ -763,6 +906,13 @@ components:
         port_range_max: { type: integer, minimum: 1024, maximum: 65535 }
         auth_failure_limit: { type: integer, minimum: 1, maximum: 1000 }
         auth_failure_window_seconds: { type: integer, minimum: 10, maximum: 86400 }
+        max_encoders:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          description: Encoders running at the same time, over all streams
+        max_listeners: { type: integer, minimum: 1, maximum: 1000000 }
+        max_listeners_per_ip: { type: integer, minimum: 1, maximum: 1000000 }
 
     TlsInfo:
       type: object
@@ -799,7 +949,7 @@ components:
       properties:
         type:
           type: string
-          enum: [stream.created, stream.updated, stream.deleted, error]
+          enum: [stream.created, stream.updated, stream.deleted, stream.state, dj.state, title.changed, listeners.count, error]
         at: { type: string, format: date-time }
         stream_id: { type: string, format: uuid }
         data:

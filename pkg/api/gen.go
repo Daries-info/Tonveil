@@ -16,22 +16,34 @@ import (
 
 // Defines values for EventType.
 const (
-	EventTypeError         EventType = "error"
-	EventTypeStreamCreated EventType = "stream.created"
-	EventTypeStreamDeleted EventType = "stream.deleted"
-	EventTypeStreamUpdated EventType = "stream.updated"
+	EventTypeDjState        EventType = "dj.state"
+	EventTypeError          EventType = "error"
+	EventTypeListenersCount EventType = "listeners.count"
+	EventTypeStreamCreated  EventType = "stream.created"
+	EventTypeStreamDeleted  EventType = "stream.deleted"
+	EventTypeStreamState    EventType = "stream.state"
+	EventTypeStreamUpdated  EventType = "stream.updated"
+	EventTypeTitleChanged   EventType = "title.changed"
 )
 
 // Valid indicates whether the value is a known member of the EventType enum.
 func (e EventType) Valid() bool {
 	switch e {
+	case EventTypeDjState:
+		return true
 	case EventTypeError:
+		return true
+	case EventTypeListenersCount:
 		return true
 	case EventTypeStreamCreated:
 		return true
 	case EventTypeStreamDeleted:
 		return true
+	case EventTypeStreamState:
+		return true
 	case EventTypeStreamUpdated:
+		return true
+	case EventTypeTitleChanged:
 		return true
 	default:
 		return false
@@ -56,6 +68,96 @@ func (e Role) Valid() bool {
 	case Operator:
 		return true
 	case Viewer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StreamCreateDefaultBitrate.
+const (
+	StreamCreateDefaultBitrateN128 StreamCreateDefaultBitrate = 128
+	StreamCreateDefaultBitrateN192 StreamCreateDefaultBitrate = 192
+	StreamCreateDefaultBitrateN256 StreamCreateDefaultBitrate = 256
+	StreamCreateDefaultBitrateN320 StreamCreateDefaultBitrate = 320
+)
+
+// Valid indicates whether the value is a known member of the StreamCreateDefaultBitrate enum.
+func (e StreamCreateDefaultBitrate) Valid() bool {
+	switch e {
+	case StreamCreateDefaultBitrateN128:
+		return true
+	case StreamCreateDefaultBitrateN192:
+		return true
+	case StreamCreateDefaultBitrateN256:
+		return true
+	case StreamCreateDefaultBitrateN320:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StreamStatusDjState.
+const (
+	Grace StreamStatusDjState = "grace"
+	Live  StreamStatusDjState = "live"
+	None  StreamStatusDjState = "none"
+)
+
+// Valid indicates whether the value is a known member of the StreamStatusDjState enum.
+func (e StreamStatusDjState) Valid() bool {
+	switch e {
+	case Grace:
+		return true
+	case Live:
+		return true
+	case None:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StreamStatusProgram.
+const (
+	StreamStatusProgramDj      StreamStatusProgram = "dj"
+	StreamStatusProgramOffline StreamStatusProgram = "offline"
+	StreamStatusProgramSilence StreamStatusProgram = "silence"
+)
+
+// Valid indicates whether the value is a known member of the StreamStatusProgram enum.
+func (e StreamStatusProgram) Valid() bool {
+	switch e {
+	case StreamStatusProgramDj:
+		return true
+	case StreamStatusProgramOffline:
+		return true
+	case StreamStatusProgramSilence:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StreamUpdateDefaultBitrate.
+const (
+	StreamUpdateDefaultBitrateN128 StreamUpdateDefaultBitrate = 128
+	StreamUpdateDefaultBitrateN192 StreamUpdateDefaultBitrate = 192
+	StreamUpdateDefaultBitrateN256 StreamUpdateDefaultBitrate = 256
+	StreamUpdateDefaultBitrateN320 StreamUpdateDefaultBitrate = 320
+)
+
+// Valid indicates whether the value is a known member of the StreamUpdateDefaultBitrate enum.
+func (e StreamUpdateDefaultBitrate) Valid() bool {
+	switch e {
+	case StreamUpdateDefaultBitrateN128:
+		return true
+	case StreamUpdateDefaultBitrateN192:
+		return true
+	case StreamUpdateDefaultBitrateN256:
+		return true
+	case StreamUpdateDefaultBitrateN320:
 		return true
 	default:
 		return false
@@ -208,6 +310,9 @@ type Role string
 type Settings struct {
 	AuthFailureLimit         int `json:"auth_failure_limit"`
 	AuthFailureWindowSeconds int `json:"auth_failure_window_seconds"`
+	MaxEncoders              int `json:"max_encoders"`
+	MaxListeners             int `json:"max_listeners"`
+	MaxListenersPerIp        int `json:"max_listeners_per_ip"`
 	PortRangeMax             int `json:"port_range_max"`
 	PortRangeMin             int `json:"port_range_min"`
 }
@@ -216,13 +321,19 @@ type Settings struct {
 type SettingsUpdate struct {
 	AuthFailureLimit         *int `json:"auth_failure_limit,omitempty"`
 	AuthFailureWindowSeconds *int `json:"auth_failure_window_seconds,omitempty"`
-	PortRangeMax             *int `json:"port_range_max,omitempty"`
-	PortRangeMin             *int `json:"port_range_min,omitempty"`
+
+	// MaxEncoders Encoders running at the same time, over all streams
+	MaxEncoders       *int `json:"max_encoders,omitempty"`
+	MaxListeners      *int `json:"max_listeners,omitempty"`
+	MaxListenersPerIp *int `json:"max_listeners_per_ip,omitempty"`
+	PortRangeMax      *int `json:"port_range_max,omitempty"`
+	PortRangeMin      *int `json:"port_range_min,omitempty"`
 }
 
 // Stream defines model for Stream.
 type Stream struct {
 	CreatedAt       time.Time              `json:"created_at"`
+	DefaultBitrate  int                    `json:"default_bitrate"`
 	Description     string                 `json:"description"`
 	DjBufferMs      int                    `json:"dj_buffer_ms"`
 	DjPort          int                    `json:"dj_port"`
@@ -238,29 +349,66 @@ type Stream struct {
 
 // StreamCreate defines model for StreamCreate.
 type StreamCreate struct {
-	Description    *string                `json:"description,omitempty"`
-	DjBufferMs     *int                   `json:"dj_buffer_ms,omitempty"`
-	DjPort         *int                   `json:"dj_port,omitempty"`
-	GraceSeconds   *int                   `json:"grace_seconds,omitempty"`
-	ListenerPort   *int                   `json:"listener_port,omitempty"`
-	MaxWaitSeconds nullable.Nullable[int] `json:"max_wait_seconds,omitempty"`
-	Name           string                 `json:"name"`
-	Timezone       *string                `json:"timezone,omitempty"`
+	DefaultBitrate *StreamCreateDefaultBitrate `json:"default_bitrate,omitempty"`
+	Description    *string                     `json:"description,omitempty"`
+	DjBufferMs     *int                        `json:"dj_buffer_ms,omitempty"`
+	DjPort         *int                        `json:"dj_port,omitempty"`
+	GraceSeconds   *int                        `json:"grace_seconds,omitempty"`
+	ListenerPort   *int                        `json:"listener_port,omitempty"`
+	MaxWaitSeconds nullable.Nullable[int]      `json:"max_wait_seconds,omitempty"`
+	Name           string                      `json:"name"`
+	Timezone       *string                     `json:"timezone,omitempty"`
 }
+
+// StreamCreateDefaultBitrate defines model for StreamCreate.DefaultBitrate.
+type StreamCreateDefaultBitrate int
+
+// StreamStatus defines model for StreamStatus.
+type StreamStatus struct {
+	Dj struct {
+		DisplayName *string             `json:"display_name,omitempty"`
+		GraceUntil  *time.Time          `json:"grace_until,omitempty"`
+		Id          *openapi_types.UUID `json:"id,omitempty"`
+		State       StreamStatusDjState `json:"state"`
+	} `json:"dj"`
+
+	// Enabled The stream is meant to run and is started with the server
+	Enabled bool `json:"enabled"`
+
+	// LastError Why the stream could not be started
+	LastError       *string             `json:"last_error,omitempty"`
+	Listeners       int                 `json:"listeners"`
+	Program         StreamStatusProgram `json:"program"`
+	RestartRequired bool                `json:"restart_required"`
+	Running         bool                `json:"running"`
+	Title           string              `json:"title"`
+}
+
+// StreamStatusDjState defines model for StreamStatus.Dj.State.
+type StreamStatusDjState string
+
+// StreamStatusProgram defines model for StreamStatus.Program.
+type StreamStatusProgram string
 
 // StreamUpdate defines model for StreamUpdate.
 type StreamUpdate struct {
-	Description  *string `json:"description,omitempty"`
-	DjBufferMs   *int    `json:"dj_buffer_ms,omitempty"`
-	DjPort       *int    `json:"dj_port,omitempty"`
-	GraceSeconds *int    `json:"grace_seconds,omitempty"`
-	ListenerPort *int    `json:"listener_port,omitempty"`
+	DefaultBitrate *StreamUpdateDefaultBitrate `json:"default_bitrate,omitempty"`
+	Description    *string                     `json:"description,omitempty"`
+
+	// DjBufferMs Applies from the next DJ connection
+	DjBufferMs   *int `json:"dj_buffer_ms,omitempty"`
+	DjPort       *int `json:"dj_port,omitempty"`
+	GraceSeconds *int `json:"grace_seconds,omitempty"`
+	ListenerPort *int `json:"listener_port,omitempty"`
 
 	// MaxWaitSeconds null switches the maximum wait off
 	MaxWaitSeconds nullable.Nullable[int] `json:"max_wait_seconds,omitempty"`
 	Name           *string                `json:"name,omitempty"`
 	Timezone       *string                `json:"timezone,omitempty"`
 }
+
+// StreamUpdateDefaultBitrate defines model for StreamUpdate.DefaultBitrate.
+type StreamUpdateDefaultBitrate int
 
 // TlsInfo defines model for TlsInfo.
 type TlsInfo struct {
@@ -303,6 +451,11 @@ type ListAuditParams struct {
 // GetHealth200JSONResponseBodyStatus defines model for GetHealth200JSONResponseBody.Status.
 type GetHealth200JSONResponseBodyStatus string
 
+// DisconnectDjJSONBody defines body for DisconnectDj for application/json ContentType.
+type DisconnectDjJSONBody struct {
+	BlockSeconds *int `json:"block_seconds,omitempty"`
+}
+
 // SetTlsJSONBody defines body for SetTls for application/json ContentType.
 type SetTlsJSONBody struct {
 	// CertificatePem Certificate including intermediate certificates
@@ -327,6 +480,9 @@ type CreateStreamJSONRequestBody = StreamCreate
 
 // UpdateStreamJSONRequestBody defines body for UpdateStream for application/json ContentType.
 type UpdateStreamJSONRequestBody = StreamUpdate
+
+// DisconnectDjJSONRequestBody defines body for DisconnectDj for application/json ContentType.
+type DisconnectDjJSONRequestBody DisconnectDjJSONBody
 
 // SetTlsJSONRequestBody defines body for SetTls for application/json ContentType.
 type SetTlsJSONRequestBody SetTlsJSONBody
@@ -396,6 +552,9 @@ type ServerInterface interface {
 	// UpdateStream Change a stream
 	// (PATCH /streams/{streamId})
 	UpdateStream(ctx echo.Context, streamId StreamId) error
+	// DisconnectDj Disconnect the DJ or free a reserved place
+	// (POST /streams/{streamId}/dj/disconnect)
+	DisconnectDj(ctx echo.Context, streamId StreamId) error
 	// ListStreamDjs DJs allowed on this stream
 	// (GET /streams/{streamId}/djs)
 	ListStreamDjs(ctx echo.Context, streamId StreamId) error
@@ -405,6 +564,18 @@ type ServerInterface interface {
 	// GrantStreamDj Allow a DJ on the stream
 	// (PUT /streams/{streamId}/djs/{djId})
 	GrantStreamDj(ctx echo.Context, streamId StreamId, djId DjId) error
+	// RestartStream Restart a stream with its stored configuration
+	// (POST /streams/{streamId}/restart)
+	RestartStream(ctx echo.Context, streamId StreamId) error
+	// StartStream Start a stream and open its ports
+	// (POST /streams/{streamId}/start)
+	StartStream(ctx echo.Context, streamId StreamId) error
+	// GetStreamStatus What a stream is doing right now
+	// (GET /streams/{streamId}/status)
+	GetStreamStatus(ctx echo.Context, streamId StreamId) error
+	// StopStream Stop a stream and close its ports
+	// (POST /streams/{streamId}/stop)
+	StopStream(ctx echo.Context, streamId StreamId) error
 	// GetTls The active certificate (without the private key)
 	// (GET /tls)
 	GetTls(ctx echo.Context) error
@@ -679,6 +850,22 @@ func (w *ServerInterfaceWrapper) UpdateStream(ctx echo.Context) error {
 	return err
 }
 
+// DisconnectDj converts echo context to params.
+func (w *ServerInterfaceWrapper) DisconnectDj(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.DisconnectDj(ctx, streamId)
+	return err
+}
+
 // ListStreamDjs converts echo context to params.
 func (w *ServerInterfaceWrapper) ListStreamDjs(ctx echo.Context) error {
 	var err error
@@ -740,6 +927,70 @@ func (w *ServerInterfaceWrapper) GrantStreamDj(ctx echo.Context) error {
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.GrantStreamDj(ctx, streamId, djId)
+	return err
+}
+
+// RestartStream converts echo context to params.
+func (w *ServerInterfaceWrapper) RestartStream(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.RestartStream(ctx, streamId)
+	return err
+}
+
+// StartStream converts echo context to params.
+func (w *ServerInterfaceWrapper) StartStream(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.StartStream(ctx, streamId)
+	return err
+}
+
+// GetStreamStatus converts echo context to params.
+func (w *ServerInterfaceWrapper) GetStreamStatus(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.GetStreamStatus(ctx, streamId)
+	return err
+}
+
+// StopStream converts echo context to params.
+func (w *ServerInterfaceWrapper) StopStream(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.StopStream(ctx, streamId)
 	return err
 }
 
@@ -820,6 +1071,11 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	router.DELETE(options.BaseURL+"/streams/:streamId", wrapper.DeleteStream, options.OperationMiddlewares["deleteStream"]...)
 	router.GET(options.BaseURL+"/streams/:streamId", wrapper.GetStream, options.OperationMiddlewares["getStream"]...)
 	router.PATCH(options.BaseURL+"/streams/:streamId", wrapper.UpdateStream, options.OperationMiddlewares["updateStream"]...)
+	router.POST(options.BaseURL+"/streams/:streamId/start", wrapper.StartStream, options.OperationMiddlewares["startStream"]...)
+	router.POST(options.BaseURL+"/streams/:streamId/stop", wrapper.StopStream, options.OperationMiddlewares["stopStream"]...)
+	router.POST(options.BaseURL+"/streams/:streamId/restart", wrapper.RestartStream, options.OperationMiddlewares["restartStream"]...)
+	router.GET(options.BaseURL+"/streams/:streamId/status", wrapper.GetStreamStatus, options.OperationMiddlewares["getStreamStatus"]...)
+	router.POST(options.BaseURL+"/streams/:streamId/dj/disconnect", wrapper.DisconnectDj, options.OperationMiddlewares["disconnectDj"]...)
 	router.GET(options.BaseURL+"/streams/:streamId/djs", wrapper.ListStreamDjs, options.OperationMiddlewares["listStreamDjs"]...)
 	router.DELETE(options.BaseURL+"/streams/:streamId/djs/:djId", wrapper.RevokeStreamDj, options.OperationMiddlewares["revokeStreamDj"]...)
 	router.PUT(options.BaseURL+"/streams/:streamId/djs/:djId", wrapper.GrantStreamDj, options.OperationMiddlewares["grantStreamDj"]...)

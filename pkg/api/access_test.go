@@ -14,10 +14,11 @@ import (
 )
 
 var (
-	everyRole  = []string{"admin", "manager", "operator", "viewer"}
-	djReaders  = []string{"admin", "manager", "operator"}
-	managers   = []string{"admin", "manager"}
-	adminsOnly = []string{"admin"}
+	everyRole   = []string{"admin", "manager", "operator", "viewer"}
+	djReaders   = []string{"admin", "manager", "operator"}
+	managers    = []string{"admin", "manager"}
+	adminsOnly  = []string{"admin"}
+	controllers = []string{"admin", "manager", "operator"}
 )
 
 // expected is written by hand on purpose: it must not come from the same
@@ -33,6 +34,11 @@ var expected = map[string][]string{
 	"getStream":       everyRole,
 	"updateStream":    managers,
 	"deleteStream":    managers,
+	"getStreamStatus": everyRole,
+	"startStream":     controllers,
+	"stopStream":      controllers,
+	"restartStream":   controllers,
+	"disconnectDj":    controllers,
 	"listStreamDjs":   djReaders,
 	"grantStreamDj":   managers,
 	"revokeStreamDj":  managers,

@@ -140,8 +140,11 @@
     the server closes the connection with code 1008. A client that reads too
     slowly is closed with code 1013 and may reconnect.
 
-    Events so far: `stream.created`, `stream.updated`, `stream.deleted`.
-    Errors, titles, DJ state and listener counts follow in later stages.
+    Events: `stream.created`, `stream.updated`, `stream.deleted`,
+    `stream.state` (running or stopped), `dj.state` (none, live, grace),
+    `title.changed`, `listeners.count` (at most every 5 seconds) and `error`
+    with a `code` in its data: `no_program`, `start_failed`,
+    `encoder_failed`.
   de: |
     WebSocket-Upgrade, Anmeldung wie bei jeder Anfrage über den
     `Authorization`-Header. Jede Nachricht ist ein `Event`-Objekt.
@@ -150,23 +153,27 @@
     Verbindung mit Code 1008. Wer zu langsam liest, wird mit Code 1013
     getrennt und darf sich neu verbinden.
 
-    Bisherige Ereignisse: `stream.created`, `stream.updated`,
-    `stream.deleted`. Fehler, Titel, DJ-Status und Listenerzahl folgen in
-    späteren Etappen.
+    Ereignisse: `stream.created`, `stream.updated`, `stream.deleted`,
+    `stream.state` (running oder stopped), `dj.state` (none, live, grace),
+    `title.changed`, `listeners.count` (höchstens alle 5 Sekunden) und
+    `error` mit einem `code` in den Daten: `no_program`, `start_failed`,
+    `encoder_failed`.
 - en: Switching to WebSocket
   de: Wechsel zu WebSocket
 - en: |
     Error. Codes: `validation_failed` (400), `unauthorized` (401),
     `forbidden` (403), `not_found` (404), `conflict`, `port_in_use`,
     `port_range_exhausted`, `last_admin_key` (409), `method_not_allowed`
-    (405), `too_large` (413), `rate_limited` (429), `internal` (500),
+    (405), `no_dj` (409), `too_large` (413), `rate_limited` (429),
+    `internal` (500),
     `unavailable` (503). Codes are stable, messages follow the system
     language.
   de: |
     Fehler. Codes: `validation_failed` (400), `unauthorized` (401),
     `forbidden` (403), `not_found` (404), `conflict`, `port_in_use`,
     `port_range_exhausted`, `last_admin_key` (409), `method_not_allowed`
-    (405), `too_large` (413), `rate_limited` (429), `internal` (500),
+    (405), `no_dj` (409), `too_large` (413), `rate_limited` (429),
+    `internal` (500),
     `unavailable` (503). Codes bleiben gleich, Meldungen folgen der
     Systemsprache.
 - en: The key is missing, wrong, expired or revoked
@@ -199,3 +206,35 @@
   de: Beschränkte Schlüssel sehen hier nur ihre eigenen Streams
 - en: Secrets are masked
   de: Geheimnisse sind maskiert
+- en: 'Start a stream and open its ports'
+  de: 'Stream starten und seine Ports öffnen'
+- en: 'The stream is started again after a restart of the server. A running stream stays as it is.'
+  de: 'Der Stream wird nach einem Neustart des Servers wieder gestartet. Ein laufender Stream bleibt, wie er ist.'
+- en: 'State after the action'
+  de: 'Zustand nach der Aktion'
+- en: 'Stop a stream and close its ports'
+  de: 'Stream stoppen und seine Ports schließen'
+- en: 'DJ and listeners are disconnected.'
+  de: 'DJ und Hörer werden getrennt.'
+- en: 'Restart a stream with its stored configuration'
+  de: 'Stream mit der gespeicherten Konfiguration neu starten'
+- en: 'Needed after a port change. A stopped stream is started.'
+  de: 'Nötig nach einem Portwechsel. Ein gestoppter Stream wird gestartet.'
+- en: 'What a stream is doing right now'
+  de: 'Was ein Stream gerade tut'
+- en: 'Current state'
+  de: 'Aktueller Zustand'
+- en: 'Disconnect the DJ or free a reserved place'
+  de: 'DJ trennen oder einen reservierten Platz freigeben'
+- en: 'The DJ is kept out of this stream for `block_seconds`. For a permanent ban withdraw the access or disable the account.'
+  de: 'Der DJ ist für `block_seconds` von diesem Stream ausgesperrt. Für eine dauerhafte Sperre die Freigabe entziehen oder das Konto deaktivieren.'
+- en: 'Disconnected'
+  de: 'Getrennt'
+- en: 'Applies from the next DJ connection'
+  de: 'Gilt ab der nächsten DJ-Verbindung'
+- en: 'The stream is meant to run and is started with the server'
+  de: 'Der Stream soll laufen und wird mit dem Server gestartet'
+- en: 'Why the stream could not be started'
+  de: 'Warum der Stream nicht gestartet werden konnte'
+- en: 'Encoders running at the same time, over all streams'
+  de: 'Gleichzeitig laufende Encoder über alle Streams'
