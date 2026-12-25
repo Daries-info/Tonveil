@@ -29,7 +29,11 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/serve
 
 FROM alpine:${ALPINE_VERSION} AS runtime
 RUN apk add --no-cache ca-certificates ffmpeg tzdata \
-	&& adduser -D -H -u 10001 tonveil
+	&& adduser -D -H -u 10001 tonveil \
+	# The music is mounted to /media; /cache holds copies of titles on air and
+	# is writable whatever user the app runs as.
+	&& mkdir -p /media /cache \
+	&& chmod 0777 /cache
 COPY --from=build /out/server /usr/local/bin/server
 USER tonveil
 ENTRYPOINT ["server"]

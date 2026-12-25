@@ -3,3 +3,5 @@ tmp/
 bin/
 *.log
 *.pem
+/media/
+/.claude/worktrees/

@@ -27,6 +27,19 @@ services:
       context: .
       target: runtime
     network_mode: host
+    # Needs to write to the storage locations and import folders.
+    user: "${TONVEIL_UID:-10001}:${TONVEIL_GID:-10001}"
+    volumes:
+      # All storage locations and import folders are below this one. It must exist, so
+      # a typo does not create an empty library; disks mounted below it later
+      # become visible too.
+      - type: bind
+        source: ${MEDIA_ROOT:-./media}
+        target: /media
+        bind:
+          create_host_path: false
+          propagation: rslave
+      - cache:/cache
     environment:
       TONVEIL_LANG: ${TONVEIL_LANG:-en}
       DB_PORT: ${DB_PORT:-5432}
@@ -43,3 +56,4 @@ services:
 
 volumes:
   db-data:
+  cache:

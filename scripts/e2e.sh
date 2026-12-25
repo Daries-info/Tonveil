@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # End-to-end check against a running server: management API, a DJ sending with
-# djclient and a listener checked with curl and ffmpeg.
+# djclient, upload, import folder and AutoDJ, and a listener checked with curl
+# and ffmpeg. It creates the storage location e2e-<pid> and the import folder
+# e2e-in-<pid> below the media root of the app; the empty directories stay
+# behind. The settle time of imports is lowered and set back afterwards.
 #
 #   docker compose -f docker-compose.dev.yml up -d
 #   scripts/e2e.sh
@@ -13,7 +16,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-setting() { sed -n "s/^$1=//p" .env 2>/dev/null | tail -1; }
+setting() { [ ! -f .env ] || sed -n "s/^$1=//p" .env | tail -1; }
 port="$(setting API_PORT)"
 base="${BASE_URL:-https://127.0.0.1:${port:-9443}/api/v1}"
 key="${API_KEY:-$(setting ADMIN_API_KEY)}"
@@ -23,13 +26,28 @@ tools="${TOOLS:-docker compose -f docker-compose.dev.yml exec -T -e TONVEIL_DJ_P
 body="$(mktemp)"
 stream=""
 dj=""
+playlist=""
+location=""
+folder=""
+settle=""
+titles=()
 # drop PATH deletes a test object; used after a failure.
 drop() {
 	curl -sk -o /dev/null -X DELETE "$base$1" -H @<(printf 'Authorization: Bearer %s\n' "$key") || true
 }
+# restore_settle sets the settle time of imports back.
+restore_settle() {
+	[ -z "$settle" ] || curl -sk -o /dev/null -X PATCH "$base/settings" -H @<(printf 'Authorization: Bearer %s\n' "$key") \
+		-H 'Content-Type: application/json' --data "{\"import_settle_seconds\":$settle}" || true
+}
 cleanup() {
+	[ -z "$folder" ] || drop "/import-folders/$folder"
+	restore_settle
 	[ -z "$stream" ] || drop "/streams/$stream"
 	[ -z "$dj" ] || drop "/djs/$dj"
+	[ -z "$playlist" ] || drop "/playlists/$playlist"
+	for title in "${titles[@]}"; do drop "/media/$title?delete_file=true"; done
+	[ -z "$location" ] || drop "/storage-locations/$location?remove_media=true"
 	rm -f "$body"
 }
 trap cleanup EXIT
@@ -152,6 +170,119 @@ if wait "$sender"; then
 fi
 echo "ok   djclient was disconnected"
 
+# upload NAME FREQUENCY stores a title of 15 seconds. curl reads all of it from
+# the pipe first, so it can send the length.
+upload() {
+	local status
+	status="$($tools ffmpeg -hide_banner -loglevel error -f lavfi -i "sine=frequency=$2:duration=15" -f mp3 - |
+		curl -sk -o "$body" -w '%{http_code}' -X POST "$base/media?filename=E2E+-+$1.mp3&location_id=$location" \
+			-H @<(printf 'Authorization: Bearer %s\n' "$key") -H 'Content-Type: audio/mpeg' --data-binary @-)"
+	[ "$status" = 201 ] || fail "upload $1: status $status $(cat "$body")"
+	titles+=("$(field id)")
+	echo "ok   uploaded $1"
+}
+
+# wait_for NAME VALUE reads the status until the field has the value.
+wait_for() {
+	local got=""
+	for _ in $(seq 1 60); do
+		call GET "/streams/$stream/status" 200 >/dev/null
+		got="$(field "$1" 2>/dev/null || true)"
+		[ "$got" != "$2" ] || break
+		sleep 0.5
+	done
+	[ "$got" = "$2" ] || fail "$1 is '$got', waited for '$2': $(cat "$body")"
+	echo "ok   $1 = $2"
+}
+
+$tools mkdir "/media/e2e-$$"
+call POST /storage-locations 201 "{\"name\":\"e2e-$$\",\"path\":\"e2e-$$\",\"reserve_mb\":0}"
+location="$(field id)"
+upload First 500
+upload Second 700
+for title in "${titles[@]}"; do
+	for _ in $(seq 1 60); do
+		call GET "/media/$title" 200 >/dev/null
+		[ "$(field state)" = pending ] || break
+		sleep 1
+	done
+	expect state ready
+done
+# A file put into an import folder becomes a title and leaves the folder.
+$tools mkdir "/media/e2e-in-$$"
+call GET /settings 200
+settle="$(field import_settle_seconds)"
+call PATCH /settings 200 '{"import_settle_seconds":1}'
+call POST /import-folders 201 "{\"name\":\"e2e-$$\",\"path\":\"e2e-in-$$\"}"
+folder="$(field id)"
+$tools ffmpeg -hide_banner -loglevel error -y -f lavfi -i sine=frequency=900:duration=5 "/media/e2e-in-$$/E2E - Imported-$$.mp3"
+call POST /import-folders/run 202
+for _ in $(seq 1 60); do
+	call GET "/media?q=Imported-$$&state=ready" 200 >/dev/null
+	[ "$(field total)" = 0 ] || break
+	sleep 1
+done
+expect total 1
+imported="$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["items"][0]["id"])' "$body")"
+titles+=("$imported")
+call GET "/media/$imported" 200
+expect artist E2E
+expect path "$imported.mp3"
+left="$($tools find "/media/e2e-in-$$" -type f)"
+[ -z "$left" ] || fail "left in the import folder: $left"
+echo "ok   the file left the import folder"
+call DELETE "/import-folders/$folder" 204
+folder=""
+restore_settle
+settle=""
+
+call POST /playlists 201 "{\"name\":\"e2e-$$\",\"kind\":\"tracks\",\"media_ids\":[\"${titles[0]}\",\"${titles[1]}\"]}"
+playlist="$(field id)"
+
+call PATCH "/streams/$stream" 200 "{\"autodj_enabled\":true,\"base_playlist_id\":\"$playlist\"}"
+wait_for program autodj
+expect track.title First
+wait_for title "E2E - First"
+{ curl -s --max-time 3 -H 'Icy-MetaData: 1' "http://$host:$listener_port/stream" || true; } |
+	grep -a "StreamTitle='E2E - First';" >/dev/null || fail "the title of the AutoDJ is not in the stream"
+echo "ok   the listener sees the title of the AutoDJ"
+
+# A DJ waits for the end of the title and hands back to the AutoDJ. The pipe
+# fails if djclient fails or shows no countdown.
+$tools /tmp/djclient -url "wss://$host:$dj_port/live" -user "e2e-$$" -fingerprint "$fingerprint" \
+	-title "E2E live" /tmp/e2e.wav 2>&1 | grep 'on air in about\|on air in etwa' >/dev/null &
+sender=$!
+wait_for dj.state waiting
+expect program autodj
+wait_for dj.state live
+expect program dj
+wait "$sender" || fail "djclient, or it showed no countdown"
+echo "ok   djclient counted down, sent and signed off"
+wait_for program autodj
+expect track.title Second
+
+call POST "/streams/$stream/autodj/queue" 201 "{\"media_id\":\"${titles[1]}\"}"
+call GET "/streams/$stream/autodj/queue" 200
+call POST "/streams/$stream/autodj/skip" 204
+sleep 2
+call GET "/streams/$stream/history" 200
+python3 -I -c '
+import json, sys
+entries = json.load(open(sys.argv[1]))["items"]
+sources = {e["source"] for e in entries}
+assert sources == {"autodj", "dj", "queue"}, entries' "$body" || fail "history: $(cat "$body")"
+echo "ok   the history has the AutoDJ, the DJ and the queue"
+
+# A restart continues the title.
+call GET "/streams/$stream/status" 200
+title="$(field track.media_id)"
+sleep 6
+call POST "/streams/$stream/restart" 200
+wait_for track.media_id "$title"
+position="$(field track.position_ms)"
+[ "$position" -ge 7000 ] || fail "the title started over at $position ms"
+echo "ok   the title continues at $position ms after a restart"
+
 call POST "/streams/$stream/stop" 200
 expect running false
 if curl -s --max-time 2 "http://$host:$listener_port/status" >/dev/null; then
@@ -163,4 +294,10 @@ call DELETE "/djs/$dj" 204
 dj=""
 call DELETE "/streams/$stream" 204
 stream=""
+call DELETE "/playlists/$playlist" 204
+playlist=""
+for title in "${titles[@]}"; do call DELETE "/media/$title?delete_file=true" 204; done
+titles=()
+call DELETE "/storage-locations/$location" 204
+location=""
 echo "all checks passed"

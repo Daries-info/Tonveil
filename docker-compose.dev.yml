@@ -46,6 +46,19 @@ services:
     build:
       context: .
       target: dev
+    volumes:
+      - .:/src
+      - go-mod:/go/pkg/mod
+      - go-build:/root/.cache/go-build
+      # All storage locations and import folders are below this one. It must exist, so
+      # a typo does not create an empty library; disks mounted below it later
+      # become visible too.
+      - type: bind
+        source: ${MEDIA_ROOT:-./media}
+        target: /media
+        bind:
+          create_host_path: false
+          propagation: rslave
     command: ["air", "-c", ".air.toml", "--", "serve", "-bind", "127.0.0.1"]
     environment:
       <<: *go-env
