@@ -1,0 +1,45 @@
+name: tonveil
+
+services:
+  db:
+    image: postgres:18-alpine
+    # Host network bound to 127.0.0.1 instead of a published port.
+    network_mode: host
+    command: ["postgres", "-c", "listen_addresses=127.0.0.1"]
+    environment:
+      PGPORT: ${DB_PORT:-5432}
+      POSTGRES_DB: ${DB_NAME:-tonveil}
+      POSTGRES_USER: ${DB_USER:-tonveil}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is missing in .env}
+      # Without this the image trusts connections from 127.0.0.1 without a password.
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=trust"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      target: runtime
+    network_mode: host
+    environment:
+      TONVEIL_LANG: ${TONVEIL_LANG:-en}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_NAME: ${DB_NAME:-tonveil}
+      DB_USER: ${DB_USER:-tonveil}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is missing in .env}
+      API_PORT: ${API_PORT:-9443}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+volumes:
+  db-data:

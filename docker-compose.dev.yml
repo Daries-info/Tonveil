@@ -1,0 +1,73 @@
+# Development:  docker compose -f docker-compose.dev.yml up
+# Tests:        docker compose -f docker-compose.dev.yml run --rm test
+#
+# The app only listens on 127.0.0.1 here. Use an SSH tunnel from outside.
+name: tonveil-dev
+
+x-go: &go
+  network_mode: host
+  # Shared CPU/RAM limit of the development machine (claude.slice). On hosts
+  # without such a slice this line has no effect.
+  cgroup_parent: claude.slice
+  volumes:
+    - .:/src
+    - go-mod:/go/pkg/mod
+    - go-build:/root/.cache/go-build
+
+x-go-env: &go-env
+  GOFLAGS: -p=1
+  DB_PORT: ${DB_PORT:-5432}
+  DB_NAME: ${DB_NAME:-tonveil}
+  DB_USER: ${DB_USER:-tonveil}
+  DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is missing in .env}
+
+services:
+  db:
+    image: postgres:18-alpine
+    network_mode: host
+    cgroup_parent: claude.slice
+    command: ["postgres", "-c", "listen_addresses=127.0.0.1"]
+    environment:
+      PGPORT: ${DB_PORT:-5432}
+      POSTGRES_DB: ${DB_NAME:-tonveil}
+      POSTGRES_USER: ${DB_USER:-tonveil}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is missing in .env}
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=trust"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    <<: *go
+    build:
+      context: .
+      target: dev
+    command: ["air", "-c", ".air.toml", "--", "serve", "-bind", "127.0.0.1"]
+    environment:
+      <<: *go-env
+      TONVEIL_LANG: ${TONVEIL_LANG:-en}
+      API_PORT: ${API_PORT:-9443}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  test:
+    <<: *go
+    profiles: [test]
+    build:
+      context: .
+      target: test
+    environment: *go-env
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  go-mod:
+  go-build:
