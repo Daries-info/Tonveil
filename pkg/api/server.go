@@ -23,6 +23,7 @@ import (
 
 	spec "github.com/Daries-info/Tonveil/api"
 	"github.com/Daries-info/Tonveil/pkg/api/auth"
+	"github.com/Daries-info/Tonveil/pkg/backup"
 	"github.com/Daries-info/Tonveil/pkg/library"
 	"github.com/Daries-info/Tonveil/pkg/storage"
 	"github.com/Daries-info/Tonveil/pkg/stream"
@@ -125,6 +126,8 @@ type Options struct {
 	AutoDJ AutoDJ
 	// GeoIP defaults to none.
 	GeoIP GeoIP
+	// Backup defaults to one without a schedule.
+	Backup *backup.Service
 }
 
 // Server is the API server.
@@ -147,6 +150,7 @@ type Server struct {
 	library *library.Library
 	autodj  AutoDJ
 	geoip   GeoIP
+	backup  *backup.Service
 
 	envKeyHash []byte
 
@@ -176,6 +180,7 @@ func New(ctx context.Context, o Options) (*Server, error) {
 		library:    o.Library,
 		autodj:     o.AutoDJ,
 		geoip:      o.GeoIP,
+		backup:     o.Backup,
 	}
 	if s.hub == nil {
 		s.hub = utils.NewHub()
@@ -202,6 +207,12 @@ func New(ctx context.Context, o Options) (*Server, error) {
 		s.library = library.New(library.Options{
 			Store: s.store, Hub: s.hub, Logger: s.log, Lang: s.lang,
 			MediaDir: o.Config.MediaDir, CacheDir: o.Config.CacheDir,
+		})
+	}
+	if s.backup == nil {
+		s.backup = backup.New(backup.Options{
+			Store: s.store, Database: s.cfg, Library: s.library, Dir: s.cfg.BackupDir, MediaDir: s.cfg.MediaDir,
+			Hub: s.hub, Logger: s.log, Lang: s.lang,
 		})
 	}
 	if s.portFree == nil {

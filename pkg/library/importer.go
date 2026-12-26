@@ -364,8 +364,13 @@ func (l *Library) walk(ctx context.Context, lock uuid.UUID, root *os.Root, dir s
 		full := path.Join(dir, name)
 		switch {
 		case entry.IsDir():
-			_, err := run(&l.guard, ctx, lock, func() (fs.FileInfo, error) { return root.Lstat(path.Join(full, marker)) })
-			if errors.Is(err, fs.ErrNotExist) {
+			// A storage location or a backup target inside is not part of this.
+			other := false
+			for _, name := range []string{marker, BackupMarker} {
+				_, err := run(&l.guard, ctx, lock, func() (fs.FileInfo, error) { return root.Lstat(path.Join(full, name)) })
+				other = other || !errors.Is(err, fs.ErrNotExist)
+			}
+			if !other {
 				l.walk(ctx, lock, root, full, skip, errs, visit)
 			}
 		case entry.Type().IsRegular():

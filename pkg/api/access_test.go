@@ -66,22 +66,27 @@ var expected = map[string][]string{
 	"deleteImportFolder": adminsOnly,
 	"runImport":          adminsOnly,
 
-	"listMedia":        everyRole,
-	"getMedia":         everyRole,
-	"getRotation":      everyRole,
-	"listCategories":   everyRole,
-	"uploadMedia":      managers,
-	"replaceMediaFile": managers,
-	"updateMedia":      managers,
-	"deleteMedia":      managers,
-	"restoreMedia":     managers,
-	"setRotation":      managers,
-	"setRotationDay":   managers,
-	"setRotationBulk":  managers,
-	"createCategory":   managers,
-	"updateCategory":   managers,
-	"deleteCategory":   managers,
-	"assignCategory":   managers,
+	"listMedia":           everyRole,
+	"getMedia":            everyRole,
+	"getRotation":         everyRole,
+	"listCategories":      everyRole,
+	"uploadMedia":         managers,
+	"replaceMediaFile":    managers,
+	"getBackup":           adminsOnly,
+	"setBackup":           adminsOnly,
+	"runBackup":           adminsOnly,
+	"testBackupTarget":    adminsOnly,
+	"listBackupSnapshots": adminsOnly,
+	"updateMedia":         managers,
+	"deleteMedia":         managers,
+	"restoreMedia":        managers,
+	"setRotation":         managers,
+	"setRotationDay":      managers,
+	"setRotationBulk":     managers,
+	"createCategory":      managers,
+	"updateCategory":      managers,
+	"deleteCategory":      managers,
+	"assignCategory":      managers,
 
 	"listPlaylists":        everyRole,
 	"getPlaylist":          everyRole,
@@ -161,7 +166,7 @@ func (o operation) request(streamID string) (method, path string, body any) {
 		"{insertId}", uuid.NewString(),
 		"{date}", "2030-01-01",
 	).Replace(o.path)
-	if o.method == "POST" || o.method == "PATCH" || o.id == "setTls" || o.id == "setGeoip" {
+	if o.method == "POST" || o.method == "PATCH" || o.id == "setTls" || o.id == "setGeoip" || o.id == "setBackup" {
 		body = "{}"
 	}
 	return o.method, path, body

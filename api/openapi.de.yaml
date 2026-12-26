@@ -509,7 +509,8 @@
     `stream.state` (running or stopped), `dj.state` (none, live, waiting,
     stalled, grace),
     `title.changed`, `listeners.count` (at most every 5 seconds),
-    `track.started`, `media.ready`, `media.failed`,
+    `track.started`, `backup.finished`, `backup.failed`,
+    `media.ready`, `media.failed`,
     `media.needs_info`, `library.import`, `library.check` and `error` with a
     `code` in its data: `no_program`,
     `start_failed`, `encoder_failed`, `playlist_empty`,
@@ -526,7 +527,8 @@
     Ereignisse: `stream.created`, `stream.updated`, `stream.deleted`,
     `stream.state` (running oder stopped), `dj.state` (none, live, waiting,
     stalled, grace), `title.changed`, `listeners.count` (höchstens alle
-    5 Sekunden), `track.started`, `media.ready`,
+    5 Sekunden), `track.started`, `backup.finished`,
+    `backup.failed`, `media.ready`,
     `media.failed`, `media.needs_info`,
     `library.import`, `library.check` und `error` mit einem `code` in den Daten:
     `no_program`, `start_failed`, `encoder_failed`, `playlist_empty`,
@@ -682,3 +684,125 @@
     eines anderen Titels werden als `duplicate` abgelehnt.
 - en: Replaced
   de: Ausgetauscht
+- en: Backup settings and the last run
+  de: Backup-Einstellungen und letzter Lauf
+- en: State
+  de: Stand
+- en: Change the backup settings
+  de: Backup-Einstellungen ändern
+- en: |
+    Fields that are left out keep their value. The first time encryption is
+    on, a `passphrase` is required and the answer holds the
+    `emergency_key`: it is shown this one time and opens the backup if the
+    passphrase is lost. A new `passphrase` needs `old_passphrase` or
+    `emergency_key`; `new_key` starts a new key pair instead, and old
+    snapshots then stay readable with the old passphrase only. A new target
+    must be reachable and writable. A target of another installation is
+    refused unless `adopt` is set.
+
+    An SFTP target needs `host_key` and `password` or `private_key`. For
+    the server already in use (same host, port and user) they may be left
+    out. They are write only, kept out of the audit log and not part of any
+    backup.
+  de: |
+    Weggelassene Felder behalten ihren Wert. Wird erstmals verschlüsselt, ist
+    ein `passphrase` nötig, und die Antwort enthält den `emergency_key`: Er
+    wird nur dieses eine Mal angezeigt und öffnet das Backup, wenn das
+    Passwort verloren ist. Ein neues `passphrase` braucht `old_passphrase`
+    oder `emergency_key`; `new_key` beginnt stattdessen ein neues
+    Schlüsselpaar, alte Stände bleiben dann nur mit dem alten Passwort lesbar.
+    Ein neues Ziel muss erreichbar und beschreibbar sein. Ein Ziel einer
+    anderen Installation wird abgelehnt, solange `adopt` nicht gesetzt ist.
+
+    Ein SFTP-Ziel braucht `host_key` und `password` oder `private_key`. Für
+    den schon benutzten Server (gleicher Host, Port und Benutzer) dürfen sie
+    fehlen. Sie sind nur schreibbar, stehen nicht im Änderungsprotokoll und
+    sind nie Teil eines Backups.
+- en: Start a backup now
+  de: Jetzt ein Backup starten
+- en: Started; see the state and the events for the result
+  de: Gestartet; das Ergebnis steht im Stand und in den Ereignissen
+- en: Check that a backup target can be written
+  de: Prüfen, ob ein Backup-Ziel beschreibbar ist
+- en: |
+    Without a `target` the configured one is tested. For a new SFTP server
+    without `host_key`, nothing is logged in to: the answer holds the
+    fingerprint it presents. Compare it with the one of your server and
+    send it as `host_key`.
+  de: |
+    Ohne `target` wird das eingerichtete geprüft. Bei einem neuen SFTP-Server
+    ohne `host_key` wird nirgends angemeldet: Die Antwort enthält den
+    Fingerabdruck, den er zeigt. Vergleiche ihn mit dem deines Servers und
+    sende ihn als `host_key`.
+- en: The target can be written, or its host key has to be confirmed first
+  de: Das Ziel ist beschreibbar, oder sein Host-Schlüssel muss erst bestätigt werden
+- en: Complete snapshots on the target, the newest first
+  de: Vollständige Stände im Ziel, der neueste zuerst
+- en: Snapshots
+  de: Stände
+- en: |
+    `folder`: directory below the backup directory; empty is the
+    directory itself. `sftp`: absolute, or relative to the directory
+    the login starts in; empty is that directory.
+  de: |
+    `folder`: Ordner unterhalb des Backup-Ordners; leer ist der Ordner selbst.
+    `sftp`: absolut oder relativ zum Ordner, in dem die Anmeldung beginnt;
+    leer ist dieser Ordner.
+- en: Name or IP address of the SFTP server
+  de: Name oder IP-Adresse des SFTP-Servers
+- en: SSH port, 22 if left out
+  de: SSH-Port, 22 wenn weggelassen
+- en: Account on the SFTP server
+  de: Konto auf dem SFTP-Server
+- en: |
+    Confirmed fingerprint of the SFTP server, `SHA256:...`. It may be
+    left out for the server already in use; `POST /backup/target/test`
+    shows it for a new one.
+  de: |
+    Bestätigter Fingerabdruck des SFTP-Servers, `SHA256:...`. Beim schon
+    benutzten Server darf er fehlen; für einen neuen zeigt ihn
+    `POST /backup/target/test`.
+- en: Password of the account
+  de: Passwort des Kontos
+- en: Private key of the account without a passphrase, instead of a password
+  de: Privater Schlüssel des Kontos ohne Passwort, statt eines Passworts
+- en: Kind of login stored for an SFTP target
+  de: Art der hinterlegten Anmeldung eines SFTP-Ziels
+- en: Fingerprint the SFTP server presents, if not confirmed yet
+  de: Fingerabdruck, den der SFTP-Server zeigt, falls noch nicht bestätigt
+- en: Algorithm of that key, e.g. ssh-ed25519
+  de: Verfahren dieses Schlüssels, z. B. ssh-ed25519
+- en: Types of titles whose audio files are copied; empty copies none
+  de: Titeltypen, deren Audiodateien kopiert werden; leer kopiert keine
+- en: Restricts the audio files to these storage locations; empty means all
+  de: Beschränkt die Audiodateien auf diese Speicherorte; leer bedeutet alle
+- en: Listener statistics
+  de: Hörerstatistik
+- en: What was played
+  de: Was gespielt wurde
+- en: Who changed what
+  de: Wer was geändert hat
+- en: Time of day as HH:MM
+  de: Uhrzeit als HH:MM
+- en: Day of a weekly backup, 1 = Monday
+  de: Tag eines wöchentlichen Backups, 1 = Montag
+- en: IANA name such as Europe/Berlin
+  de: IANA-Name wie Europe/Berlin
+- en: Number of snapshots that stay on the target
+  de: Zahl der Stände, die im Ziel bleiben
+- en: Make a new key pair
+  de: Neues Schlüsselpaar erzeugen
+- en: Take over a target of another installation
+  de: Ziel einer anderen Installation übernehmen
+- en: Only in the answer that made the key pair
+  de: Nur in der Antwort, die das Schlüsselpaar erzeugt hat
+- en: ok, warnings or failed
+  de: ok, warnings oder failed
+- en: Name of the last complete snapshot
+  de: Name des letzten vollständigen Stands
+- en: Which installation the target belongs to; `unconfirmed` means the host key has to be confirmed first
+  de: Zu welcher Installation das Ziel gehört; `unconfirmed` heißt, dass zuerst der Host-Schlüssel zu bestätigen ist
+- en: Number of audio files
+  de: Zahl der Audiodateien
+- en: Its list of files cannot be read
+  de: Seine Dateiliste ist nicht lesbar

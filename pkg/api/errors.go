@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
 
+	"github.com/Daries-info/Tonveil/pkg/backup"
 	"github.com/Daries-info/Tonveil/pkg/library"
 	"github.com/Daries-info/Tonveil/pkg/storage"
 	"github.com/Daries-info/Tonveil/pkg/utils/i18n"
@@ -79,6 +80,16 @@ var libraryErrors = map[library.Code]struct {
 	library.CodeNotEmpty:    {http.StatusConflict, codeNotEmpty},
 }
 
+// backupErrors maps the refusals of the backup to status and code.
+var backupErrors = map[backup.Code]struct {
+	status int
+	code   string
+}{
+	backup.CodeInvalid:     {http.StatusBadRequest, codeValidation},
+	backup.CodeConflict:    {http.StatusConflict, codeConflict},
+	backup.CodeUnavailable: {http.StatusConflict, codeNoLocation},
+}
+
 // storageErrors maps the storage errors to status, code and default message.
 var storageErrors = []struct {
 	err    error
@@ -111,6 +122,12 @@ func toAPIError(err error) *apiError {
 				result.details = map[string]any{"media_id": refused.MediaID}
 			}
 			return result
+		}
+	}
+	var kept *backup.Error
+	if errors.As(err, &kept) {
+		if m, ok := backupErrors[kept.Code]; ok {
+			return fail(m.status, m.code, kept.Key, kept.Args...)
 		}
 	}
 	for _, m := range storageErrors {

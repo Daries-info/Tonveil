@@ -30,6 +30,8 @@ type Config struct {
 	// MediaDir holds all storage locations, CacheDir local copies of titles.
 	MediaDir string
 	CacheDir string
+	// BackupDir holds the folder targets of the backup.
+	BackupDir string
 }
 
 // LoadLanguage picks the system language: the command line wins over
@@ -56,6 +58,7 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		AdminKey:   getenv("ADMIN_API_KEY"),
 		MediaDir:   orDefault(getenv("MEDIA_DIR"), "/media"),
 		CacheDir:   orDefault(getenv("CACHE_DIR"), "/cache"),
+		BackupDir:  orDefault(getenv("BACKUP_DIR"), "/backup"),
 	}
 	var err error
 	if c.DBPort, err = port("DB_PORT", getenv, 5432); err != nil {

@@ -39,6 +39,7 @@ x-roles:
     - playlists:read
     - playlists:write
     - storage:manage
+    - backup:manage
   manager:
     - streams:read
     - streams:write
@@ -85,6 +86,7 @@ tags:
   - name: playlists
   - name: autodj
   - name: statistics
+  - name: backup
 
 paths:
   /health:
@@ -1451,6 +1453,95 @@ paths:
       responses:
         "202": { description: Started; see the state for the result }
         default: { $ref: "#/components/responses/Error" }
+  /backup:
+    get:
+      operationId: getBackup
+      tags: [backup]
+      summary: Backup settings and the last run
+      x-permission: backup:manage
+      responses:
+        "200":
+          description: State
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Backup" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      operationId: setBackup
+      tags: [backup]
+      summary: Change the backup settings
+      x-permission: backup:manage
+      description: |
+        Fields that are left out keep their value. The first time encryption is
+        on, a `passphrase` is required and the answer holds the
+        `emergency_key`: it is shown this one time and opens the backup if the
+        passphrase is lost. A new `passphrase` needs `old_passphrase` or
+        `emergency_key`; `new_key` starts a new key pair instead, and old
+        snapshots then stay readable with the old passphrase only. A new target
+        must be reachable and writable. A target of another installation is
+        refused unless `adopt` is set.
+
+        An SFTP target needs `host_key` and `password` or `private_key`. For
+        the server already in use (same host, port and user) they may be left
+        out. They are write only, kept out of the audit log and not part of any
+        backup.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BackupSet" }
+      responses:
+        "200":
+          description: Stored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Backup" }
+        default: { $ref: "#/components/responses/Error" }
+  /backup/run:
+    post:
+      operationId: runBackup
+      tags: [backup]
+      summary: Start a backup now
+      x-permission: backup:manage
+      responses:
+        "202": { description: Started; see the state and the events for the result }
+        default: { $ref: "#/components/responses/Error" }
+  /backup/target/test:
+    post:
+      operationId: testBackupTarget
+      tags: [backup]
+      summary: Check that a backup target can be written
+      x-permission: backup:manage
+      description: |
+        Without a `target` the configured one is tested. For a new SFTP server
+        without `host_key`, nothing is logged in to: the answer holds the
+        fingerprint it presents. Compare it with the one of your server and
+        send it as `host_key`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BackupTest" }
+      responses:
+        "200":
+          description: The target can be written, or its host key has to be confirmed first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupTestResult" }
+        default: { $ref: "#/components/responses/Error" }
+  /backup/snapshots:
+    get:
+      operationId: listBackupSnapshots
+      tags: [backup]
+      summary: Complete snapshots on the target, the newest first
+      x-permission: backup:manage
+      responses:
+        "200":
+          description: Snapshots
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupSnapshots" }
+        default: { $ref: "#/components/responses/Error" }
   /events:
     get:
       operationId: subscribeEvents
@@ -1467,7 +1558,8 @@ paths:
         `stream.state` (running or stopped), `dj.state` (none, live, waiting,
         stalled, grace),
         `title.changed`, `listeners.count` (at most every 5 seconds),
-        `track.started`, `media.ready`, `media.failed`,
+        `track.started`, `backup.finished`, `backup.failed`,
+        `media.ready`, `media.failed`,
         `media.needs_info`, `library.import`, `library.check` and `error` with a
         `code` in its data: `no_program`,
         `start_failed`, `encoder_failed`, `playlist_empty`,
@@ -1591,6 +1683,130 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
 
   schemas:
+    BackupTarget:
+      type: object
+      required: [type, path]
+      additionalProperties: false
+      properties:
+        type: { type: string, enum: [folder, sftp] }
+        path:
+          type: string
+          maxLength: 500
+          description: |
+            `folder`: directory below the backup directory; empty is the
+            directory itself. `sftp`: absolute, or relative to the directory
+            the login starts in; empty is that directory.
+        host: { type: string, maxLength: 253, description: "Name or IP address of the SFTP server" }
+        port: { type: integer, minimum: 1, maximum: 65535, description: "SSH port, 22 if left out" }
+        user: { type: string, maxLength: 100, description: Account on the SFTP server }
+        host_key:
+          type: string
+          maxLength: 100
+          description: |
+            Confirmed fingerprint of the SFTP server, `SHA256:...`. It may be
+            left out for the server already in use; `POST /backup/target/test`
+            shows it for a new one.
+        password: { type: string, format: password, maxLength: 200, writeOnly: true, description: Password of the account }
+        private_key:
+          type: string
+          format: password
+          maxLength: 20000
+          writeOnly: true
+          description: Private key of the account without a passphrase, instead of a password
+    BackupContents:
+      type: object
+      additionalProperties: false
+      properties:
+        media_types:
+          type: array
+          description: Types of titles whose audio files are copied; empty copies none
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/MediaType" }
+        location_ids:
+          type: array
+          description: Restricts the audio files to these storage locations; empty means all
+          uniqueItems: true
+          items: { type: string, format: uuid }
+        statistics: { type: boolean, description: Listener statistics }
+        play_log: { type: boolean, description: What was played }
+        audit_log: { type: boolean, description: Who changed what }
+    BackupSchedule:
+      type: object
+      additionalProperties: false
+      properties:
+        frequency: { type: string, enum: ["off", daily, weekly] }
+        time: { type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$", description: Time of day as HH:MM }
+        weekday: { type: integer, minimum: 1, maximum: 7, description: "Day of a weekly backup, 1 = Monday" }
+        timezone: { type: string, maxLength: 64, description: "IANA name such as Europe/Berlin" }
+    BackupSet:
+      type: object
+      additionalProperties: false
+      properties:
+        target: { $ref: "#/components/schemas/BackupTarget" }
+        contents: { $ref: "#/components/schemas/BackupContents" }
+        schedule: { $ref: "#/components/schemas/BackupSchedule" }
+        keep: { type: integer, minimum: 1, maximum: 365, description: Number of snapshots that stay on the target }
+        encrypted: { type: boolean }
+        passphrase: { type: string, format: password, maxLength: 200, writeOnly: true }
+        old_passphrase: { type: string, format: password, maxLength: 200, writeOnly: true }
+        emergency_key: { type: string, format: password, maxLength: 200, writeOnly: true }
+        new_key: { type: boolean, description: Make a new key pair }
+        adopt: { type: boolean, description: Take over a target of another installation }
+    Backup:
+      type: object
+      required: [configured, running, target, contents, schedule, keep, encrypted, warnings]
+      properties:
+        configured: { type: boolean }
+        login: { type: string, enum: [password, key], nullable: true, description: Kind of login stored for an SFTP target }
+        running: { type: boolean }
+        target: { $ref: "#/components/schemas/BackupTarget" }
+        contents: { $ref: "#/components/schemas/BackupContents" }
+        schedule: { $ref: "#/components/schemas/BackupSchedule" }
+        keep: { type: integer }
+        encrypted: { type: boolean }
+        key_id: { type: string, nullable: true }
+        emergency_key: { type: string, nullable: true, description: Only in the answer that made the key pair }
+        next_run_at: { type: string, format: date-time, nullable: true }
+        last_started_at: { type: string, format: date-time, nullable: true }
+        last_finished_at: { type: string, format: date-time, nullable: true }
+        last_status: { type: string, nullable: true, description: "ok, warnings or failed" }
+        last_error: { type: string, nullable: true }
+        last_snapshot: { type: string, nullable: true, description: Name of the last complete snapshot }
+        warnings:
+          type: array
+          items: { type: string }
+    BackupTest:
+      type: object
+      additionalProperties: false
+      properties:
+        target: { $ref: "#/components/schemas/BackupTarget" }
+    BackupTestResult:
+      type: object
+      required: [owner]
+      properties:
+        owner:
+          type: string
+          enum: [none, this, other, unconfirmed]
+          description: Which installation the target belongs to; `unconfirmed` means the host key has to be confirmed first
+        host_key: { type: string, nullable: true, description: "Fingerprint the SFTP server presents, if not confirmed yet" }
+        host_key_type: { type: string, nullable: true, description: "Algorithm of that key, e.g. ssh-ed25519" }
+    BackupSnapshot:
+      type: object
+      required: [name, created_at, encrypted, files, damaged]
+      properties:
+        name: { type: string }
+        created_at: { type: string, format: date-time }
+        encrypted: { type: boolean }
+        key_id: { type: string, nullable: true }
+        files: { type: integer, description: Number of audio files }
+        damaged: { type: boolean, description: Its list of files cannot be read }
+    BackupSnapshots:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/BackupSnapshot" }
     Error:
       type: object
       required: [error]

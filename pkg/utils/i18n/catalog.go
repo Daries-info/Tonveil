@@ -152,8 +152,99 @@ const (
 	CLIDJStalled     Key = "cli.dj_stalled"
 )
 
+// Backup
+const (
+	ErrBackupNotConfigured      Key = "err.backup_not_configured"
+	ErrBackupRunning            Key = "err.backup_running"
+	ErrBackupTarget             Key = "err.backup_target"
+	ErrBackupNotWritable        Key = "err.backup_not_writable"
+	ErrBackupNoMarker           Key = "err.backup_no_marker"
+	ErrBackupForeign            Key = "err.backup_foreign"
+	ErrBackupOverlap            Key = "err.backup_overlap"
+	ErrBackupPath               Key = "err.backup_path"
+	ErrBackupPassphrase         Key = "err.backup_passphrase"
+	ErrBackupOldPassphrase      Key = "err.backup_old_passphrase"
+	ErrBackupWrongPassphrase    Key = "err.backup_wrong_passphrase"
+	ErrBackupSettings           Key = "err.backup_settings"
+	ErrBackupNoSnapshot         Key = "err.backup_no_snapshot"
+	ErrBackupDamaged            Key = "err.backup_damaged"
+	ErrBackupDamagedFiles       Key = "err.backup_damaged_files"
+	ErrBackupNewer              Key = "err.backup_newer"
+	ErrBackupServerRunning      Key = "err.backup_server_running"
+	ErrBackupNotEmpty           Key = "err.backup_not_empty"
+	ErrBackupInterrupted        Key = "err.backup_interrupted"
+	ErrBackupLogin              Key = "err.backup_login"
+	ErrBackupHostKeyChanged     Key = "err.backup_host_key_changed"
+	ErrBackupHostKeyUnconfirmed Key = "err.backup_host_key_unconfirmed"
+	CLIRestorePassword          Key = "cli.restore_password"
+	CLIRestoreHostKey           Key = "cli.restore_host_key"
+	LogBackupDone               Key = "log.backup_done"
+	LogBackupFailed             Key = "log.backup_failed"
+	BackupUnreadable            Key = "backup.unreadable"
+	BackupDiffers               Key = "backup.differs"
+	BackupPruneFailed           Key = "backup.prune_failed"
+	BackupPruneKept             Key = "backup.prune_kept"
+	BackupLocationGone          Key = "backup.location_gone"
+	CLISnapshot                 Key = "cli.snapshot"
+	CLIRestoreSnapshot          Key = "cli.restore_snapshot"
+	CLIRestorePassphrase        Key = "cli.restore_passphrase"
+	CLIRestoreDatabase          Key = "cli.restore_database"
+	CLIRestoreFiles             Key = "cli.restore_files"
+	CLIRestoreAsk               Key = "cli.restore_ask"
+	CLIRestoreNoLocation        Key = "cli.restore_no_location"
+	CLIRestoreCounts            Key = "cli.restore_counts"
+	CLIRestoreOld               Key = "cli.restore_old"
+	CLIRestoreDone              Key = "cli.restore_done"
+	CLIVerifyDamaged            Key = "cli.verify_damaged"
+	CLIVerifyDone               Key = "cli.verify_done"
+)
+
 var catalog = map[Key]text{
-	ErrNoDJ: {"No DJ is connected to this stream", "Mit diesem Stream ist kein DJ verbunden"},
+
+	ErrBackupNotConfigured:      {"No backup is configured", "Es ist kein Backup eingerichtet"},
+	ErrBackupRunning:            {"A backup is running; try again later", "Ein Backup läuft; bitte später erneut versuchen"},
+	ErrBackupTarget:             {"The backup target cannot be used: %s", "Das Backup-Ziel kann nicht benutzt werden: %s"},
+	ErrBackupNotWritable:        {"The server (user %d) cannot write to %s; give it the directory, e.g. with chown", "Der Server (Benutzer %d) kann nicht in %s schreiben; gib ihm den Ordner, z. B. mit chown"},
+	ErrBackupNoMarker:           {"The target holds no backup of this server; is it mounted?", "Im Ziel liegt kein Backup dieses Servers; ist es eingehängt?"},
+	ErrBackupForeign:            {"The target belongs to another installation; set adopt to take it over", "Das Ziel gehört einer anderen Installation; mit adopt wird es übernommen"},
+	ErrBackupOverlap:            {"The backup directory overlaps with the storage location or import folder %q", "Der Backup-Ordner überschneidet sich mit dem Speicherort oder Import-Ordner %q"},
+	ErrBackupPath:               {"The path must be a relative one without \"..\"", "Der Pfad muss relativ sein und ohne \"..\""},
+	ErrBackupPassphrase:         {"Encryption needs a passphrase of at least %d characters", "Die Verschlüsselung braucht ein Passwort mit mindestens %d Zeichen"},
+	ErrBackupOldPassphrase:      {"Changing the passphrase needs the old one or the emergency key", "Zum Ändern des Passworts braucht es das alte oder den Notfallschlüssel"},
+	ErrBackupWrongPassphrase:    {"Wrong passphrase or emergency key", "Falsches Passwort oder falscher Notfallschlüssel"},
+	ErrBackupSettings:           {"Invalid backup setting: %s", "Ungültige Backup-Einstellung: %s"},
+	ErrBackupNoSnapshot:         {"No complete snapshot found", "Kein vollständiger Stand gefunden"},
+	ErrBackupDamaged:            {"%s is damaged", "%s ist beschädigt"},
+	ErrBackupDamagedFiles:       {"%d files are damaged or missing", "%d Dateien sind beschädigt oder fehlen"},
+	ErrBackupNewer:              {"The snapshot is of a newer version (schema %d, this program knows %d)", "Der Stand stammt von einer neueren Version (Schema %d, dieses Programm kennt %d)"},
+	ErrBackupServerRunning:      {"The database is in use; stop the server first", "Die Datenbank ist in Benutzung; stoppe zuerst den Server"},
+	ErrBackupNotEmpty:           {"The database is not empty; use -force to replace it (it is kept under another name)", "Die Datenbank ist nicht leer; mit -force wird sie ersetzt (sie bleibt unter anderem Namen erhalten)"},
+	ErrBackupInterrupted:        {"The backup was interrupted", "Das Backup wurde unterbrochen"},
+	ErrBackupLogin:              {"An SFTP target needs a password or a private key", "Ein SFTP-Ziel braucht ein Passwort oder einen privaten Schlüssel"},
+	ErrBackupHostKeyChanged:     {"The server presents the host key %s (%s), not the confirmed %s", "Der Server zeigt den Host-Schlüssel %s (%s), nicht den bestätigten %s"},
+	ErrBackupHostKeyUnconfirmed: {"The server's host key is not confirmed; it presents %s (%s). If that is right, set it as the host key", "Der Host-Schlüssel des Servers ist nicht bestätigt; er zeigt %s (%s). Wenn das stimmt, trage ihn als Host-Schlüssel ein"},
+	CLIRestorePassword:          {"Password for %s: ", "Passwort für %s: "},
+	CLIRestoreHostKey:           {"The server %s presents the host key %s (%s). Is that right? [y/N] ", "Der Server %s zeigt den Host-Schlüssel %s (%s). Stimmt das? [y/N] "},
+	LogBackupDone:               {"backup finished", "Backup fertig"},
+	LogBackupFailed:             {"backup failed", "Backup fehlgeschlagen"},
+	BackupUnreadable:            {"The file of title %s (%s) cannot be read and is not in the backup", "Die Datei des Titels %s (%s) kann nicht gelesen werden und fehlt im Backup"},
+	BackupDiffers:               {"The file of title %s (%s) differs from the one in the library; it was copied as it is", "Die Datei des Titels %s (%s) weicht von der in der Bibliothek ab; sie wurde so kopiert, wie sie ist"},
+	BackupPruneFailed:           {"Old snapshots were not removed: %s", "Alte Stände wurden nicht gelöscht: %s"},
+	BackupPruneKept:             {"Old snapshots were kept: they hold the only copy of a file that cannot be read now", "Alte Stände bleiben: Sie enthalten die einzige Kopie einer Datei, die gerade nicht lesbar ist"},
+	BackupLocationGone:          {"A selected storage location no longer exists: %s", "Ein ausgewählter Speicherort existiert nicht mehr: %s"},
+	CLISnapshot:                 {"%s  %d audio files, encrypted: %t", "%s  %d Audiodateien, verschlüsselt: %t"},
+	CLIRestoreSnapshot:          {"Snapshot %s of %s", "Stand %s vom %s"},
+	CLIRestorePassphrase:        {"Backup passphrase: ", "Backup-Passwort: "},
+	CLIRestoreDatabase:          {"Restoring the database ...", "Datenbank wird eingespielt ..."},
+	CLIRestoreFiles:             {"Restoring the audio files ...", "Audiodateien werden zurückgeholt ..."},
+	CLIRestoreAsk:               {"The storage location %q has no marker at %s. Create it there? [y/N] ", "Der Speicherort %q hat unter %s keine Markierung. Dort anlegen? [y/N] "},
+	CLIRestoreNoLocation:        {"Storage location %q cannot be used: %s", "Speicherort %q kann nicht benutzt werden: %s"},
+	CLIRestoreCounts:            {"Titles: %d files kept, %d restored, %d missing", "Titel: %d Dateien behalten, %d zurückgeholt, %d fehlen"},
+	CLIRestoreOld:               {"The previous database is kept as %s; remove it with: DROP DATABASE %s;", "Die bisherige Datenbank bleibt als %s; entfernen mit: DROP DATABASE %s;"},
+	CLIRestoreDone:              {"Done. The backup schedule is off, and this server counts as a new installation: configure the backup with adopt to use the target again.", "Fertig. Der Backup-Zeitplan ist aus, und dieser Server gilt als neue Installation: Richte das Backup mit adopt ein, um das Ziel wieder zu benutzen."},
+	CLIVerifyDamaged:            {"Damaged: %s", "Beschädigt: %s"},
+	CLIVerifyDone:               {"Read the database and %d audio files; %d titles have no file in this snapshot", "Datenbank und %d Audiodateien gelesen; %d Titel haben in diesem Stand keine Datei"},
+	ErrNoDJ:                     {"No DJ is connected to this stream", "Mit diesem Stream ist kein DJ verbunden"},
 
 	ErrLocationPath:         {"The path must be a directory below the media directory, without \"..\" and hidden parts", "Der Pfad muss ein Ordner unterhalb des Medienordners sein, ohne \"..\" und versteckte Teile"},
 	ErrLocationMissing:      {"The directory %q does not exist", "Den Ordner %q gibt es nicht"},
@@ -294,8 +385,8 @@ var catalog = map[Key]text{
 	LogFailed:        {"Stopped with an error", "Mit Fehler beendet"},
 
 	CLIUsage: {
-		"Usage: server <command> [options]\n\nCommands:\n  serve        start the server\n  reset-admin  create a new admin key\n\nOptions:\n  -lang en|de  system language (default: TONVEIL_LANG or en)\n  -bind ADDR   serve: address to listen on (default: all)",
-		"Aufruf: server <Befehl> [Optionen]\n\nBefehle:\n  serve        Server starten\n  reset-admin  neuen Admin-Schlüssel erzeugen\n\nOptionen:\n  -lang en|de  Systemsprache (Standard: TONVEIL_LANG oder en)\n  -bind ADR    serve: Adresse zum Lauschen (Standard: alle)",
+		"Usage: server <command> [options]\n\nCommands:\n  serve        start the server\n  reset-admin  create a new admin key\n  restore      bring a backup back (server stopped)\n\nOptions of restore:\n  -from DIR    backup target, below the backup directory or absolute,\n               or sftp://user@host[:port]/path (/~/path: login directory)\n  -host-key F, -password-file F, -key-file F   for SFTP\n  -list        show the snapshots\n  -verify      read everything, change nothing\n  -snapshot N  which snapshot (default: newest)\n  -force       replace a database that is not empty\n  -yes         do not ask before creating storage locations\n  -passphrase-file F, -emergency-key-file F\n\nOptions:\n  -lang en|de  system language (default: TONVEIL_LANG or en)\n  -bind ADDR   serve: address to listen on (default: all)",
+		"Aufruf: server <Befehl> [Optionen]\n\nBefehle:\n  serve        Server starten\n  reset-admin  neuen Admin-Schlüssel erzeugen\n  restore      ein Backup zurückspielen (Server gestoppt)\n\nOptionen von restore:\n  -from ORDNER Backup-Ziel, unterhalb des Backup-Ordners oder absolut,\n               oder sftp://user@host[:port]/pfad (/~/pfad: Login-Ordner)\n  -host-key F, -password-file D, -key-file D   für SFTP\n  -list        Stände anzeigen\n  -verify      alles lesen, nichts ändern\n  -snapshot N  welcher Stand (Standard: der neueste)\n  -force       eine nicht leere Datenbank ersetzen\n  -yes         vor dem Anlegen von Speicherorten nicht fragen\n  -passphrase-file F, -emergency-key-file F\n\nOptionen:\n  -lang en|de  Systemsprache (Standard: TONVEIL_LANG oder en)\n  -bind ADR    serve: Adresse zum Lauschen (Standard: alle)",
 	},
 	CLIAdminCreated:  {"New admin key (shown only once):", "Neuer Admin-Schlüssel (wird nur einmal angezeigt):"},
 	CfgInvalidPort:   {"%s: invalid port %q", "%s: ungültiger Port %q"},

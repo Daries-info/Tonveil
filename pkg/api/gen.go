@@ -14,6 +14,87 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for BackupLogin.
+const (
+	Key      BackupLogin = "key"
+	Password BackupLogin = "password"
+)
+
+// Valid indicates whether the value is a known member of the BackupLogin enum.
+func (e BackupLogin) Valid() bool {
+	switch e {
+	case Key:
+		return true
+	case Password:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupScheduleFrequency.
+const (
+	Daily  BackupScheduleFrequency = "daily"
+	Off    BackupScheduleFrequency = "off"
+	Weekly BackupScheduleFrequency = "weekly"
+)
+
+// Valid indicates whether the value is a known member of the BackupScheduleFrequency enum.
+func (e BackupScheduleFrequency) Valid() bool {
+	switch e {
+	case Daily:
+		return true
+	case Off:
+		return true
+	case Weekly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupTargetType.
+const (
+	Folder BackupTargetType = "folder"
+	Sftp   BackupTargetType = "sftp"
+)
+
+// Valid indicates whether the value is a known member of the BackupTargetType enum.
+func (e BackupTargetType) Valid() bool {
+	switch e {
+	case Folder:
+		return true
+	case Sftp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupTestResultOwner.
+const (
+	BackupTestResultOwnerNone        BackupTestResultOwner = "none"
+	BackupTestResultOwnerOther       BackupTestResultOwner = "other"
+	BackupTestResultOwnerThis        BackupTestResultOwner = "this"
+	BackupTestResultOwnerUnconfirmed BackupTestResultOwner = "unconfirmed"
+)
+
+// Valid indicates whether the value is a known member of the BackupTestResultOwner enum.
+func (e BackupTestResultOwner) Valid() bool {
+	switch e {
+	case BackupTestResultOwnerNone:
+		return true
+	case BackupTestResultOwnerOther:
+		return true
+	case BackupTestResultOwnerThis:
+		return true
+	case BackupTestResultOwnerUnconfirmed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EventType.
 const (
 	EventTypeDjState        EventType = "dj.state"
@@ -136,22 +217,22 @@ func (e MediaState) Valid() bool {
 
 // Defines values for MediaType.
 const (
-	Ad     MediaType = "ad"
-	Jingle MediaType = "jingle"
-	Music  MediaType = "music"
-	Other  MediaType = "other"
+	MediaTypeAd     MediaType = "ad"
+	MediaTypeJingle MediaType = "jingle"
+	MediaTypeMusic  MediaType = "music"
+	MediaTypeOther  MediaType = "other"
 )
 
 // Valid indicates whether the value is a known member of the MediaType enum.
 func (e MediaType) Valid() bool {
 	switch e {
-	case Ad:
+	case MediaTypeAd:
 		return true
-	case Jingle:
+	case MediaTypeJingle:
 		return true
-	case Music:
+	case MediaTypeMusic:
 		return true
-	case Other:
+	case MediaTypeOther:
 		return true
 	default:
 		return false
@@ -292,25 +373,25 @@ func (e StreamCreateListenerFormats) Valid() bool {
 
 // Defines values for StreamStatusDjState.
 const (
-	Grace   StreamStatusDjState = "grace"
-	Live    StreamStatusDjState = "live"
-	None    StreamStatusDjState = "none"
-	Stalled StreamStatusDjState = "stalled"
-	Waiting StreamStatusDjState = "waiting"
+	StreamStatusDjStateGrace   StreamStatusDjState = "grace"
+	StreamStatusDjStateLive    StreamStatusDjState = "live"
+	StreamStatusDjStateNone    StreamStatusDjState = "none"
+	StreamStatusDjStateStalled StreamStatusDjState = "stalled"
+	StreamStatusDjStateWaiting StreamStatusDjState = "waiting"
 )
 
 // Valid indicates whether the value is a known member of the StreamStatusDjState enum.
 func (e StreamStatusDjState) Valid() bool {
 	switch e {
-	case Grace:
+	case StreamStatusDjStateGrace:
 		return true
-	case Live:
+	case StreamStatusDjStateLive:
 		return true
-	case None:
+	case StreamStatusDjStateNone:
 		return true
-	case Stalled:
+	case StreamStatusDjStateStalled:
 		return true
-	case Waiting:
+	case StreamStatusDjStateWaiting:
 		return true
 	default:
 		return false
@@ -542,6 +623,163 @@ type AuditEntry struct {
 	ResourceId   string         `json:"resource_id"`
 	ResourceType string         `json:"resource_type"`
 }
+
+// Backup defines model for Backup.
+type Backup struct {
+	Configured bool           `json:"configured"`
+	Contents   BackupContents `json:"contents"`
+
+	// EmergencyKey Only in the answer that made the key pair
+	EmergencyKey   nullable.Nullable[string]    `json:"emergency_key,omitempty"`
+	Encrypted      bool                         `json:"encrypted"`
+	Keep           int                          `json:"keep"`
+	KeyId          nullable.Nullable[string]    `json:"key_id,omitempty"`
+	LastError      nullable.Nullable[string]    `json:"last_error,omitempty"`
+	LastFinishedAt nullable.Nullable[time.Time] `json:"last_finished_at,omitempty"`
+
+	// LastSnapshot Name of the last complete snapshot
+	LastSnapshot  nullable.Nullable[string]    `json:"last_snapshot,omitempty"`
+	LastStartedAt nullable.Nullable[time.Time] `json:"last_started_at,omitempty"`
+
+	// LastStatus ok, warnings or failed
+	LastStatus nullable.Nullable[string] `json:"last_status,omitempty"`
+
+	// Login Kind of login stored for an SFTP target
+	Login     nullable.Nullable[BackupLogin] `json:"login,omitempty"`
+	NextRunAt nullable.Nullable[time.Time]   `json:"next_run_at,omitempty"`
+	Running   bool                           `json:"running"`
+	Schedule  BackupSchedule                 `json:"schedule"`
+	Target    BackupTarget                   `json:"target"`
+	Warnings  []string                       `json:"warnings"`
+}
+
+// BackupLogin Kind of login stored for an SFTP target
+type BackupLogin string
+
+// BackupContents defines model for BackupContents.
+type BackupContents struct {
+	// AuditLog Who changed what
+	AuditLog *bool `json:"audit_log,omitempty"`
+
+	// LocationIds Restricts the audio files to these storage locations; empty means all
+	LocationIds *[]openapi_types.UUID `json:"location_ids,omitempty"`
+
+	// MediaTypes Types of titles whose audio files are copied; empty copies none
+	MediaTypes *[]MediaType `json:"media_types,omitempty"`
+
+	// PlayLog What was played
+	PlayLog *bool `json:"play_log,omitempty"`
+
+	// Statistics Listener statistics
+	Statistics *bool `json:"statistics,omitempty"`
+}
+
+// BackupSchedule defines model for BackupSchedule.
+type BackupSchedule struct {
+	Frequency *BackupScheduleFrequency `json:"frequency,omitempty"`
+
+	// Time Time of day as HH:MM
+	Time *string `json:"time,omitempty"`
+
+	// Timezone IANA name such as Europe/Berlin
+	Timezone *string `json:"timezone,omitempty"`
+
+	// Weekday Day of a weekly backup, 1 = Monday
+	Weekday *int `json:"weekday,omitempty"`
+}
+
+// BackupScheduleFrequency defines model for BackupSchedule.Frequency.
+type BackupScheduleFrequency string
+
+// BackupSet defines model for BackupSet.
+type BackupSet struct {
+	// Adopt Take over a target of another installation
+	Adopt        *bool           `json:"adopt,omitempty"`
+	Contents     *BackupContents `json:"contents,omitempty"`
+	EmergencyKey *string         `json:"emergency_key,omitempty"`
+	Encrypted    *bool           `json:"encrypted,omitempty"`
+
+	// Keep Number of snapshots that stay on the target
+	Keep *int `json:"keep,omitempty"`
+
+	// NewKey Make a new key pair
+	NewKey        *bool           `json:"new_key,omitempty"`
+	OldPassphrase *string         `json:"old_passphrase,omitempty"`
+	Passphrase    *string         `json:"passphrase,omitempty"`
+	Schedule      *BackupSchedule `json:"schedule,omitempty"`
+	Target        *BackupTarget   `json:"target,omitempty"`
+}
+
+// BackupSnapshot defines model for BackupSnapshot.
+type BackupSnapshot struct {
+	CreatedAt time.Time `json:"created_at"`
+
+	// Damaged Its list of files cannot be read
+	Damaged   bool `json:"damaged"`
+	Encrypted bool `json:"encrypted"`
+
+	// Files Number of audio files
+	Files int                       `json:"files"`
+	KeyId nullable.Nullable[string] `json:"key_id,omitempty"`
+	Name  string                    `json:"name"`
+}
+
+// BackupSnapshots defines model for BackupSnapshots.
+type BackupSnapshots struct {
+	Items []BackupSnapshot `json:"items"`
+}
+
+// BackupTarget defines model for BackupTarget.
+type BackupTarget struct {
+	// Host Name or IP address of the SFTP server
+	Host *string `json:"host,omitempty"`
+
+	// HostKey Confirmed fingerprint of the SFTP server, `SHA256:...`. It may be
+	// left out for the server already in use; `POST /backup/target/test`
+	// shows it for a new one.
+	HostKey *string `json:"host_key,omitempty"`
+
+	// Password Password of the account
+	Password *string `json:"password,omitempty"`
+
+	// Path `folder`: directory below the backup directory; empty is the
+	// directory itself. `sftp`: absolute, or relative to the directory
+	// the login starts in; empty is that directory.
+	Path string `json:"path"`
+
+	// Port SSH port, 22 if left out
+	Port *int `json:"port,omitempty"`
+
+	// PrivateKey Private key of the account without a passphrase, instead of a password
+	PrivateKey *string          `json:"private_key,omitempty"`
+	Type       BackupTargetType `json:"type"`
+
+	// User Account on the SFTP server
+	User *string `json:"user,omitempty"`
+}
+
+// BackupTargetType defines model for BackupTarget.Type.
+type BackupTargetType string
+
+// BackupTest defines model for BackupTest.
+type BackupTest struct {
+	Target *BackupTarget `json:"target,omitempty"`
+}
+
+// BackupTestResult defines model for BackupTestResult.
+type BackupTestResult struct {
+	// HostKey Fingerprint the SFTP server presents, if not confirmed yet
+	HostKey nullable.Nullable[string] `json:"host_key,omitempty"`
+
+	// HostKeyType Algorithm of that key, e.g. ssh-ed25519
+	HostKeyType nullable.Nullable[string] `json:"host_key_type,omitempty"`
+
+	// Owner Which installation the target belongs to; `unconfirmed` means the host key has to be confirmed first
+	Owner BackupTestResultOwner `json:"owner"`
+}
+
+// BackupTestResultOwner Which installation the target belongs to; `unconfirmed` means the host key has to be confirmed first
+type BackupTestResultOwner string
 
 // Category defines model for Category.
 type Category struct {
@@ -1542,6 +1780,12 @@ type SetTlsJSONBody struct {
 	PrivateKeyPem  string `json:"private_key_pem"`
 }
 
+// SetBackupJSONRequestBody defines body for SetBackup for application/json ContentType.
+type SetBackupJSONRequestBody = BackupSet
+
+// TestBackupTargetJSONRequestBody defines body for TestBackupTarget for application/json ContentType.
+type TestBackupTargetJSONRequestBody = BackupTest
+
 // CreateCategoryJSONRequestBody defines body for CreateCategory for application/json ContentType.
 type CreateCategoryJSONRequestBody = CategoryWrite
 
@@ -1631,6 +1875,21 @@ type ServerInterface interface {
 	// ListAudit Change log, newest first
 	// (GET /audit)
 	ListAudit(ctx echo.Context, params ListAuditParams) error
+	// GetBackup Backup settings and the last run
+	// (GET /backup)
+	GetBackup(ctx echo.Context) error
+	// SetBackup Change the backup settings
+	// (PUT /backup)
+	SetBackup(ctx echo.Context) error
+	// RunBackup Start a backup now
+	// (POST /backup/run)
+	RunBackup(ctx echo.Context) error
+	// ListBackupSnapshots Complete snapshots on the target, the newest first
+	// (GET /backup/snapshots)
+	ListBackupSnapshots(ctx echo.Context) error
+	// TestBackupTarget Check that a backup target can be written
+	// (POST /backup/target/test)
+	TestBackupTarget(ctx echo.Context) error
 	// ListCategories All categories
 	// (GET /categories)
 	ListCategories(ctx echo.Context) error
@@ -1900,6 +2159,51 @@ func (w *ServerInterfaceWrapper) ListAudit(ctx echo.Context) error {
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.ListAudit(ctx, params)
+	return err
+}
+
+// GetBackup converts echo context to params.
+func (w *ServerInterfaceWrapper) GetBackup(ctx echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.GetBackup(ctx)
+	return err
+}
+
+// SetBackup converts echo context to params.
+func (w *ServerInterfaceWrapper) SetBackup(ctx echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.SetBackup(ctx)
+	return err
+}
+
+// RunBackup converts echo context to params.
+func (w *ServerInterfaceWrapper) RunBackup(ctx echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.RunBackup(ctx)
+	return err
+}
+
+// ListBackupSnapshots converts echo context to params.
+func (w *ServerInterfaceWrapper) ListBackupSnapshots(ctx echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ListBackupSnapshots(ctx)
+	return err
+}
+
+// TestBackupTarget converts echo context to params.
+func (w *ServerInterfaceWrapper) TestBackupTarget(ctx echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.TestBackupTarget(ctx)
 	return err
 }
 
@@ -3327,6 +3631,11 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	router.GET(options.BaseURL+"/geoip", wrapper.GetGeoip, options.OperationMiddlewares["getGeoip"]...)
 	router.PUT(options.BaseURL+"/geoip", wrapper.SetGeoip, options.OperationMiddlewares["setGeoip"]...)
 	router.POST(options.BaseURL+"/geoip/update", wrapper.UpdateGeoip, options.OperationMiddlewares["updateGeoip"]...)
+	router.GET(options.BaseURL+"/backup", wrapper.GetBackup, options.OperationMiddlewares["getBackup"]...)
+	router.PUT(options.BaseURL+"/backup", wrapper.SetBackup, options.OperationMiddlewares["setBackup"]...)
+	router.POST(options.BaseURL+"/backup/run", wrapper.RunBackup, options.OperationMiddlewares["runBackup"]...)
+	router.POST(options.BaseURL+"/backup/target/test", wrapper.TestBackupTarget, options.OperationMiddlewares["testBackupTarget"]...)
+	router.GET(options.BaseURL+"/backup/snapshots", wrapper.ListBackupSnapshots, options.OperationMiddlewares["listBackupSnapshots"]...)
 	router.GET(options.BaseURL+"/events", wrapper.SubscribeEvents, options.OperationMiddlewares["subscribeEvents"]...)
 
 }

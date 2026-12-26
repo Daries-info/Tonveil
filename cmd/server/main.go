@@ -20,6 +20,7 @@ import (
 	"github.com/Daries-info/Tonveil/pkg/api"
 	"github.com/Daries-info/Tonveil/pkg/api/auth"
 	"github.com/Daries-info/Tonveil/pkg/autodj"
+	"github.com/Daries-info/Tonveil/pkg/backup"
 	"github.com/Daries-info/Tonveil/pkg/geoip"
 	"github.com/Daries-info/Tonveil/pkg/library"
 	"github.com/Daries-info/Tonveil/pkg/listener"
@@ -47,6 +48,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	flags.SetOutput(io.Discard)
 	langFlag := flags.String("lang", "", "")
 	bind := flags.String("bind", "", "")
+	var restore restoreFlags
+	if command == "restore" {
+		restore.register(flags)
+	}
 	parseErr := flags.Parse(args)
 
 	lang, err := utils.LoadLanguage(*langFlag, getenv)
@@ -54,7 +59,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		fmt.Fprintln(stderr, translate(lang, err))
 		return 2
 	}
-	if parseErr != nil || flags.NArg() > 0 || (command != "serve" && command != "reset-admin") {
+	if parseErr != nil || flags.NArg() > 0 || (command != "serve" && command != "reset-admin" && command != "restore") {
 		fmt.Fprintln(stderr, lang.T(i18n.CLIUsage))
 		return 2
 	}
@@ -67,6 +72,14 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	cfg.Lang, cfg.Bind = lang, *bind
 
 	logger := slog.New(slog.NewTextHandler(stderr, nil))
+	// Before the database is opened: that would migrate the current one.
+	if command == "restore" {
+		if err := restore.run(ctx, cfg, stdout); err != nil {
+			fmt.Fprintln(stderr, message(lang, err))
+			return 1
+		}
+		return 0
+	}
 	store, err := storage.Open(ctx, cfg.DSN())
 	if err != nil {
 		logger.Error(lang.T(i18n.LogFailed), "error", err)
@@ -116,6 +129,13 @@ func serve(ctx context.Context, store *storage.Store, cfg utils.Config, logger *
 	}
 	// Runs after the streams ended, which still play from the library.
 	defer titles.Close()
+	safe := backup.New(backup.Options{
+		Store: store, Database: cfg, Library: titles, Dir: cfg.BackupDir, MediaDir: cfg.MediaDir,
+		Hub: hub, Logger: logger, Lang: cfg.Lang,
+	})
+	// Ends before the library and the database close.
+	defer safe.Close()
+	safe.Start()
 	go dj.Prune(ctx)
 	countries := geoip.New(geoip.Options{Store: store, Lang: cfg.Lang, Logger: logger})
 	if err := countries.Start(ctx); err != nil {
@@ -143,7 +163,7 @@ func serve(ctx context.Context, store *storage.Store, cfg utils.Config, logger *
 
 	server, err = api.New(ctx, api.Options{
 		Store: store, Config: cfg, Logger: logger, Runtime: engine, Hub: hub, Certs: certs,
-		Library: titles, AutoDJ: dj, GeoIP: countries,
+		Library: titles, AutoDJ: dj, GeoIP: countries, Backup: safe,
 	})
 	if err != nil {
 		return err

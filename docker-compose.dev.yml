@@ -59,6 +59,14 @@ services:
         bind:
           create_host_path: false
           propagation: rslave
+      # Backup targets of type "folder" are directories below this one, e.g. a
+      # second disk or a mounted share. The app user must be able to write.
+      - type: bind
+        source: ${BACKUP_ROOT:-./backup}
+        target: /backup
+        bind:
+          create_host_path: true
+          propagation: rslave
     # One open connection per listener.
     ulimits:
       nofile:

@@ -94,6 +94,15 @@ func diff(before, after any) map[string]any {
 	return changes
 }
 
+// convert copies between types that share their JSON form.
+func convert(from, to any) error {
+	data, err := json.Marshal(from)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(data, to)
+}
+
 func fields(v any) map[string]any {
 	out := map[string]any{}
 	data, err := json.Marshal(v)
