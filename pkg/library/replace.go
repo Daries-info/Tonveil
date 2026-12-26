@@ -180,7 +180,7 @@ func (l *Library) exchange(ctx context.Context, r Replacement, t target, s stage
 	commitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), commitTimeout)
 	defer cancel()
 	remove := func(name string) {
-		_, _ = run(&l.guard, l.ctx, t.loc.ID, func() (struct{}, error) { return struct{}{}, t.root.Remove(name) })
+		_ = perform(&l.guard, l.ctx, t.loc.ID, func() error { return t.root.Remove(name) })
 	}
 	final, err := run(&l.guard, commitCtx, t.loc.ID, func() (string, error) {
 		name, err := claimNext(t.root, old.Path, r.MediaID, strings.ToLower(path.Ext(original)))

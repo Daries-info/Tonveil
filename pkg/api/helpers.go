@@ -33,6 +33,19 @@ func notBlank(v string) (string, error) {
 	return v, nil
 }
 
+// trimOptional is notBlank for a name that may be absent; it trims in place.
+func trimOptional(p *string) error {
+	if p == nil {
+		return nil
+	}
+	v, err := notBlank(*p)
+	if err != nil {
+		return err
+	}
+	*p = v
+	return nil
+}
+
 func valueOr[T any](p *T, fallback T) T {
 	if p == nil {
 		return fallback

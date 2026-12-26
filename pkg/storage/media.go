@@ -255,11 +255,6 @@ func (q Queries) LockMedia(ctx context.Context, id uuid.UUID) (Media, error) {
 	return q.GetMedia(ctx, id)
 }
 
-// MediaByPath returns the title stored under a path of a location.
-func (q Queries) MediaByPath(ctx context.Context, location uuid.UUID, path string) (Media, error) {
-	return scanMedia(q.db.QueryRow(ctx, selectMedia+" WHERE m.location_id = $1 AND m.path = $2", location, path))
-}
-
 // MediaByAudioHash returns the title with this audio data.
 func (q Queries) MediaByAudioHash(ctx context.Context, hash []byte) (Media, error) {
 	return scanMedia(q.db.QueryRow(ctx, selectMedia+" WHERE m.audio_hash = $1", hash))

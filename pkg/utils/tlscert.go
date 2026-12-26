@@ -4,11 +4,9 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
-	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
-	"encoding/hex"
 	"encoding/pem"
 	"errors"
 	"math/big"
@@ -61,8 +59,7 @@ func ParseCertificate(certPEM, keyPEM []byte) (tls.Certificate, error) {
 
 // Fingerprint is the SHA-256 fingerprint of the server certificate.
 func Fingerprint(c *tls.Certificate) string {
-	sum := sha256.Sum256(c.Certificate[0])
-	return hex.EncodeToString(sum[:])
+	return DERFingerprint(c.Certificate[0])
 }
 
 // SelfSigned creates a self-signed certificate for this machine.

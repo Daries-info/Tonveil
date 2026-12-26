@@ -153,9 +153,8 @@ func probe(ctx context.Context, format string, file *os.File) (Tags, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "ffprobe", "-v", "error", "-protocol_whitelist", "file,pipe", "-f", format,
 		"-show_format", "-show_streams", "-of", "json", "-i", "/proc/self/fd/3")
-	cmd.Env = []string{}
+	audio.Isolate(cmd)
 	cmd.ExtraFiles = []*os.File{file}
-	cmd.WaitDelay = 2 * time.Second
 	out, err := cmd.Output()
 	if err != nil {
 		return Tags{}, toolError(ctx, err)

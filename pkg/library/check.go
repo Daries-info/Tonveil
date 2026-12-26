@@ -295,7 +295,7 @@ func (l *Library) DeleteFile(ctx context.Context, m storage.Media) error {
 		return err
 	}
 	defer root.Close()
-	_, err = run(&l.guard, ctx, loc.ID, func() (struct{}, error) { return struct{}{}, root.Remove(m.Path) })
+	err = perform(&l.guard, ctx, loc.ID, func() error { return root.Remove(m.Path) })
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return refuse(CodeUnavailable, i18n.ErrLocationUnavailable, loc.Name)
 	}

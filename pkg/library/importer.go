@@ -451,11 +451,11 @@ func (l *Library) importFile(ctx context.Context, settings storage.Settings, c c
 		c.id = uuid.New()
 		source = path.Join(workDir, c.id.String(), name)
 		// Moving it shows that it can be removed later.
-		_, err := run(&l.guard, ctx, f.ID, func() (struct{}, error) {
+		err := perform(&l.guard, ctx, f.ID, func() error {
 			if err := f.root.MkdirAll(path.Dir(source), 0o755); err != nil {
-				return struct{}{}, err
+				return err
 			}
-			return struct{}{}, f.root.Rename(c.path, source)
+			return f.root.Rename(c.path, source)
 		})
 		if err != nil {
 			l.o.Logger.Warn(l.o.Lang.T(i18n.LogLibraryFailed), "import", f.ID, "file", c.path, "error", err)
@@ -580,7 +580,7 @@ func (l *Library) removeSource(ctx context.Context, f *openFolder, name string, 
 		}
 		return false
 	}
-	_, err = run(&l.guard, ctx, f.ID, func() (struct{}, error) { return struct{}{}, f.root.Remove(name) })
+	err = perform(&l.guard, ctx, f.ID, func() error { return f.root.Remove(name) })
 	return err == nil
 }
 
@@ -635,7 +635,7 @@ func (l *Library) removeOrphan(ctx context.Context, name string) {
 		if err != nil {
 			continue
 		}
-		_, _ = run(&l.guard, ctx, loc.ID, func() (struct{}, error) { return struct{}{}, root.Remove(name) })
+		_ = perform(&l.guard, ctx, loc.ID, func() error { return root.Remove(name) })
 		_ = root.Close()
 	}
 }
@@ -655,13 +655,12 @@ func (l *Library) setAside(ctx context.Context, f *openFolder, name, dir string,
 }
 
 func (l *Library) moveAside(ctx context.Context, f *openFolder, name, dir string) error {
-	_, err := run(&l.guard, context.WithoutCancel(ctx), f.ID, func() (struct{}, error) {
+	return perform(&l.guard, context.WithoutCancel(ctx), f.ID, func() error {
 		if err := f.root.MkdirAll(dir, 0o755); err != nil {
-			return struct{}{}, err
+			return err
 		}
-		return struct{}{}, move(f.root, name, path.Join(dir, path.Base(name)))
+		return move(f.root, name, path.Join(dir, path.Base(name)))
 	})
-	return err
 }
 
 // Changes in a folder are guarded like reads, so a dead share cannot hang a
@@ -669,17 +668,14 @@ func (l *Library) moveAside(ctx context.Context, f *openFolder, name, dir string
 
 // removeIn removes a file or an empty directory, if it can.
 func (l *Library) removeIn(ctx context.Context, f *openFolder, name string) {
-	_, _ = run(&l.guard, context.WithoutCancel(ctx), f.ID, func() (struct{}, error) {
-		return struct{}{}, f.root.Remove(name)
+	_ = perform(&l.guard, context.WithoutCancel(ctx), f.ID, func() error {
+		return f.root.Remove(name)
 	})
 }
 
 // moveIn renames a file within a folder without replacing another one.
 func (l *Library) moveIn(ctx context.Context, f *openFolder, from, to string) error {
-	_, err := run(&l.guard, context.WithoutCancel(ctx), f.ID, func() (struct{}, error) {
-		return struct{}{}, move(f.root, from, to)
-	})
-	return err
+	return perform(&l.guard, context.WithoutCancel(ctx), f.ID, func() error { return move(f.root, from, to) })
 }
 
 // checksum reads a whole file of a folder.

@@ -96,6 +96,12 @@ func run[T any](g *guard, ctx context.Context, location uuid.UUID, fn func() (T,
 	return zero, errTimeout
 }
 
+// perform is run for work without a result.
+func perform(g *guard, ctx context.Context, location uuid.UUID, fn func() error) error {
+	_, err := run(g, ctx, location, func() (struct{}, error) { return struct{}{}, fn() })
+	return err
+}
+
 // cleanPath turns the wanted directory of a location into its stored form.
 func cleanPath(p string) (string, error) {
 	p = path.Clean(strings.TrimSpace(p))
@@ -261,21 +267,21 @@ func (l *Library) PrepareLocation(ctx context.Context, loc storage.Location, oth
 			return loc, refuse(CodeOverlap, i18n.ErrImportOverlap, folder.Name)
 		}
 	}
-	_, err = run(&l.guard, ctx, loc.ID, func() (struct{}, error) {
+	err = perform(&l.guard, ctx, loc.ID, func() error {
 		// The marker of this location says that it was here before.
 		if fresh && present(root, loc) != nil {
 			empty, err := emptyDir(root)
 			if err != nil {
-				return struct{}{}, err
+				return err
 			}
 			if !empty {
-				return struct{}{}, refuse(CodeNotEmpty, i18n.ErrLocationFilled, dir)
+				return refuse(CodeNotEmpty, i18n.ErrLocationFilled, dir)
 			}
 		}
 		if err := root.WriteFile(marker, []byte(loc.ID.String()+"\n"), 0o644); err != nil {
-			return struct{}{}, refuse(CodeReadOnly, i18n.ErrLocationNotWritable, dir)
+			return refuse(CodeReadOnly, i18n.ErrLocationNotWritable, dir)
 		}
-		return struct{}{}, nil
+		return nil
 	})
 	if err != nil {
 		return loc, unavailable(err)
@@ -367,13 +373,13 @@ func (l *Library) PrepareImportFolder(ctx context.Context, folder storage.Import
 			return folder, refuse(CodeOverlap, i18n.ErrImportOverlap, other.Name)
 		}
 	}
-	_, err = run(&l.guard, ctx, folder.ID, func() (struct{}, error) {
+	err = perform(&l.guard, ctx, folder.ID, func() error {
 		// Files have to be moved within it.
 		probe := ".tonveil-write-" + folder.ID.String()
 		if err := root.WriteFile(probe, nil, 0o644); err != nil {
-			return struct{}{}, refuse(CodeReadOnly, i18n.ErrImportNotWritable, dir)
+			return refuse(CodeReadOnly, i18n.ErrImportNotWritable, dir)
 		}
-		return struct{}{}, root.Remove(probe)
+		return root.Remove(probe)
 	})
 	if err != nil {
 		var known *Error
@@ -388,12 +394,12 @@ func (l *Library) PrepareImportFolder(ctx context.Context, folder storage.Import
 // ImportFolderAvailable reports whether the directory of an import folder can
 // be read.
 func (l *Library) ImportFolderAvailable(ctx context.Context, folder storage.ImportFolder) bool {
-	_, err := run(&l.guard, ctx, folder.ID, func() (struct{}, error) {
+	err := perform(&l.guard, ctx, folder.ID, func() error {
 		root, err := l.openDir(folder.Path)
 		if err != nil {
-			return struct{}{}, err
+			return err
 		}
-		return struct{}{}, root.Close()
+		return root.Close()
 	})
 	return err == nil
 }
@@ -405,7 +411,7 @@ func (l *Library) ForgetLocation(ctx context.Context, loc storage.Location) {
 		return
 	}
 	defer root.Close()
-	_, _ = run(&l.guard, ctx, loc.ID, func() (struct{}, error) { return struct{}{}, root.Remove(marker) })
+	_ = perform(&l.guard, ctx, loc.ID, func() error { return root.Remove(marker) })
 }
 
 // guardedReader reads a file of a location with a time limit per read.

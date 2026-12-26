@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // Settings are the global settings.
@@ -140,25 +141,19 @@ func (q Queries) AddAudit(ctx context.Context, e AuditEntry) error {
 
 // ListAudit returns entries, newest first. before == 0 starts at the end.
 func (q Queries) ListAudit(ctx context.Context, before int64, limit int) ([]AuditEntry, error) {
-	rows, err := q.db.Query(ctx,
+	return collect(ctx, q, scanAudit,
 		`SELECT id, at, actor_key_id, actor_name, action, resource_type, resource_id, changes
 		 FROM audit_log WHERE $1::bigint = 0 OR id < $1 ORDER BY id DESC LIMIT $2`, before, limit)
-	if err != nil {
-		return nil, mapError(err)
+}
+
+func scanAudit(row pgx.Row) (AuditEntry, error) {
+	var e AuditEntry
+	var changes []byte
+	if err := row.Scan(&e.ID, &e.At, &e.ActorKeyID, &e.ActorName, &e.Action,
+		&e.ResourceType, &e.ResourceID, &changes); err != nil {
+		return e, mapError(err)
 	}
-	defer rows.Close()
-	entries := []AuditEntry{}
-	for rows.Next() {
-		var e AuditEntry
-		var changes []byte
-		if err := rows.Scan(&e.ID, &e.At, &e.ActorKeyID, &e.ActorName, &e.Action,
-			&e.ResourceType, &e.ResourceID, &changes); err != nil {
-			return nil, mapError(err)
-		}
-		if err := json.Unmarshal(changes, &e.Changes); err != nil {
-			return nil, err
-		}
-		entries = append(entries, e)
-	}
-	return entries, mapError(rows.Err())
+	// Not in the return statement: it may copy e before the call fills it.
+	err := json.Unmarshal(changes, &e.Changes)
+	return e, err
 }

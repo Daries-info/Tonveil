@@ -133,9 +133,7 @@ func (l *Library) changed() {
 }
 
 func (l *Library) publish(eventType string, data map[string]any) {
-	if l.o.Hub != nil {
-		l.o.Hub.Publish(utils.Event{Type: eventType, Data: data})
-	}
+	l.o.Hub.Publish(utils.Event{Type: eventType, Data: data})
 }
 
 // work analyses one title after the other. The queue is the state in the

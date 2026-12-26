@@ -85,8 +85,12 @@ func (s *Subscription) close() {
 }
 
 // Publish distributes an event. Events without a stream only reach
-// unrestricted keys. A subscriber that cannot keep up is removed.
+// unrestricted keys. A subscriber that cannot keep up is removed. A nil hub
+// has no subscribers.
 func (h *Hub) Publish(e Event) {
+	if h == nil {
+		return
+	}
 	if e.At.IsZero() {
 		e.At = time.Now().UTC()
 	}

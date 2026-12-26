@@ -37,13 +37,18 @@ func PinnedTLS(fingerprint string) *tls.Config {
 		if len(state.PeerCertificates) == 0 {
 			return errors.New("no certificate")
 		}
-		sum := sha256.Sum256(state.PeerCertificates[0].Raw)
-		if got := hex.EncodeToString(sum[:]); got != want {
+		if got := DERFingerprint(state.PeerCertificates[0].Raw); got != want {
 			return &FingerprintError{Got: got}
 		}
 		return nil
 	}
 	return config
+}
+
+// DERFingerprint is the SHA-256 fingerprint of a certificate in DER form.
+func DERFingerprint(der []byte) string {
+	sum := sha256.Sum256(der)
+	return hex.EncodeToString(sum[:])
 }
 
 // Leaf parses the first certificate of a chain in PEM form and returns its
@@ -56,8 +61,7 @@ func Leaf(certPEM []byte) (string, error) {
 	if _, err := x509.ParseCertificate(block); err != nil {
 		return "", err
 	}
-	sum := sha256.Sum256(block)
-	return hex.EncodeToString(sum[:]), nil
+	return DERFingerprint(block), nil
 }
 
 // pemCertificate is the content of the first certificate block.

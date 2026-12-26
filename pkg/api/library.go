@@ -104,11 +104,7 @@ func (s *Server) CreateLocation(c echo.Context) error {
 	defer s.configMu.Unlock()
 
 	ctx := c.Request().Context()
-	others, err := s.store.ListLocations(ctx)
-	if err != nil {
-		return err
-	}
-	imports, err := s.store.ListImportFolders(ctx)
+	others, imports, err := s.folders(ctx)
 	if err != nil {
 		return err
 	}
@@ -136,6 +132,16 @@ func (s *Server) CreateLocation(c echo.Context) error {
 	return s.answerLocation(c, http.StatusCreated, created)
 }
 
+// folders returns every directory that is in use.
+func (s *Server) folders(ctx context.Context) ([]storage.Location, []storage.ImportFolder, error) {
+	locations, err := s.store.ListLocations(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	imports, err := s.store.ListImportFolders(ctx)
+	return locations, imports, err
+}
+
 // claim keeps a folder from being used while it is changed or removed.
 func (s *Server) claim(id uuid.UUID) (release func(), err error) {
 	release, ok := s.library.Claim(id)
@@ -150,12 +156,8 @@ func (s *Server) UpdateLocation(c echo.Context, locationID LocationId) error {
 	if err != nil {
 		return err
 	}
-	if req.Name != nil {
-		name, err := notBlank(*req.Name)
-		if err != nil {
-			return err
-		}
-		req.Name = &name
+	if err := trimOptional(req.Name); err != nil {
+		return err
 	}
 	s.configMu.Lock()
 	defer s.configMu.Unlock()
@@ -178,11 +180,7 @@ func (s *Server) UpdateLocation(c echo.Context, locationID LocationId) error {
 	}
 	checked := next.Path != old.Path
 	if checked {
-		others, err := s.store.ListLocations(ctx)
-		if err != nil {
-			return err
-		}
-		imports, err := s.store.ListImportFolders(ctx)
+		others, imports, err := s.folders(ctx)
 		if err != nil {
 			return err
 		}
@@ -506,12 +504,8 @@ func (s *Server) UpdateMedia(c echo.Context, mediaID MediaId) error {
 	if err != nil {
 		return err
 	}
-	if req.Title != nil {
-		title, err := notBlank(*req.Title)
-		if err != nil {
-			return err
-		}
-		req.Title = &title
+	if err := trimOptional(req.Title); err != nil {
+		return err
 	}
 	ctx := c.Request().Context()
 	var updated storage.Media
