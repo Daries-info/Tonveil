@@ -45,6 +45,15 @@ RUN mkdir -p /licenses/go && cp "$(go env GOROOT)/LICENSE" /licenses/go/ \
 		[ -n "$(ls "/licenses/$module")" ] || { echo "no license file in $module" >&2; exit 1; }; \
 	done
 
+# Stands in for libdvdcss in the image, see the source file.
+FROM alpine:${ALPINE_VERSION} AS dvdcss
+RUN apk add --no-cache gcc musl-dev
+COPY scripts/dvdcss-stub.c /src/
+RUN gcc -Os -s -Wall -Werror -shared -fPIC -Wl,-soname,libdvdcss.so.2 \
+	-o /libdvdcss-stub.so /src/dvdcss-stub.c
+
+# The programs and everything they need, without the license texts of Alpine.
+# For local builds; the published image is "release".
 FROM alpine:${ALPINE_VERSION} AS runtime
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="Tonveil" \
@@ -53,7 +62,16 @@ LABEL org.opencontainers.image.title="Tonveil" \
 	org.opencontainers.image.source="https://github.com/Daries-info/Tonveil" \
 	org.opencontainers.image.documentation="https://github.com/Daries-info/Tonveil/tree/main/docs" \
 	org.opencontainers.image.licenses="LicenseRef-Tonveil"
+COPY --from=dvdcss /libdvdcss-stub.so /tmp/
 RUN apk add --no-cache ca-certificates ffmpeg su-exec tzdata postgresql18-client \
+	# ffmpeg loads libdvdcss, which circumvents the copy protection of DVDs. It
+	# is overwritten in the step that installs it, so that no layer holds it.
+	&& test -e /usr/lib/libdvdcss.so.2 \
+	&& cat /tmp/libdvdcss-stub.so >"$(readlink -f /usr/lib/libdvdcss.so.2)" \
+	&& rm /tmp/libdvdcss-stub.so \
+	# The loader of musl resolves every function at the start: one that the
+	# substitute lacks fails here.
+	&& ffmpeg -version >/dev/null && ffprobe -version >/dev/null \
 	&& adduser -D -H -u 10001 tonveil \
 	# The music is mounted to /media; /cache holds copies of titles on air and
 	# is writable whatever user the app runs as.
@@ -69,3 +87,27 @@ COPY scripts/entrypoint.sh /usr/local/bin/entrypoint.sh
 # TONVEIL_UID.
 ENTRYPOINT ["entrypoint.sh"]
 CMD ["serve"]
+
+# The license texts and the source code of the Alpine packages of "runtime".
+# It downloads about half a gigabyte. A plain Alpine, as the tools installed
+# here would otherwise end up in the list of packages.
+FROM alpine:${ALPINE_VERSION} AS collect
+ARG VERSION=dev
+RUN apk add --no-cache abuild cargo curl git lzip spdx-licenses-text tar unzip xz zstd
+COPY scripts/collect-licenses.sh scripts/dvdcss-stub.c /collect/
+COPY --from=runtime /lib/apk/db/installed /collect/installed
+RUN mkdir /out && /collect/collect-licenses.sh /collect/installed /out
+
+# Only the source archive, published beside the image as X.Y.Z-sources.
+FROM scratch AS sources
+ARG VERSION=dev
+LABEL org.opencontainers.image.title="Tonveil sources" \
+	org.opencontainers.image.description="Source code of the software of others in the Tonveil image" \
+	org.opencontainers.image.version="${VERSION}" \
+	org.opencontainers.image.source="https://github.com/Daries-info/Tonveil"
+COPY --from=collect /out/tonveil-sources.tar /
+
+# The published image. Last, so that a build without --target makes it.
+FROM runtime AS release
+LABEL org.opencontainers.image.description="API-first radio streaming server. License texts: /usr/share/licenses; source code of the software of others: the GitHub release of this version, or the tag X.Y.Z-sources"
+COPY --from=collect /out/licenses/ /usr/share/licenses/alpine/

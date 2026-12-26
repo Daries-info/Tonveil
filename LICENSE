@@ -32,8 +32,12 @@ Tonveil is not open source: the source code is public so that it can be read.
 
 4. Other software. The container image contains software of others, such as
    ffmpeg, PostgreSQL client programs, Alpine Linux and Go modules. Their own
-   licenses apply to them and are not limited by this license. The license
-   texts of the Go modules are in /usr/share/licenses/tonveil in the image.
+   licenses apply to them and are not limited by this license. In the image the
+   license texts of the Go modules are in /usr/share/licenses/tonveil, those of
+   the Alpine Linux packages in /usr/share/licenses/alpine. The source code of
+   these packages is published with each version.
+   The file scripts/dvdcss-stub.c is not covered by this license; it is under
+   the license written in it.
 
 5. No warranty. Tonveil is provided "as is", without warranty of any kind,
    express or implied.

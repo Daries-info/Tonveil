@@ -63,5 +63,8 @@ The machine readable description of the API is
 ## License
 
 Tonveil is free to use, also commercially. It may not be sold or changed. The
-source code is public to be read; it is not open source, see [LICENSE](LICENSE). The image contains software of others under
-their own licenses; ffmpeg (GPL) is the unchanged package of Alpine Linux.
+source code is public to be read; it is not open source, see [LICENSE](LICENSE).
+
+The image contains software of others under their own licenses, among them
+ffmpeg (GPL). See [where their license texts and source code
+are](docs/installation.md#licenses-and-source-code).

@@ -52,7 +52,7 @@ jobs:
     permissions:
       contents: write # for the release
       packages: write
-    timeout-minutes: 30
+    timeout-minutes: 90
     env:
       VERSION: ${{ needs.check.outputs.version }}
       PUBLISH: ${{ needs.check.outputs.publish }}
@@ -62,19 +62,90 @@ jobs:
           fetch-depth: 0 # all tags, to know whether this is the newest
           persist-credentials: false
 
-      - name: Build the image
-        run: docker build --target runtime --build-arg VERSION="$VERSION" -t "$IMAGE:$VERSION" .
+      # "release" is the image, "sources" holds the source code of the software
+      # of others in it. They share the stage that collects both.
+      - name: Build the image and the source archive
+        run: |
+          df -h /
+          build() {
+            docker build --build-arg VERSION="$VERSION" "$@" .
+          }
+          build --target release -t "$IMAGE:$VERSION"
+          build --target sources -t "$IMAGE:$VERSION-sources"
+          build --target sources --output "type=local,dest=$RUNNER_TEMP/sources"
+          mv "$RUNNER_TEMP/sources/tonveil-sources.tar" "$RUNNER_TEMP/tonveil-$VERSION-sources.tar"
+          ls -l "$RUNNER_TEMP/tonveil-$VERSION-sources.tar"
+          df -h /
+
+      - name: Check that the sources belong to the image
+        run: scripts/check-sources.sh "$IMAGE:$VERSION" "$RUNNER_TEMP/tonveil-$VERSION-sources.tar" "$VERSION"
 
       - name: Install it like an operator
         run: scripts/try-install.sh "$VERSION"
 
-      - name: Push the version
+      # A published image is never replaced, and neither is its source archive:
+      # a later build may hold newer packages. If this version is in the
+      # registry already, the run goes on with that image.
+      - name: Look for this version in the registry
         if: env.PUBLISH == 'true'
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE:$VERSION"
+          # Anything but "not there" stops the run.
+          exists() {
+            if out=$(docker manifest inspect "$IMAGE:$1" 2>&1); then return 0; fi
+            case $out in
+              *"manifest unknown"* | *"no such manifest"*) return 1 ;;
+            esac
+            echo "$out" >&2
+            exit 1
+          }
+          if exists "$VERSION"; then
+            docker pull "$IMAGE:$VERSION"
+            echo IMAGE_PUBLISHED=true >>"$GITHUB_ENV"
+          else
+            echo IMAGE_PUBLISHED=false >>"$GITHUB_ENV"
+          fi
+          if exists "$VERSION-sources"; then
+            echo SOURCES_PUBLISHED=true >>"$GITHUB_ENV"
+          else
+            echo SOURCES_PUBLISHED=false >>"$GITHUB_ENV"
+          fi
+
+      # The sources are there before the image can be downloaded. The release is
+      # not the newest yet, so operators do not get its compose file.
+      - name: Create the release with the sources
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          archive=tonveil-$VERSION-sources.tar
+          gh release view "v$VERSION" >/dev/null 2>&1 ||
+            gh release create "v$VERSION" --verify-tag --latest=false --title "Tonveil $VERSION" \
+              --notes "The image is \`$IMAGE:$VERSION\`. It contains software of others under their own licenses; the license texts are in \`/usr/share/licenses\` in the image. Its source code is \`$archive\` below, also in \`$IMAGE:$VERSION-sources\`." \
+              --generate-notes
+          gh release upload "v$VERSION" docker-compose.yml --clobber
+          attached=$(gh release view "v$VERSION" --json assets --jq '.assets[].name')
+          if [ "$IMAGE_PUBLISHED" = false ] || ! grep -qx "$archive" <<<"$attached"; then
+            # Never attach an archive that is not the one of this image.
+            scripts/check-sources.sh "$IMAGE:$VERSION" "$RUNNER_TEMP/$archive" "$VERSION"
+            gh release upload "v$VERSION" "$RUNNER_TEMP/$archive" --clobber
+          fi
+          gh release download "v$VERSION" --pattern "$archive" --dir "$RUNNER_TEMP/attached"
+          scripts/check-sources.sh "$IMAGE:$VERSION" "$RUNNER_TEMP/attached/$archive" "$VERSION"
+
+      - name: Push the sources and the version
+        if: env.PUBLISH == 'true'
+        run: |
+          if [ "$IMAGE_PUBLISHED" = false ]; then
+            docker push "$IMAGE:$VERSION-sources"
+            docker push "$IMAGE:$VERSION"
+          elif [ "$SOURCES_PUBLISHED" = false ]; then
+            # The image is older than this build: only if its packages match.
+            scripts/check-sources.sh "$IMAGE:$VERSION" "$RUNNER_TEMP/tonveil-$VERSION-sources.tar" "$VERSION"
+            docker push "$IMAGE:$VERSION-sources"
+          fi
 
       # An older version that is released again must not replace a newer one.
       - name: Compare with the other versions
@@ -99,14 +170,8 @@ jobs:
 
       # Last, as operators download the compose file from the newest release:
       # its images are there by now.
-      - name: Publish the release
-        if: env.PUBLISH == 'true'
+      - name: Make the release the newest
+        if: env.PUBLISH == 'true' && env.NEWEST == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if gh release view "v$VERSION" >/dev/null 2>&1; then
-            gh release upload "v$VERSION" docker-compose.yml --clobber
-          else
-            gh release create "v$VERSION" docker-compose.yml --verify-tag \
-              --latest="$NEWEST" --title "Tonveil $VERSION" --generate-notes
-          fi
+        run: gh release edit "v$VERSION" --latest

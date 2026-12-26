@@ -190,6 +190,33 @@ newest one, `0.9` the newest 0.9.x, `0.9.0` exactly that one.
 docker compose exec app tonveil version
 ```
 
+## Licenses and source code
+
+The image holds programs and libraries of others under their own licenses, among
+them ffmpeg (GPL version 3). They are unchanged packages of Alpine Linux, except
+libdvdcss: it is replaced by an empty library that decrypts nothing.
+
+The license texts are in the image. `NOTICE` lists every package with its
+version and license:
+
+```sh
+docker compose exec app cat /usr/share/licenses/alpine/NOTICE
+docker compose cp app:/usr/share/licenses ./licenses
+```
+
+The source code of exactly these packages belongs to each version. Download
+`tonveil-X.Y.Z-sources.tar` from the
+[release](https://github.com/Daries-info/Tonveil/releases) of your version, or
+take it from the registry:
+
+```sh
+docker create --name tonveil-sources ghcr.io/daries-info/tonveil:X.Y.Z-sources none
+docker cp tonveil-sources:/tonveil-sources.tar .
+docker rm tonveil-sources
+```
+
+It is about half a gigabyte. You do not need it to run Tonveil.
+
 ## Update
 
 Back up first ([backup.md](backup.md)). Then:
