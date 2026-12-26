@@ -12,14 +12,13 @@ var (
 	ErrClosed = errors.New("ring closed")
 )
 
-// wakeEvery bundles this many frames before readers are woken, so thousands of
-// listeners do not wake up for every single frame.
-const wakeEvery = 4
-
 // Frame is one encoded frame with the title that belongs to it.
 type Frame struct {
 	Data  []byte
 	Title string
+	// Head are the header pages a listener needs before Data; only Ogg has
+	// them. They are the same slice for all frames of a chain link.
+	Head []byte
 }
 
 // Ring holds the newest frames of one encoder, shared by all its listeners.
@@ -29,13 +28,16 @@ type Ring struct {
 	frames  []Frame
 	next    uint64 // number of frames ever appended
 	pending int
-	wake    chan struct{}
-	closed  bool
+	// every bundles this many frames before readers are woken, so thousands
+	// of listeners do not wake up for every single frame.
+	every  int
+	wake   chan struct{}
+	closed bool
 }
 
-// NewRing keeps up to size frames.
-func NewRing(size int) *Ring {
-	return &Ring{frames: make([]Frame, size), wake: make(chan struct{})}
+// NewRing keeps up to size frames and wakes its readers every few frames.
+func NewRing(size, every int) *Ring {
+	return &Ring{frames: make([]Frame, size), every: every, wake: make(chan struct{})}
 }
 
 // Append adds a frame and drops the oldest one if the ring is full.
@@ -47,7 +49,7 @@ func (r *Ring) Append(f Frame) {
 	}
 	r.frames[r.next%uint64(len(r.frames))] = f
 	r.next++
-	if r.pending++; r.pending >= wakeEvery {
+	if r.pending++; r.pending >= r.every {
 		r.pending = 0
 		close(r.wake)
 		r.wake = make(chan struct{})

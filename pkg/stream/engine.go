@@ -25,6 +25,8 @@ var (
 	ErrStopped = errors.New("stream is not running")
 	// ErrEncoderLimit means no further encoder may be started.
 	ErrEncoderLimit = errors.New("encoder limit reached")
+	// ErrVariantLimit means the address listens to too many variants already.
+	ErrVariantLimit = errors.New("too many variants for one address")
 	// ErrListenerLimit means no further listener may connect.
 	ErrListenerLimit = errors.New("listener limit reached")
 )
@@ -39,7 +41,7 @@ type Factory func(s *Stream, l net.Listener) Endpoint
 // Codecs starts the converters; tests replace them.
 type Codecs struct {
 	Decoder func(format string) (audio.Codec, error)
-	Encoder func(kbit int) (audio.Codec, error)
+	Encoder func(v audio.Variant) (audio.Codec, error)
 }
 
 // Options configure an Engine.
@@ -101,7 +103,7 @@ func New(o Options) *Engine {
 		o.Codecs.Decoder = audio.NewDecoder
 	}
 	if o.Codecs.Encoder == nil {
-		o.Codecs.Encoder = audio.NewMP3Encoder
+		o.Codecs.Encoder = audio.NewEncoder
 	}
 	if o.EncoderIdle <= 0 {
 		o.EncoderIdle = 30 * time.Second

@@ -66,6 +66,22 @@ type noAutoDJ struct{}
 
 func (noAutoDJ) Changed() {}
 
+// GeoIP keeps the country database; geoip.Service implements it.
+type GeoIP interface {
+	// Trigger looks for a database soon, after the account changed.
+	Trigger()
+	// Request is Trigger on behalf of a user; false if asked too often.
+	Request() bool
+	// Clear forgets the database after the account was removed.
+	Clear()
+}
+
+type noGeoIP struct{}
+
+func (noGeoIP) Trigger()      {}
+func (noGeoIP) Request() bool { return true }
+func (noGeoIP) Clear()        {}
+
 // idleRuntime stands in when no engine is given: nothing ever runs.
 type idleRuntime struct{}
 
@@ -107,6 +123,8 @@ type Options struct {
 	Library *library.Library
 	// AutoDJ defaults to none.
 	AutoDJ AutoDJ
+	// GeoIP defaults to none.
+	GeoIP GeoIP
 }
 
 // Server is the API server.
@@ -128,6 +146,7 @@ type Server struct {
 	certs   *utils.CertHolder
 	library *library.Library
 	autodj  AutoDJ
+	geoip   GeoIP
 
 	envKeyHash []byte
 
@@ -156,6 +175,7 @@ func New(ctx context.Context, o Options) (*Server, error) {
 		certs:      o.Certs,
 		library:    o.Library,
 		autodj:     o.AutoDJ,
+		geoip:      o.GeoIP,
 	}
 	if s.hub == nil {
 		s.hub = utils.NewHub()
@@ -174,6 +194,9 @@ func New(ctx context.Context, o Options) (*Server, error) {
 	}
 	if s.autodj == nil {
 		s.autodj = noAutoDJ{}
+	}
+	if s.geoip == nil {
+		s.geoip = noGeoIP{}
 	}
 	if s.library == nil {
 		s.library = library.New(library.Options{

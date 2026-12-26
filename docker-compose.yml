@@ -51,6 +51,11 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # One open connection per listener.
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
     stop_grace_period: 30s
     restart: unless-stopped
 

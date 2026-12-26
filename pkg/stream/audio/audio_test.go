@@ -101,7 +101,7 @@ func TestJitterBufferPlaysOutAfterClose(t *testing.T) {
 }
 
 func TestRing(t *testing.T) {
-	r := NewRing(8)
+	r := NewRing(8, 4)
 	_, cursor, wait, err := r.Read(r.Cursor(4), nil)
 	if err != nil || wait == nil || cursor != 0 {
 		t.Fatal("an empty ring must make the reader wait")
@@ -151,7 +151,7 @@ func TestTimeline(t *testing.T) {
 func TestFFmpegRoundTrip(t *testing.T) {
 	const seconds = 2
 	for _, kbit := range Bitrates {
-		enc, err := NewMP3Encoder(kbit)
+		enc, err := NewEncoder(Variant{FormatMP3, kbit})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -170,7 +170,7 @@ func TestFFmpegRoundTrip(t *testing.T) {
 		if want := seconds * Rate / SamplesPerMP3Frame; len(frames) < want || len(frames) > want+3 {
 			t.Fatalf("%dk: %d frames, want about %d", kbit, len(frames), want)
 		}
-		if len(data) != len(frames)*len(frames[0]) {
+		if len(data) != len(frames)*len(frames[0].Data) {
 			t.Fatalf("%dk: %d bytes do not consist of %d frames only", kbit, len(data), len(frames))
 		}
 
@@ -180,7 +180,7 @@ func TestFFmpegRoundTrip(t *testing.T) {
 		}
 		go func() {
 			for _, f := range frames[len(frames)/2:] {
-				_, _ = dec.Write(f)
+				_, _ = dec.Write(f.Data)
 			}
 			_ = dec.CloseWrite()
 		}()

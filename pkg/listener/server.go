@@ -18,6 +18,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/google/uuid"
+
 	"github.com/Daries-info/Tonveil/pkg/stream"
 	"github.com/Daries-info/Tonveil/pkg/stream/audio"
 	"github.com/Daries-info/Tonveil/pkg/utils"
@@ -35,13 +37,27 @@ const (
 	metaInterval = 16000
 	// maxMeta is the largest ICY block: the length byte counts in 16 bytes.
 	maxMeta = 255 * 16
+	// pendingPerAddress is how many connections of one address a port keeps
+	// that are not listening yet, so silent connections cannot block it.
+	pendingPerAddress = 32
+	// sendBuffer is the kernel buffer per connection. A larger one holds
+	// minutes of audio and hides listeners that stopped reading.
+	sendBuffer = 256 * 1024
 )
+
+// Counter is told what one listener gets; stats.Conn implements it.
+type Counter interface {
+	Sent(n int)
+	Close()
+}
 
 // Options configure the listener ports.
 type Options struct {
 	Certs  *utils.CertHolder
 	Lang   i18n.Lang
 	Logger *slog.Logger
+	// Count is told of every accepted listener; nil counts nothing.
+	Count func(stream uuid.UUID, v audio.Variant, address, userAgent string) Counter
 }
 
 // Listeners serves the listener ports of all streams.
@@ -85,7 +101,13 @@ func (ls *Listeners) Serve(s *stream.Stream, l net.Listener) stream.Endpoint {
 		MaxHeaderBytes:    8 * 1024,
 		// No WriteTimeout: a stream never ends. Every write has its own.
 		BaseContext: func(net.Listener) context.Context { return ctx },
-		ErrorLog:    slog.NewLogLogger(ls.o.Logger.Handler(), slog.LevelDebug),
+		ConnContext: func(ctx context.Context, c net.Conn) context.Context {
+			if secure, ok := c.(*tls.Conn); ok {
+				c = secure.NetConn()
+			}
+			return context.WithValue(ctx, connKey{}, c)
+		},
+		ErrorLog: slog.NewLogLogger(ls.o.Logger.Handler(), slog.LevelDebug),
 	}
 	go func() { _ = p.server.Serve(p.sniffer) }()
 	return p
@@ -136,12 +158,15 @@ func (p *port) refuse(w http.ResponseWriter, status int, key i18n.Key) {
 
 func (p *port) audio(w http.ResponseWriter, r *http.Request) {
 	config := p.stream.Config()
-	kbit := config.DefaultBitrate
 	query := r.URL.Query()
-	if v := query.Get("bitrate"); v != "" {
-		kbit, _ = strconv.Atoi(v)
+	variant := stream.DefaultVariant(config)
+	if v := query.Get("format"); v != "" {
+		variant.Format = v
 	}
-	if format := query.Get("format"); (format != "" && format != audio.FormatMP3) || !audio.ValidBitrate(kbit) {
+	if v := query.Get("bitrate"); v != "" {
+		variant.Kbit, _ = strconv.Atoi(v)
+	}
+	if !stream.Offers(config, variant) {
 		p.refuse(w, http.StatusBadRequest, i18n.ListenerBadRequest)
 		return
 	}
@@ -154,15 +179,15 @@ func (p *port) audio(w http.ResponseWriter, r *http.Request) {
 	}
 	defer release()
 
-	wantsTitles := r.Header.Get("Icy-MetaData") == "1"
+	wantsTitles := r.Header.Get("Icy-MetaData") == "1" && variant.Titles()
 	header := w.Header()
 	setHeaders := func() {
-		header.Set("Content-Type", "audio/mpeg")
+		header.Set("Content-Type", variant.ContentType())
 		header.Set("Cache-Control", "no-cache, no-store")
 		// Without chunking, so old players can read the stream as it is.
 		header.Set("Transfer-Encoding", "identity")
 		header.Set("icy-name", clean(config.Name))
-		header.Set("icy-br", strconv.Itoa(kbit))
+		header.Set("icy-br", strconv.Itoa(variant.Kbit))
 		if wantsTitles {
 			header.Set("icy-metaint", strconv.Itoa(metaInterval))
 		}
@@ -173,25 +198,40 @@ func (p *port) audio(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sub, err := p.stream.Subscribe(kbit)
+	sub, err := p.stream.Subscribe(variant, host)
 	if err != nil {
-		p.refuse(w, http.StatusServiceUnavailable, i18n.ListenerNoEncoder)
+		key := i18n.ListenerNoEncoder
+		if errors.Is(err, stream.ErrVariantLimit) {
+			key = i18n.ListenerVariants
+		}
+		p.refuse(w, http.StatusServiceUnavailable, key)
 		return
 	}
 	defer sub.Close()
+	// From now on the listener limit counts the connection.
+	if c, ok := r.Context().Value(connKey{}).(*peeked); ok {
+		c.settle()
+	}
 	setHeaders()
 	w.WriteHeader(http.StatusOK)
 
 	var out io.Writer = w
+	if count := p.l.o.Count; count != nil {
+		counter := count(config.ID, variant, host, r.UserAgent())
+		defer counter.Close()
+		out = countedWriter{w, counter}
+	}
 	var titles *icyWriter
 	if wantsTitles {
-		titles = &icyWriter{w: w, left: metaInterval}
+		titles = &icyWriter{w: out, left: metaInterval}
 		out = titles
 	}
 
 	controller := http.NewResponseController(w)
 	cursor := sub.Cursor
 	var frames []audio.Frame
+	// head are the header pages that were sent last.
+	var head []byte
 	for {
 		var wait <-chan struct{}
 		frames, cursor, wait, err = sub.Ring.Read(cursor, frames[:0])
@@ -213,6 +253,12 @@ func (p *port) audio(w http.ResponseWriter, r *http.Request) {
 			if titles != nil {
 				titles.title = f.Title
 			}
+			if len(f.Head) > 0 && (head == nil || &head[0] != &f.Head[0]) {
+				head = f.Head
+				if _, err := out.Write(head); err != nil {
+					return
+				}
+			}
 			if _, err := out.Write(f.Data); err != nil {
 				return
 			}
@@ -221,6 +267,18 @@ func (p *port) audio(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+}
+
+// countedWriter reports the bytes that went to the listener.
+type countedWriter struct {
+	w       io.Writer
+	counter Counter
+}
+
+func (c countedWriter) Write(data []byte) (int, error) {
+	n, err := c.w.Write(data)
+	c.counter.Sent(n)
+	return n, err
 }
 
 // clean removes characters that must not appear in a header or a title.
@@ -291,6 +349,10 @@ type sniffer struct {
 	waiting chan struct{}
 	closed  chan struct{}
 	once    sync.Once
+
+	mu sync.Mutex
+	// pending counts per address the connections that do not listen yet.
+	pending map[string]int
 }
 
 func newSniffer(l net.Listener, config *tls.Config) *sniffer {
@@ -299,6 +361,7 @@ func newSniffer(l net.Listener, config *tls.Config) *sniffer {
 		conns:   make(chan net.Conn),
 		waiting: make(chan struct{}, sniffing),
 		closed:  make(chan struct{}),
+		pending: map[string]int{},
 	}
 	go s.accept()
 	return s
@@ -315,27 +378,55 @@ func (s *sniffer) accept() {
 			time.Sleep(100 * time.Millisecond) // e.g. out of file handles
 			continue
 		}
+		tracked := s.track(c)
+		if tracked == nil {
+			_ = c.Close()
+			continue
+		}
 		select {
 		case s.waiting <- struct{}{}:
-			go s.classify(c)
+			go s.classify(tracked)
 		default:
-			_ = c.Close()
+			_ = tracked.Close()
 		}
 	}
 }
 
+// track counts a new connection against its address; nil if the address has
+// too many already.
+func (s *sniffer) track(c net.Conn) *peeked {
+	if tcp, ok := c.(*net.TCPConn); ok {
+		_ = tcp.SetWriteBuffer(sendBuffer)
+	}
+	host, _, _ := net.SplitHostPort(c.RemoteAddr().String())
+	address := utils.AddressBucket(host)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.pending[address] >= pendingPerAddress {
+		return nil
+	}
+	s.pending[address]++
+	return &peeked{Conn: c, settle: sync.OnceFunc(func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.pending[address]--; s.pending[address] <= 0 {
+			delete(s.pending, address)
+		}
+	})}
+}
+
 // classify runs per connection, so a silent client holds up nobody.
-func (s *sniffer) classify(c net.Conn) {
+func (s *sniffer) classify(c *peeked) {
 	defer func() { <-s.waiting }()
 	_ = c.SetReadDeadline(time.Now().Add(sniffTimeout))
-	reader := bufio.NewReader(c)
-	first, err := reader.Peek(1)
+	c.reader = bufio.NewReader(c.Conn)
+	first, err := c.reader.Peek(1)
 	if err != nil {
 		_ = c.Close()
 		return
 	}
 	_ = c.SetReadDeadline(time.Time{})
-	var conn net.Conn = &peeked{Conn: c, reader: reader}
+	var conn net.Conn = c
 	if first[0] == 0x16 { // TLS handshake record
 		conn = tls.Server(conn, s.config)
 	}
@@ -364,10 +455,20 @@ func (s *sniffer) Close() error {
 	return err
 }
 
+// connKey finds the connection of a request.
+type connKey struct{}
+
 // peeked returns the bytes that were already read for the detection first.
 type peeked struct {
 	net.Conn
 	reader *bufio.Reader
+	// settle ends the count as a connection that does not listen yet.
+	settle func()
 }
 
 func (p *peeked) Read(b []byte) (int, error) { return p.reader.Read(b) }
+
+func (p *peeked) Close() error {
+	p.settle()
+	return p.Conn.Close()
+}

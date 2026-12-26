@@ -92,6 +92,20 @@ const (
 	ListenerFull        Key = "listener.full"
 	ListenerNoEncoder   Key = "listener.no_encoder"
 	ListenerBadRequest  Key = "listener.bad_request"
+	ListenerVariants    Key = "listener.variant_limit"
+	ErrStatisticsRange  Key = "error.statistics_range"
+	ErrStatisticsSize   Key = "error.statistics_size"
+	GeoipNotConfigured  Key = "geoip.not_configured"
+	GeoipThrottled      Key = "geoip.throttled"
+	GeoipUnauthorized   Key = "geoip.unauthorized"
+	GeoipStatus         Key = "geoip.status"
+	GeoipDownload       Key = "geoip.download"
+	GeoipChecksum       Key = "geoip.checksum"
+	GeoipInvalid        Key = "geoip.invalid"
+	GeoipOutdated       Key = "geoip.outdated"
+	LogStatsFailed      Key = "log.statistics_failed"
+	LogStatsLost        Key = "log.statistics_lost"
+	LogGeoipFailed      Key = "log.geoip_failed"
 	EventNoProgram      Key = "event.no_program"
 )
 
@@ -109,6 +123,7 @@ const (
 	LogStreamFailed  Key = "log.stream_failed"
 	LogEncoderFailed Key = "log.encoder_failed"
 	LogDecoderFailed Key = "log.decoder_failed"
+	LogStreamLate    Key = "log.stream_late"
 	LogDJConnected   Key = "log.dj_connected"
 	LogDJLeft        Key = "log.dj_left"
 	LogLibraryFailed Key = "log.library_failed"
@@ -196,7 +211,18 @@ var catalog = map[Key]text{
 	DJNoAudio:           {"No audio arrived for too long", "Zu lange kein Audio angekommen"},
 	ListenerFull:        {"Too many listeners, try again later", "Zu viele Hörer, bitte später erneut"},
 	ListenerNoEncoder:   {"This quality is not available at the moment", "Diese Qualität ist gerade nicht verfügbar"},
-	ListenerBadRequest:  {"Unknown format or bitrate (mp3 with 128, 192, 256 or 320)", "Unbekanntes Format oder Bitrate (mp3 mit 128, 192, 256 oder 320)"},
+	ListenerBadRequest:  {"This stream does not offer this format or bitrate (mp3, aac or opus with 128, 192, 256 or 320)", "Dieser Stream bietet dieses Format oder diese Bitrate nicht an (mp3, aac oder opus mit 128, 192, 256 oder 320)"},
+	ListenerVariants:    {"Too many different qualities from your address", "Zu viele verschiedene Qualitäten von deiner Adresse"},
+	ErrStatisticsRange:  {"from must be before to", "from muss vor to liegen"},
+	ErrStatisticsSize:   {"Too many entries; choose a shorter span or a coarser interval", "Zu viele Einträge; wähle einen kürzeren Zeitraum oder ein gröberes Intervall"},
+	GeoipNotConfigured:  {"No MaxMind account is set", "Es ist kein MaxMind-Konto hinterlegt"},
+	GeoipThrottled:      {"A check was requested less than a minute ago", "Vor weniger als einer Minute wurde schon eine Prüfung angefordert"},
+	GeoipUnauthorized:   {"MaxMind refused the account ID or license key", "MaxMind hat Konto-ID oder Lizenzschlüssel abgelehnt"},
+	GeoipStatus:         {"MaxMind answered with status %s", "MaxMind hat mit Status %s geantwortet"},
+	GeoipDownload:       {"The download from MaxMind failed", "Der Download von MaxMind ist fehlgeschlagen"},
+	GeoipChecksum:       {"The checksum of the download does not match", "Die Prüfsumme des Downloads stimmt nicht"},
+	GeoipInvalid:        {"The download is not a usable country database", "Der Download ist keine brauchbare Länderdatenbank"},
+	GeoipOutdated:       {"The country database was older than 30 days and was discarded", "Die Länderdatenbank war älter als 30 Tage und wurde verworfen"},
 	EventNoProgram:      {"No program, silence is being sent", "Kein Programm, es wird Stille gesendet"},
 
 	LogStreamStarted: {"stream started", "Stream gestartet"},
@@ -204,6 +230,10 @@ var catalog = map[Key]text{
 	LogStreamFailed:  {"stream could not be started", "Stream konnte nicht gestartet werden"},
 	LogEncoderFailed: {"encoder failed", "Encoder ist ausgefallen"},
 	LogDecoderFailed: {"decoder failed", "Decoder ist ausgefallen"},
+	LogStreamLate:    {"the stream fell behind, audio was skipped", "Der Stream kam nicht nach, Ton wurde ausgelassen"},
+	LogStatsFailed:   {"writing the listener statistics failed", "Die Hörerstatistik konnte nicht geschrieben werden"},
+	LogStatsLost:     {"listener statistics were discarded, the database was away too long", "Hörerstatistik verworfen, die Datenbank war zu lange nicht erreichbar"},
+	LogGeoipFailed:   {"the country database could not be updated", "Die Länderdatenbank konnte nicht aktualisiert werden"},
 	LogDJConnected:   {"DJ connected", "DJ verbunden"},
 	LogDJLeft:        {"DJ disconnected", "DJ getrennt"},
 

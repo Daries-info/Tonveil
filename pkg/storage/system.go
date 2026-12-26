@@ -37,6 +37,8 @@ type Settings struct {
 	ImportIntervalMinutes int `json:"import_interval_minutes"`
 	ImportBatchSize       int `json:"import_batch_size"`
 	ImportSettleSeconds   int `json:"import_settle_seconds"`
+	// How long single listener sessions are kept.
+	ListenerRetentionDays int `json:"listener_retention_days"`
 }
 
 // GetSettings reads the settings.
@@ -47,12 +49,13 @@ func (q Queries) GetSettings(ctx context.Context) (Settings, error) {
 		 max_encoders, max_listeners, max_listeners_per_ip,
 		 rotation_low_hours, rotation_medium_hours, rotation_high_hours, weight_low, weight_medium, weight_high,
 		 artist_distance_minutes, loudness_normalization, loudness_target_lufs, skip_silence, max_upload_mb,
-		 history_retention_days, import_interval_minutes, import_batch_size, import_settle_seconds
-		 FROM settings`).Scan(&s.PortRangeMin, &s.PortRangeMax, &s.AuthFailureLimit, &s.AuthFailureWindowSeconds,
+		 history_retention_days, import_interval_minutes, import_batch_size, import_settle_seconds,
+		 listener_retention_days FROM settings`).Scan(&s.PortRangeMin, &s.PortRangeMax, &s.AuthFailureLimit, &s.AuthFailureWindowSeconds,
 		&s.MaxEncoders, &s.MaxListeners, &s.MaxListenersPerIP,
 		&s.RotationLowHours, &s.RotationMediumHours, &s.RotationHighHours, &s.WeightLow, &s.WeightMedium, &s.WeightHigh,
 		&s.ArtistDistanceMinutes, &s.LoudnessNormalization, &s.LoudnessTargetLUFS, &s.SkipSilence, &s.MaxUploadMB,
-		&s.HistoryRetentionDays, &s.ImportIntervalMinutes, &s.ImportBatchSize, &s.ImportSettleSeconds)
+		&s.HistoryRetentionDays, &s.ImportIntervalMinutes, &s.ImportBatchSize, &s.ImportSettleSeconds,
+		&s.ListenerRetentionDays)
 	return s, mapError(err)
 }
 
@@ -73,12 +76,12 @@ func (q Queries) UpdateSettings(ctx context.Context, s Settings) error {
 		 weight_low = $11, weight_medium = $12, weight_high = $13, artist_distance_minutes = $14,
 		 loudness_normalization = $15, loudness_target_lufs = $16, skip_silence = $17, max_upload_mb = $18,
 		 history_retention_days = $19, import_interval_minutes = $20, import_batch_size = $21,
-		 import_settle_seconds = $22, updated_at = now()`,
+		 import_settle_seconds = $22, listener_retention_days = $23, updated_at = now()`,
 		s.PortRangeMin, s.PortRangeMax, s.AuthFailureLimit, s.AuthFailureWindowSeconds,
 		s.MaxEncoders, s.MaxListeners, s.MaxListenersPerIP,
 		s.RotationLowHours, s.RotationMediumHours, s.RotationHighHours, s.WeightLow, s.WeightMedium, s.WeightHigh,
 		s.ArtistDistanceMinutes, s.LoudnessNormalization, s.LoudnessTargetLUFS, s.SkipSilence, s.MaxUploadMB,
-		s.HistoryRetentionDays, s.ImportIntervalMinutes, s.ImportBatchSize, s.ImportSettleSeconds))
+		s.HistoryRetentionDays, s.ImportIntervalMinutes, s.ImportBatchSize, s.ImportSettleSeconds, s.ListenerRetentionDays))
 }
 
 // Certificate is the stored TLS certificate.

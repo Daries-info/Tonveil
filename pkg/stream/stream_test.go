@@ -102,8 +102,8 @@ func (h *harness) newEngine() *stream.Engine {
 				h.mu.Unlock()
 			}
 			return c, err
-		}, Encoder: func(kbit int) (audio.Codec, error) {
-			c, err := audio.NewMP3Encoder(kbit)
+		}, Encoder: func(v audio.Variant) (audio.Codec, error) {
+			c, err := audio.NewEncoder(v)
 			if err == nil {
 				h.mu.Lock()
 				h.encoders = append(h.encoders, c)
@@ -705,7 +705,7 @@ func TestAudioReachesListeners(t *testing.T) {
 // sendMP3 sends an MP3 tone of the given length at playing speed.
 func sendMP3(t *testing.T, d *djConn, length time.Duration) {
 	t.Helper()
-	enc, err := audio.NewMP3Encoder(192)
+	enc, err := audio.NewEncoder(audio.Variant{Format: audio.FormatMP3, Kbit: 192})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -801,7 +801,7 @@ func TestListeners(t *testing.T) {
 		t.Errorf("HTTPS at 320k: %d bytes", len(secure.bytes()))
 	}
 
-	for _, query := range []string{"?bitrate=64", "?format=aac", "?bitrate=abc"} {
+	for _, query := range []string{"?bitrate=64", "?format=flac", "?bitrate=abc"} {
 		if l := listen(t, "http", st, query); l.resp.StatusCode != 400 {
 			t.Errorf("%s: %d", query, l.resp.StatusCode)
 		}
@@ -824,7 +824,8 @@ func TestListeners(t *testing.T) {
 
 	// Limits apply to new connections at once.
 	settings := *h.settings.Load()
-	settings.MaxEncoders, settings.MaxListenersPerIP = 2, 20
+	// The default variant takes no place, so 320k is the one that counts.
+	settings.MaxEncoders, settings.MaxListenersPerIP = 1, 20
 	h.settings.Store(&settings)
 	if l := listen(t, "http", st, "?bitrate=192"); l.resp.StatusCode != 503 {
 		t.Errorf("encoder limit: %d", l.resp.StatusCode)

@@ -29,9 +29,9 @@ func NewMP3Splitter(kbit int) *MP3Splitter {
 }
 
 // Push adds encoder output and returns the complete frames.
-func (s *MP3Splitter) Push(data []byte) [][]byte {
+func (s *MP3Splitter) Push(data []byte) []Packet {
 	s.buf = append(s.buf, data...)
-	var frames [][]byte
+	var frames []Packet
 	pos := 0
 	for pos+s.size <= len(s.buf) {
 		h := s.buf[pos:]
@@ -40,7 +40,7 @@ func (s *MP3Splitter) Push(data []byte) [][]byte {
 			pos++
 			continue
 		}
-		frames = append(frames, append([]byte(nil), s.buf[pos:pos+s.size]...))
+		frames = append(frames, Packet{Data: append([]byte(nil), s.buf[pos:pos+s.size]...), Samples: SamplesPerMP3Frame})
 		pos += s.size
 	}
 	s.buf = s.buf[:copy(s.buf, s.buf[pos:])]

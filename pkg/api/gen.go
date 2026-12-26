@@ -245,6 +245,51 @@ func (e StreamCreateDefaultBitrate) Valid() bool {
 	}
 }
 
+// Defines values for StreamCreateListenerBitrates.
+const (
+	StreamCreateListenerBitratesN128 StreamCreateListenerBitrates = 128
+	StreamCreateListenerBitratesN192 StreamCreateListenerBitrates = 192
+	StreamCreateListenerBitratesN256 StreamCreateListenerBitrates = 256
+	StreamCreateListenerBitratesN320 StreamCreateListenerBitrates = 320
+)
+
+// Valid indicates whether the value is a known member of the StreamCreateListenerBitrates enum.
+func (e StreamCreateListenerBitrates) Valid() bool {
+	switch e {
+	case StreamCreateListenerBitratesN128:
+		return true
+	case StreamCreateListenerBitratesN192:
+		return true
+	case StreamCreateListenerBitratesN256:
+		return true
+	case StreamCreateListenerBitratesN320:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StreamCreateListenerFormats.
+const (
+	StreamCreateListenerFormatsAac  StreamCreateListenerFormats = "aac"
+	StreamCreateListenerFormatsMp3  StreamCreateListenerFormats = "mp3"
+	StreamCreateListenerFormatsOpus StreamCreateListenerFormats = "opus"
+)
+
+// Valid indicates whether the value is a known member of the StreamCreateListenerFormats enum.
+func (e StreamCreateListenerFormats) Valid() bool {
+	switch e {
+	case StreamCreateListenerFormatsAac:
+		return true
+	case StreamCreateListenerFormatsMp3:
+		return true
+	case StreamCreateListenerFormatsOpus:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StreamStatusDjState.
 const (
 	Grace   StreamStatusDjState = "grace"
@@ -320,6 +365,51 @@ func (e StreamUpdateDefaultBitrate) Valid() bool {
 	}
 }
 
+// Defines values for StreamUpdateListenerBitrates.
+const (
+	StreamUpdateListenerBitratesN128 StreamUpdateListenerBitrates = 128
+	StreamUpdateListenerBitratesN192 StreamUpdateListenerBitrates = 192
+	StreamUpdateListenerBitratesN256 StreamUpdateListenerBitrates = 256
+	StreamUpdateListenerBitratesN320 StreamUpdateListenerBitrates = 320
+)
+
+// Valid indicates whether the value is a known member of the StreamUpdateListenerBitrates enum.
+func (e StreamUpdateListenerBitrates) Valid() bool {
+	switch e {
+	case StreamUpdateListenerBitratesN128:
+		return true
+	case StreamUpdateListenerBitratesN192:
+		return true
+	case StreamUpdateListenerBitratesN256:
+		return true
+	case StreamUpdateListenerBitratesN320:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StreamUpdateListenerFormats.
+const (
+	StreamUpdateListenerFormatsAac  StreamUpdateListenerFormats = "aac"
+	StreamUpdateListenerFormatsMp3  StreamUpdateListenerFormats = "mp3"
+	StreamUpdateListenerFormatsOpus StreamUpdateListenerFormats = "opus"
+)
+
+// Valid indicates whether the value is a known member of the StreamUpdateListenerFormats enum.
+func (e StreamUpdateListenerFormats) Valid() bool {
+	switch e {
+	case StreamUpdateListenerFormatsAac:
+		return true
+	case StreamUpdateListenerFormatsMp3:
+		return true
+	case StreamUpdateListenerFormatsOpus:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TrackSource.
 const (
 	TrackSourceAutodj TrackSource = "autodj"
@@ -347,6 +437,48 @@ const (
 func (e GetHealth200JSONResponseBodyStatus) Valid() bool {
 	switch e {
 	case Ok:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetStatisticsParamsInterval.
+const (
+	Day   GetStatisticsParamsInterval = "day"
+	Hour  GetStatisticsParamsInterval = "hour"
+	Month GetStatisticsParamsInterval = "month"
+)
+
+// Valid indicates whether the value is a known member of the GetStatisticsParamsInterval enum.
+func (e GetStatisticsParamsInterval) Valid() bool {
+	switch e {
+	case Day:
+		return true
+	case Hour:
+		return true
+	case Month:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetStatisticsParamsGroupBy.
+const (
+	Bitrate GetStatisticsParamsGroupBy = "bitrate"
+	Country GetStatisticsParamsGroupBy = "country"
+	Format  GetStatisticsParamsGroupBy = "format"
+)
+
+// Valid indicates whether the value is a known member of the GetStatisticsParamsGroupBy enum.
+func (e GetStatisticsParamsGroupBy) Valid() bool {
+	switch e {
+	case Bitrate:
+		return true
+	case Country:
+		return true
+	case Format:
 		return true
 	default:
 		return false
@@ -485,6 +617,27 @@ type Event struct {
 
 // EventType defines model for Event.Type.
 type EventType string
+
+// Geoip defines model for Geoip.
+type Geoip struct {
+	AccountId *string `json:"account_id,omitempty"`
+
+	// Attribution Notice that the license of the data requires
+	Attribution string     `json:"attribution"`
+	CheckedAt   *time.Time `json:"checked_at,omitempty"`
+	Configured  bool       `json:"configured"`
+
+	// DatabaseBuiltAt Absent without a database
+	DatabaseBuiltAt *time.Time `json:"database_built_at,omitempty"`
+	DownloadedAt    *time.Time `json:"downloaded_at,omitempty"`
+	LastError       *string    `json:"last_error,omitempty"`
+}
+
+// GeoipSet defines model for GeoipSet.
+type GeoipSet struct {
+	AccountId  string `json:"account_id"`
+	LicenseKey string `json:"license_key"`
+}
 
 // HistoryEntry defines model for HistoryEntry.
 type HistoryEntry struct {
@@ -978,6 +1131,7 @@ type Settings struct {
 	ImportBatchSize          int  `json:"import_batch_size"`
 	ImportIntervalMinutes    int  `json:"import_interval_minutes"`
 	ImportSettleSeconds      int  `json:"import_settle_seconds"`
+	ListenerRetentionDays    int  `json:"listener_retention_days"`
 	LoudnessNormalization    bool `json:"loudness_normalization"`
 	LoudnessTargetLufs       int  `json:"loudness_target_lufs"`
 	MaxEncoders              int  `json:"max_encoders"`
@@ -1009,7 +1163,10 @@ type SettingsUpdate struct {
 	ImportIntervalMinutes *int `json:"import_interval_minutes,omitempty"`
 
 	// ImportSettleSeconds How long a file must stay unchanged before it is imported
-	ImportSettleSeconds   *int  `json:"import_settle_seconds,omitempty"`
+	ImportSettleSeconds *int `json:"import_settle_seconds,omitempty"`
+
+	// ListenerRetentionDays How long single listener sessions are kept; sums stay
+	ListenerRetentionDays *int  `json:"listener_retention_days,omitempty"`
 	LoudnessNormalization *bool `json:"loudness_normalization,omitempty"`
 	LoudnessTargetLufs    *int  `json:"loudness_target_lufs,omitempty"`
 
@@ -1035,24 +1192,57 @@ type SettingsUpdate struct {
 	WeightMedium *int `json:"weight_medium,omitempty"`
 }
 
+// StatisticsEntry defines model for StatisticsEntry.
+type StatisticsEntry struct {
+	Bitrate *int `json:"bitrate,omitempty"`
+
+	// Bytes Audio sent
+	Bytes int64 `json:"bytes"`
+
+	// Country Two letter country code; empty if unknown
+	Country *string `json:"country,omitempty"`
+	Format  *string `json:"format,omitempty"`
+
+	// PeakListeners Most listeners at the same time
+	PeakListeners *int `json:"peak_listeners,omitempty"`
+
+	// ReturningListeners Listeners who had been there on an earlier day
+	ReturningListeners *int `json:"returning_listeners,omitempty"`
+
+	// Seconds Listening time of all listeners
+	Seconds int64 `json:"seconds"`
+
+	// Sessions Sessions of at least 10 seconds that began in it
+	Sessions int64 `json:"sessions"`
+
+	// Start Start of the hour, day or month
+	Start time.Time `json:"start"`
+
+	// UniqueListeners Different listeners
+	UniqueListeners *int `json:"unique_listeners,omitempty"`
+}
+
 // Stream defines model for Stream.
 type Stream struct {
-	AutodjEnabled   bool                                  `json:"autodj_enabled"`
-	BasePlaylistId  nullable.Nullable[openapi_types.UUID] `json:"base_playlist_id"`
-	CreatedAt       time.Time                             `json:"created_at"`
-	CrossfadeMs     int                                   `json:"crossfade_ms"`
-	DefaultBitrate  int                                   `json:"default_bitrate"`
-	Description     string                                `json:"description"`
-	DjBufferMs      int                                   `json:"dj_buffer_ms"`
-	DjPort          int                                   `json:"dj_port"`
-	GraceSeconds    int                                   `json:"grace_seconds"`
-	Id              openapi_types.UUID                    `json:"id"`
-	ListenerPort    int                                   `json:"listener_port"`
-	MaxWaitSeconds  nullable.Nullable[int]                `json:"max_wait_seconds"`
-	Name            string                                `json:"name"`
-	RestartRequired bool                                  `json:"restart_required"`
-	Timezone        string                                `json:"timezone"`
-	UpdatedAt       time.Time                             `json:"updated_at"`
+	AutodjEnabled    bool                                  `json:"autodj_enabled"`
+	BasePlaylistId   nullable.Nullable[openapi_types.UUID] `json:"base_playlist_id"`
+	CreatedAt        time.Time                             `json:"created_at"`
+	CrossfadeMs      int                                   `json:"crossfade_ms"`
+	DefaultBitrate   int                                   `json:"default_bitrate"`
+	Description      string                                `json:"description"`
+	DjBufferMs       int                                   `json:"dj_buffer_ms"`
+	DjPort           int                                   `json:"dj_port"`
+	GraceSeconds     int                                   `json:"grace_seconds"`
+	Id               openapi_types.UUID                    `json:"id"`
+	ListenerBitrates []int                                 `json:"listener_bitrates"`
+	ListenerFormats  []string                              `json:"listener_formats"`
+	ListenerPort     int                                   `json:"listener_port"`
+	MaxWaitSeconds   nullable.Nullable[int]                `json:"max_wait_seconds"`
+	Name             string                                `json:"name"`
+	OpusTitles       bool                                  `json:"opus_titles"`
+	RestartRequired  bool                                  `json:"restart_required"`
+	Timezone         string                                `json:"timezone"`
+	UpdatedAt        time.Time                             `json:"updated_at"`
 }
 
 // StreamCreate defines model for StreamCreate.
@@ -1069,16 +1259,31 @@ type StreamCreate struct {
 	DjBufferMs     *int                        `json:"dj_buffer_ms,omitempty"`
 	DjPort         *int                        `json:"dj_port,omitempty"`
 	GraceSeconds   *int                        `json:"grace_seconds,omitempty"`
-	ListenerPort   *int                        `json:"listener_port,omitempty"`
+
+	// ListenerBitrates Bitrates listeners may choose. MP3 at the default bitrate is always offered
+	ListenerBitrates *[]StreamCreateListenerBitrates `json:"listener_bitrates,omitempty"`
+
+	// ListenerFormats Formats listeners may choose. MP3 at the default bitrate is always offered
+	ListenerFormats *[]StreamCreateListenerFormats `json:"listener_formats,omitempty"`
+	ListenerPort    *int                           `json:"listener_port,omitempty"`
 
 	// MaxWaitSeconds Longest time a waiting DJ or a new schedule waits for the title on air to end; null = no limit
 	MaxWaitSeconds nullable.Nullable[int] `json:"max_wait_seconds,omitempty"`
 	Name           string                 `json:"name"`
-	Timezone       *string                `json:"timezone,omitempty"`
+
+	// OpusTitles Put the title into the Ogg stream of Opus listeners. Some players stop at a title change
+	OpusTitles *bool   `json:"opus_titles,omitempty"`
+	Timezone   *string `json:"timezone,omitempty"`
 }
 
 // StreamCreateDefaultBitrate defines model for StreamCreate.DefaultBitrate.
 type StreamCreateDefaultBitrate int
+
+// StreamCreateListenerBitrates defines model for StreamCreate.ListenerBitrates.
+type StreamCreateListenerBitrates int
+
+// StreamCreateListenerFormats defines model for StreamCreate.ListenerFormats.
+type StreamCreateListenerFormats string
 
 // StreamStatus defines model for StreamStatus.
 type StreamStatus struct {
@@ -1104,6 +1309,13 @@ type StreamStatus struct {
 	Running         bool                `json:"running"`
 	Title           string              `json:"title"`
 	Track           *Track              `json:"track,omitempty"`
+
+	// Variants Running encoders
+	Variants *[]struct {
+		Bitrate   int    `json:"bitrate"`
+		Format    string `json:"format"`
+		Listeners int    `json:"listeners"`
+	} `json:"variants,omitempty"`
 }
 
 // StreamStatusDjState defines model for StreamStatus.Dj.State.
@@ -1129,16 +1341,31 @@ type StreamUpdate struct {
 	DjBufferMs   *int `json:"dj_buffer_ms,omitempty"`
 	DjPort       *int `json:"dj_port,omitempty"`
 	GraceSeconds *int `json:"grace_seconds,omitempty"`
-	ListenerPort *int `json:"listener_port,omitempty"`
+
+	// ListenerBitrates Bitrates listeners may choose. MP3 at the default bitrate is always offered
+	ListenerBitrates *[]StreamUpdateListenerBitrates `json:"listener_bitrates,omitempty"`
+
+	// ListenerFormats Formats listeners may choose. MP3 at the default bitrate is always offered
+	ListenerFormats *[]StreamUpdateListenerFormats `json:"listener_formats,omitempty"`
+	ListenerPort    *int                           `json:"listener_port,omitempty"`
 
 	// MaxWaitSeconds Longest time a waiting DJ or a new schedule waits for the title on air to end; null = no limit
 	MaxWaitSeconds nullable.Nullable[int] `json:"max_wait_seconds,omitempty"`
 	Name           *string                `json:"name,omitempty"`
-	Timezone       *string                `json:"timezone,omitempty"`
+
+	// OpusTitles Put the title into the Ogg stream of Opus listeners. Some players stop at a title change
+	OpusTitles *bool   `json:"opus_titles,omitempty"`
+	Timezone   *string `json:"timezone,omitempty"`
 }
 
 // StreamUpdateDefaultBitrate defines model for StreamUpdate.DefaultBitrate.
 type StreamUpdateDefaultBitrate int
+
+// StreamUpdateListenerBitrates defines model for StreamUpdate.ListenerBitrates.
+type StreamUpdateListenerBitrates int
+
+// StreamUpdateListenerFormats defines model for StreamUpdate.ListenerFormats.
+type StreamUpdateListenerFormats string
 
 // TlsInfo defines model for TlsInfo.
 type TlsInfo struct {
@@ -1285,6 +1512,23 @@ type GetHistoryParams struct {
 	Limit *int       `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetStatisticsParams defines parameters for GetStatistics.
+type GetStatisticsParams struct {
+	// From Default is 24 hours, 30 days or 12 months before to, by interval
+	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Default is now
+	To       *time.Time                   `form:"to,omitempty" json:"to,omitempty"`
+	Interval *GetStatisticsParamsInterval `form:"interval,omitempty" json:"interval,omitempty"`
+	GroupBy  *GetStatisticsParamsGroupBy  `form:"group_by,omitempty" json:"group_by,omitempty"`
+}
+
+// GetStatisticsParamsInterval defines parameters for GetStatistics.
+type GetStatisticsParamsInterval string
+
+// GetStatisticsParamsGroupBy defines parameters for GetStatistics.
+type GetStatisticsParamsGroupBy string
+
 // SetTlsJSONBody defines body for SetTls for application/json ContentType.
 type SetTlsJSONBody struct {
 	// CertificatePem Certificate including intermediate certificates
@@ -1306,6 +1550,9 @@ type CreateDjJSONRequestBody = DjCreate
 
 // UpdateDjJSONRequestBody defines body for UpdateDj for application/json ContentType.
 type UpdateDjJSONRequestBody = DjUpdate
+
+// SetGeoipJSONRequestBody defines body for SetGeoip for application/json ContentType.
+type SetGeoipJSONRequestBody = GeoipSet
 
 // CreateImportFolderJSONRequestBody defines body for CreateImportFolder for application/json ContentType.
 type CreateImportFolderJSONRequestBody = ImportFolderCreate
@@ -1411,6 +1658,18 @@ type ServerInterface interface {
 	// SubscribeEvents WebSocket with events
 	// (GET /events)
 	SubscribeEvents(ctx echo.Context) error
+	// DeleteGeoip Remove the account and the country database
+	// (DELETE /geoip)
+	DeleteGeoip(ctx echo.Context) error
+	// GetGeoip State of the country database
+	// (GET /geoip)
+	GetGeoip(ctx echo.Context) error
+	// SetGeoip Set the MaxMind account for GeoLite2
+	// (PUT /geoip)
+	SetGeoip(ctx echo.Context) error
+	// UpdateGeoip Look for a new country database now
+	// (POST /geoip/update)
+	UpdateGeoip(ctx echo.Context) error
 	// GetHealth Sign of life without authentication
 	// (GET /health)
 	GetHealth(ctx echo.Context) error
@@ -1588,6 +1847,9 @@ type ServerInterface interface {
 	// StartStream Start a stream and open its ports
 	// (POST /streams/{streamId}/start)
 	StartStream(ctx echo.Context, streamId StreamId) error
+	// GetStatistics Listener numbers of a stream
+	// (GET /streams/{streamId}/statistics)
+	GetStatistics(ctx echo.Context, streamId StreamId, params GetStatisticsParams) error
 	// GetStreamStatus What a stream is doing right now
 	// (GET /streams/{streamId}/status)
 	GetStreamStatus(ctx echo.Context, streamId StreamId) error
@@ -1770,6 +2032,42 @@ func (w *ServerInterfaceWrapper) SubscribeEvents(ctx echo.Context) error {
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.SubscribeEvents(ctx)
+	return err
+}
+
+// DeleteGeoip converts echo context to params.
+func (w *ServerInterfaceWrapper) DeleteGeoip(ctx echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.DeleteGeoip(ctx)
+	return err
+}
+
+// GetGeoip converts echo context to params.
+func (w *ServerInterfaceWrapper) GetGeoip(ctx echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.GetGeoip(ctx)
+	return err
+}
+
+// SetGeoip converts echo context to params.
+func (w *ServerInterfaceWrapper) SetGeoip(ctx echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.SetGeoip(ctx)
+	return err
+}
+
+// UpdateGeoip converts echo context to params.
+func (w *ServerInterfaceWrapper) UpdateGeoip(ctx echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.UpdateGeoip(ctx)
 	return err
 }
 
@@ -2772,6 +3070,52 @@ func (w *ServerInterfaceWrapper) StartStream(ctx echo.Context) error {
 	return err
 }
 
+// GetStatistics converts echo context to params.
+func (w *ServerInterfaceWrapper) GetStatistics(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetStatisticsParams
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", ctx.QueryParams(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter from: %s", err))
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", ctx.QueryParams(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter to: %s", err))
+	}
+
+	// ------------- Optional query parameter "interval" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "interval", ctx.QueryParams(), &params.Interval, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter interval: %s", err))
+	}
+
+	// ------------- Optional query parameter "group_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "group_by", ctx.QueryParams(), &params.GroupBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter group_by: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.GetStatistics(ctx, streamId, params)
+	return err
+}
+
 // GetStreamStatus converts echo context to params.
 func (w *ServerInterfaceWrapper) GetStreamStatus(ctx echo.Context) error {
 	var err error
@@ -2943,6 +3287,11 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	router.DELETE(options.BaseURL+"/streams/:streamId/inserts/:insertId", wrapper.DeleteInsert, options.OperationMiddlewares["deleteInsert"]...)
 	router.PATCH(options.BaseURL+"/streams/:streamId/inserts/:insertId", wrapper.UpdateInsert, options.OperationMiddlewares["updateInsert"]...)
 	router.GET(options.BaseURL+"/streams/:streamId/history", wrapper.GetHistory, options.OperationMiddlewares["getHistory"]...)
+	router.GET(options.BaseURL+"/streams/:streamId/statistics", wrapper.GetStatistics, options.OperationMiddlewares["getStatistics"]...)
+	router.DELETE(options.BaseURL+"/geoip", wrapper.DeleteGeoip, options.OperationMiddlewares["deleteGeoip"]...)
+	router.GET(options.BaseURL+"/geoip", wrapper.GetGeoip, options.OperationMiddlewares["getGeoip"]...)
+	router.PUT(options.BaseURL+"/geoip", wrapper.SetGeoip, options.OperationMiddlewares["setGeoip"]...)
+	router.POST(options.BaseURL+"/geoip/update", wrapper.UpdateGeoip, options.OperationMiddlewares["updateGeoip"]...)
 	router.GET(options.BaseURL+"/events", wrapper.SubscribeEvents, options.OperationMiddlewares["subscribeEvents"]...)
 
 }

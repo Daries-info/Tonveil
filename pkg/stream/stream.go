@@ -51,6 +51,12 @@ type DJStatus struct {
 	OnAirAt time.Time
 }
 
+// VariantStatus is one running encoder.
+type VariantStatus struct {
+	Variant   audio.Variant
+	Listeners int
+}
+
 // TrackStatus is a title on air.
 type TrackStatus struct {
 	TrackInfo
@@ -65,6 +71,8 @@ type Status struct {
 	Title     string
 	Listeners int
 	LastError string
+	// Variants are the running encoders.
+	Variants []VariantStatus
 	// Track is the title on air, Next the prepared one.
 	Track *TrackStatus
 	Next  *TrackInfo
@@ -125,7 +133,10 @@ type Stream struct {
 	stopping bool
 	pos      int64 // frames played since the start
 	history  [][]float32
-	encoders map[int]*encoder
+	encoders map[audio.Variant]*encoder
+	// variants counts per address the listeners of variants other than the
+	// default one.
+	variants map[string]map[audio.Variant]int
 	slot     *slot
 	source   *Session // feeds the program
 	pending  *Session // takes over once its buffer is filled
@@ -190,7 +201,8 @@ func newStream(e *Engine, st storage.Stream) *Stream {
 		done:         make(chan struct{}),
 		ctx:          ctx,
 		cancel:       cancel,
-		encoders:     map[int]*encoder{},
+		encoders:     map[audio.Variant]*encoder{},
+		variants:     map[string]map[audio.Variant]int{},
 		title:        st.Name,
 	}
 	s.config.Store(&st)
@@ -238,7 +250,11 @@ func (s *Stream) loop() {
 		case now := <-timer.C:
 			due := int64(now.Sub(start) / audio.BlockDuration)
 			// After a long stall skip the gap instead of producing a burst.
-			blocks = max(blocks, due-maxCatchUp)
+			if skipped := due - maxCatchUp - blocks; skipped > 0 {
+				s.engine.o.Logger.Warn(s.engine.o.Lang.T(i18n.LogStreamLate), "stream", s.ID,
+					"skipped", time.Duration(skipped)*audio.BlockDuration)
+				blocks += skipped
+			}
 			for ; blocks <= due; blocks++ {
 				s.tick(now)
 			}
@@ -268,13 +284,13 @@ func (s *Stream) tick(now time.Time) {
 		s.history = append(s.history[:0], s.history[1:]...)
 	}
 	s.history = append(s.history, block)
-	for kbit, enc := range s.encoders {
+	for v, enc := range s.encoders {
 		if !enc.feed(block) {
-			s.engine.o.Logger.Error(s.engine.o.Lang.T(i18n.LogEncoderFailed), "stream", s.ID, "bitrate", kbit, "error", "input queue full")
+			s.engine.o.Logger.Error(s.engine.o.Lang.T(i18n.LogEncoderFailed), "stream", s.ID, "variant", v.String(), "error", "input queue full")
 			enc.kill()
 		}
 		if enc.listeners == 0 && now.Sub(enc.idleSince) >= s.engine.o.EncoderIdle {
-			s.removeEncoder(kbit)
+			s.removeEncoder(v)
 		}
 	}
 	s.pos += audio.BlockFrames
@@ -695,6 +711,7 @@ func (s *Stream) snapshot() {
 			status.DJ.OnAirAt = time.Now().Add(s.onAirIn())
 		}
 	}
+	status.Variants = s.variantStatus()
 	if s.feeder != nil {
 		if next, ok := s.feeder.Next(); ok {
 			status.Next = &next
@@ -722,6 +739,9 @@ func (s *Stream) onAirIn() time.Duration {
 func (s *Stream) configure(st storage.Stream) {
 	old := s.Config()
 	s.config.Store(&st)
+	for _, enc := range s.encoders {
+		enc.setTitles(st.OpusTitles)
+	}
 	if old.Name != st.Name && s.source == nil && (s.cur == nil || s.cur.info.Display == "") {
 		s.timeline.Set(s.pos, st.Name)
 	}
@@ -744,8 +764,8 @@ func (s *Stream) shutdown() {
 		s.dropPaused()
 		s.dropTail()
 		s.kickSlot(CodeStreamStopped, 0)
-		for kbit := range s.encoders {
-			s.removeEncoder(kbit)
+		for v := range s.encoders {
+			s.removeEncoder(v)
 		}
 		if s.cur != nil {
 			s.cur.track.Close()

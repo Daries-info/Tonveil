@@ -68,6 +68,7 @@ func toSettings(v storage.Settings) Settings {
 		ImportIntervalMinutes:    v.ImportIntervalMinutes,
 		ImportBatchSize:          v.ImportBatchSize,
 		ImportSettleSeconds:      v.ImportSettleSeconds,
+		ListenerRetentionDays:    v.ListenerRetentionDays,
 	}
 }
 
@@ -117,6 +118,7 @@ func (s *Server) UpdateSettings(c echo.Context) error {
 			ImportIntervalMinutes:    valueOr(req.ImportIntervalMinutes, old.ImportIntervalMinutes),
 			ImportBatchSize:          valueOr(req.ImportBatchSize, old.ImportBatchSize),
 			ImportSettleSeconds:      valueOr(req.ImportSettleSeconds, old.ImportSettleSeconds),
+			ListenerRetentionDays:    valueOr(req.ListenerRetentionDays, old.ListenerRetentionDays),
 		}
 		if next.PortRangeMin >= next.PortRangeMax {
 			return badRequest(i18n.ErrPortRangeOrder)

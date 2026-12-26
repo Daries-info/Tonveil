@@ -84,6 +84,7 @@ tags:
   - name: library
   - name: playlists
   - name: autodj
+  - name: statistics
 
 paths:
   /health:
@@ -1335,6 +1336,89 @@ paths:
                     type: array
                     items: { $ref: "#/components/schemas/HistoryEntry" }
         default: { $ref: "#/components/responses/Error" }
+  /streams/{streamId}/statistics:
+    parameters:
+      - $ref: "#/components/parameters/StreamId"
+    get:
+      operationId: getStatistics
+      tags: [statistics]
+      summary: Listener numbers of a stream
+      description: |
+        Only sums. Hours, days and months are those of the time zone of the
+        stream. Different and returning listeners cannot be added up, so they
+        are only there per day and month and without group_by; so is the peak,
+        which is there per hour, day and month without group_by. Sums are
+        written once a minute; different listeners are counted every five
+        minutes per day and once an hour per month, so they may lag behind.
+      x-permission: streams:read
+      x-stream-scoped: true
+      parameters:
+        - { name: from, in: query, description: "Default is 24 hours, 30 days or 12 months before to, by interval", schema: { type: string, format: date-time } }
+        - { name: to, in: query, description: Default is now, schema: { type: string, format: date-time } }
+        - { name: interval, in: query, schema: { type: string, enum: [hour, day, month], default: day } }
+        - { name: group_by, in: query, schema: { type: string, enum: [country, format, bitrate] } }
+      responses:
+        "200":
+          description: Entries, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/StatisticsEntry" }
+        default: { $ref: "#/components/responses/Error" }
+  /geoip:
+    get:
+      operationId: getGeoip
+      tags: [settings]
+      summary: State of the country database
+      x-permission: settings:read
+      responses:
+        "200":
+          description: State
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Geoip" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      operationId: setGeoip
+      tags: [settings]
+      summary: Set the MaxMind account for GeoLite2
+      description: The download starts at once. The license key is stored and never shown again.
+      x-permission: settings:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GeoipSet" }
+      responses:
+        "200":
+          description: Stored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Geoip" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteGeoip
+      tags: [settings]
+      summary: Remove the account and the country database
+      x-permission: settings:write
+      responses:
+        "204": { description: Removed }
+        default: { $ref: "#/components/responses/Error" }
+  /geoip/update:
+    post:
+      operationId: updateGeoip
+      tags: [settings]
+      summary: Look for a new country database now
+      description: At most once a minute.
+      x-permission: settings:write
+      responses:
+        "202": { description: Started; see the state for the result }
+        default: { $ref: "#/components/responses/Error" }
   /events:
     get:
       operationId: subscribeEvents
@@ -1568,6 +1652,9 @@ components:
         - crossfade_ms
         - dj_buffer_ms
         - default_bitrate
+        - listener_formats
+        - listener_bitrates
+        - opus_titles
         - autodj_enabled
         - base_playlist_id
         - restart_required
@@ -1585,6 +1672,13 @@ components:
         crossfade_ms: { type: integer }
         dj_buffer_ms: { type: integer }
         default_bitrate: { type: integer }
+        listener_formats:
+          type: array
+          items: { type: string }
+        listener_bitrates:
+          type: array
+          items: { type: integer }
+        opus_titles: { type: boolean }
         autodj_enabled: { type: boolean }
         base_playlist_id: { type: string, format: uuid, nullable: true }
         restart_required: { type: boolean }
@@ -1611,6 +1705,21 @@ components:
         crossfade_ms: { type: integer, minimum: 0, maximum: 10000, default: 0, description: How long titles overlap; 0 switches the crossfade off. Jingles and ads are not crossfaded }
         dj_buffer_ms: { type: integer, minimum: 200, maximum: 10000, default: 2000 }
         default_bitrate: { type: integer, enum: [128, 192, 256, 320], default: 128 }
+        listener_formats:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { type: string, enum: [mp3, aac, opus] }
+          description: Formats listeners may choose. MP3 at the default bitrate is always offered
+        listener_bitrates:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { type: integer, enum: [128, 192, 256, 320] }
+          description: Bitrates listeners may choose. MP3 at the default bitrate is always offered
+        opus_titles:
+          type: boolean
+          description: Put the title into the Ogg stream of Opus listeners. Some players stop at a title change
         autodj_enabled: { type: boolean, default: false }
         base_playlist_id:
           type: string
@@ -1642,6 +1751,21 @@ components:
           maximum: 10000
           description: Applies from the next DJ connection
         default_bitrate: { type: integer, enum: [128, 192, 256, 320] }
+        listener_formats:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { type: string, enum: [mp3, aac, opus] }
+          description: Formats listeners may choose. MP3 at the default bitrate is always offered
+        listener_bitrates:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { type: integer, enum: [128, 192, 256, 320] }
+          description: Bitrates listeners may choose. MP3 at the default bitrate is always offered
+        opus_titles:
+          type: boolean
+          description: Put the title into the Ogg stream of Opus listeners. Some players stop at a title change
         autodj_enabled:
           type: boolean
           description: Switching off takes effect at the end of the running title
@@ -1650,6 +1774,41 @@ components:
           format: uuid
           nullable: true
           description: A shared playlist or one of this stream; null plays the default playlist
+
+    StatisticsEntry:
+      type: object
+      required: [start, sessions, seconds, bytes]
+      properties:
+        start: { type: string, format: date-time, description: "Start of the hour, day or month" }
+        sessions: { type: integer, format: int64, description: Sessions of at least 10 seconds that began in it }
+        seconds: { type: integer, format: int64, description: Listening time of all listeners }
+        bytes: { type: integer, format: int64, description: Audio sent }
+        peak_listeners: { type: integer, description: Most listeners at the same time }
+        unique_listeners: { type: integer, description: Different listeners }
+        returning_listeners: { type: integer, description: Listeners who had been there on an earlier day }
+        country: { type: string, description: Two letter country code; empty if unknown }
+        format: { type: string }
+        bitrate: { type: integer }
+
+    Geoip:
+      type: object
+      required: [configured, attribution]
+      properties:
+        configured: { type: boolean }
+        account_id: { type: string }
+        database_built_at: { type: string, format: date-time, description: Absent without a database }
+        downloaded_at: { type: string, format: date-time }
+        checked_at: { type: string, format: date-time }
+        last_error: { type: string }
+        attribution: { type: string, description: Notice that the license of the data requires }
+
+    GeoipSet:
+      type: object
+      additionalProperties: false
+      required: [account_id, license_key]
+      properties:
+        account_id: { type: string, pattern: "^[0-9]{1,20}$" }
+        license_key: { type: string, minLength: 1, maxLength: 200, format: password }
 
     StreamStatus:
       type: object
@@ -1678,6 +1837,16 @@ components:
         next: { $ref: "#/components/schemas/Track" }
         title: { type: string }
         listeners: { type: integer }
+        variants:
+          type: array
+          description: Running encoders
+          items:
+            type: object
+            required: [format, bitrate, listeners]
+            properties:
+              format: { type: string }
+              bitrate: { type: integer }
+              listeners: { type: integer }
         restart_required: { type: boolean }
         last_error:
           type: string
@@ -1751,6 +1920,7 @@ components:
         - import_interval_minutes
         - import_batch_size
         - import_settle_seconds
+        - listener_retention_days
       properties:
         port_range_min: { type: integer }
         port_range_max: { type: integer }
@@ -1774,6 +1944,7 @@ components:
         import_interval_minutes: { type: integer }
         import_batch_size: { type: integer }
         import_settle_seconds: { type: integer }
+        listener_retention_days: { type: integer }
 
     SettingsUpdate:
       type: object
@@ -1823,6 +1994,11 @@ components:
           minimum: 1
           maximum: 10000
           description: Most files one import takes, over all folders
+        listener_retention_days:
+          type: integer
+          minimum: 32
+          maximum: 400
+          description: How long single listener sessions are kept; sums stay
         import_settle_seconds:
           type: integer
           minimum: 1

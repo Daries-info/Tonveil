@@ -588,3 +588,73 @@
   de: "Zeitplan, der den Titel gewählt hat"
 - en: "Insert that chose the title"
   de: "Einschub, der den Titel gewählt hat"
+- en: "Listener numbers of a stream"
+  de: "Hörerzahlen eines Streams"
+- en: |
+    Only sums. Hours, days and months are those of the time zone of the
+    stream. Different and returning listeners cannot be added up, so they
+    are only there per day and month and without group_by; so is the peak,
+    which is there per hour, day and month without group_by. Sums are
+    written once a minute; different listeners are counted every five
+    minutes per day and once an hour per month, so they may lag behind.
+  de: |
+    Nur Summen. Stunden, Tage und Monate sind die der Zeitzone des Streams.
+    Verschiedene und wiederkehrende Hörer lassen sich nicht addieren; es gibt sie
+    daher nur je Tag und Monat und ohne group_by. Die Höchstzahl gibt es je
+    Stunde, Tag und Monat ohne group_by. Summen werden einmal je Minute
+    geschrieben; verschiedene Hörer werden je Tag alle fünf Minuten und je Monat
+    einmal je Stunde gezählt und können daher nachhinken.
+- en: "Default is 24 hours, 30 days or 12 months before to, by interval"
+  de: "Vorgabe ist 24 Stunden, 30 Tage oder 12 Monate vor to, je nach interval"
+- en: "Entries, oldest first"
+  de: "Einträge, die ältesten zuerst"
+- en: "Start of the hour, day or month"
+  de: "Beginn der Stunde, des Tages oder des Monats"
+- en: "Sessions of at least 10 seconds that began in it"
+  de: "Darin begonnene Sitzungen von mindestens 10 Sekunden"
+- en: "Listening time of all listeners"
+  de: "Hörzeit aller Hörer"
+- en: "Audio sent"
+  de: "Gesendeter Ton"
+- en: "Most listeners at the same time"
+  de: "Höchstzahl gleichzeitiger Hörer"
+- en: "Different listeners"
+  de: "Verschiedene Hörer"
+- en: "Listeners who had been there on an earlier day"
+  de: "Hörer, die schon an einem früheren Tag da waren"
+- en: "Two letter country code; empty if unknown"
+  de: "Ländercode aus zwei Buchstaben; leer, wenn unbekannt"
+- en: "State of the country database"
+  de: "Stand der Länderdatenbank"
+- en: "State"
+  de: "Stand"
+- en: "Set the MaxMind account for GeoLite2"
+  de: "MaxMind-Konto für GeoLite2 setzen"
+- en: "The download starts at once. The license key is stored and never shown again."
+  de: "Der Download beginnt sofort. Der Lizenzschlüssel wird gespeichert und nie wieder angezeigt."
+- en: "Stored"
+  de: "Gespeichert"
+- en: "Remove the account and the country database"
+  de: "Konto und Länderdatenbank entfernen"
+- en: "Removed"
+  de: "Entfernt"
+- en: "Look for a new country database now"
+  de: "Jetzt nach einer neuen Länderdatenbank sehen"
+- en: "At most once a minute."
+  de: "Höchstens einmal je Minute."
+- en: "Started; see the state for the result"
+  de: "Gestartet; das Ergebnis steht im Stand"
+- en: "Absent without a database"
+  de: "Fehlt ohne Datenbank"
+- en: "Notice that the license of the data requires"
+  de: "Hinweis, den die Lizenz der Daten verlangt"
+- en: "Formats listeners may choose. MP3 at the default bitrate is always offered"
+  de: "Formate, die Hörer wählen können. MP3 in der Standard-Bitrate wird immer angeboten"
+- en: "Bitrates listeners may choose. MP3 at the default bitrate is always offered"
+  de: "Bitraten, die Hörer wählen können. MP3 in der Standard-Bitrate wird immer angeboten"
+- en: "Put the title into the Ogg stream of Opus listeners. Some players stop at a title change"
+  de: "Den Titel in den Ogg-Strom der Opus-Hörer schreiben. Manche Player halten beim Titelwechsel an"
+- en: "Running encoders"
+  de: "Laufende Encoder"
+- en: "How long single listener sessions are kept; sums stay"
+  de: "Wie lange einzelne Hörersitzungen aufbewahrt werden; Summen bleiben"

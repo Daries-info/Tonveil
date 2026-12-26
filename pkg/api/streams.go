@@ -16,23 +16,39 @@ import (
 
 func (s *Server) toStream(st storage.Stream) Stream {
 	return Stream{
-		Id:              st.ID,
-		Name:            st.Name,
-		Description:     st.Description,
-		Timezone:        st.Timezone,
-		DjPort:          st.DJPort,
-		ListenerPort:    st.ListenerPort,
-		GraceSeconds:    st.GraceSeconds,
-		MaxWaitSeconds:  nullableOf(st.MaxWaitSeconds),
-		CrossfadeMs:     st.CrossfadeMS,
-		DjBufferMs:      st.DJBufferMS,
-		DefaultBitrate:  st.DefaultBitrate,
-		AutodjEnabled:   st.AutoDJEnabled,
-		BasePlaylistId:  nullableOf(st.BasePlaylistID),
-		RestartRequired: s.runtime.RestartRequired(st),
-		CreatedAt:       st.CreatedAt.UTC(),
-		UpdatedAt:       st.UpdatedAt.UTC(),
+		Id:               st.ID,
+		Name:             st.Name,
+		Description:      st.Description,
+		Timezone:         st.Timezone,
+		DjPort:           st.DJPort,
+		ListenerPort:     st.ListenerPort,
+		GraceSeconds:     st.GraceSeconds,
+		MaxWaitSeconds:   nullableOf(st.MaxWaitSeconds),
+		CrossfadeMs:      st.CrossfadeMS,
+		DjBufferMs:       st.DJBufferMS,
+		DefaultBitrate:   st.DefaultBitrate,
+		ListenerFormats:  st.ListenerFormats,
+		ListenerBitrates: st.ListenerBitrates,
+		OpusTitles:       st.OpusTitles,
+		AutodjEnabled:    st.AutoDJEnabled,
+		BasePlaylistId:   nullableOf(st.BasePlaylistID),
+		RestartRequired:  s.runtime.RestartRequired(st),
+		CreatedAt:        st.CreatedAt.UTC(),
+		UpdatedAt:        st.UpdatedAt.UTC(),
 	}
+}
+
+// listOf turns an optional list of the API into one for the database; nil if
+// it was not given.
+func listOf[T, U any](values *[]T, convert func(T) U) []U {
+	if values == nil {
+		return nil
+	}
+	result := make([]U, 0, len(*values))
+	for _, v := range *values {
+		result = append(result, convert(v))
+	}
+	return result
 }
 
 func checkTimezone(name string) error {
@@ -120,6 +136,9 @@ func (s *Server) CreateStream(c echo.Context) error {
 		st.DefaultBitrate = int(*req.DefaultBitrate)
 	}
 	st.MaxWaitSeconds = pointerOf(req.MaxWaitSeconds)
+	st.ListenerFormats = listOf(req.ListenerFormats, func(f StreamCreateListenerFormats) string { return string(f) })
+	st.ListenerBitrates = listOf(req.ListenerBitrates, func(b StreamCreateListenerBitrates) int { return int(b) })
+	st.OpusTitles = valueOr(req.OpusTitles, false)
 	if err := checkTimezone(st.Timezone); err != nil {
 		return err
 	}
@@ -188,6 +207,13 @@ func (s *Server) UpdateStream(c echo.Context, streamID StreamId) error {
 		if req.MaxWaitSeconds.IsSpecified() {
 			next.MaxWaitSeconds = pointerOf(req.MaxWaitSeconds)
 		}
+		if req.ListenerFormats != nil {
+			next.ListenerFormats = listOf(req.ListenerFormats, func(f StreamUpdateListenerFormats) string { return string(f) })
+		}
+		if req.ListenerBitrates != nil {
+			next.ListenerBitrates = listOf(req.ListenerBitrates, func(b StreamUpdateListenerBitrates) int { return int(b) })
+		}
+		next.OpusTitles = valueOr(req.OpusTitles, old.OpusTitles)
 		next.AutoDJEnabled = valueOr(req.AutodjEnabled, old.AutoDJEnabled)
 		next.CrossfadeMS = valueOr(req.CrossfadeMs, old.CrossfadeMS)
 		if req.BasePlaylistId.IsSpecified() {

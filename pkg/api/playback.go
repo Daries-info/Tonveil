@@ -27,6 +27,17 @@ func (s *Server) toStreamStatus(st storage.Stream) StreamStatus {
 		Listeners:       status.Listeners,
 		RestartRequired: s.runtime.RestartRequired(st),
 	}
+	if len(status.Variants) > 0 {
+		variants := make([]struct {
+			Bitrate   int    `json:"bitrate"`
+			Format    string `json:"format"`
+			Listeners int    `json:"listeners"`
+		}, len(status.Variants))
+		for i, v := range status.Variants {
+			variants[i].Format, variants[i].Bitrate, variants[i].Listeners = v.Variant.Format, v.Variant.Kbit, v.Listeners
+		}
+		result.Variants = &variants
+	}
 	result.Dj.State = StreamStatusDjState(status.DJ.State)
 	if status.DJ.ID != uuid.Nil {
 		id, name := status.DJ.ID, status.DJ.DisplayName

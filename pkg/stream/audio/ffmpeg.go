@@ -58,13 +58,26 @@ func NewDecoder(format string) (Codec, error) {
 	return start(append(args, "-flush_packets", "1", "pipe:1"))
 }
 
-// NewMP3Encoder starts ffmpeg converting f32le PCM to MP3 with a constant
-// bitrate. Without the bit reservoir a listener can join at any frame.
-func NewMP3Encoder(kbit int) (Codec, error) {
+// encoderArgs are the codec options of each listener format. MP3 has a constant
+// bitrate without bit reservoir, so a listener can join at any frame.
+var encoderArgs = map[string][]string{
+	FormatMP3: {"-c:a", "libmp3lame", "-reservoir", "0", "-write_xing", "0", "-id3v2_version", "0", "-f", "mp3"},
+	FormatAAC: {"-c:a", "aac", "-f", "adts"},
+	// One packet per page, the pages for listeners are built here.
+	FormatOpus: {"-c:a", "libopus", "-application", "audio", "-frame_duration", "20", "-vbr", "constrained",
+		"-page_duration", "20000", "-f", "ogg"},
+}
+
+// NewEncoder starts ffmpeg converting f32le PCM to the variant.
+func NewEncoder(v Variant) (Codec, error) {
+	codec, ok := encoderArgs[v.Format]
+	if !ok {
+		return nil, fmt.Errorf("no encoder for format %q", v.Format)
+	}
 	args := append(slices.Clone(baseArgs), rawArgs...)
-	return start(append(args, "-i", "pipe:0",
-		"-c:a", "libmp3lame", "-b:a", strconv.Itoa(kbit)+"k", "-reservoir", "0",
-		"-write_xing", "0", "-id3v2_version", "0", "-flush_packets", "1", "-f", "mp3", "pipe:1"))
+	args = append(args, "-i", "pipe:0", "-b:a", strconv.Itoa(v.Kbit)+"k")
+	args = append(args, codec...)
+	return start(append(args, "-flush_packets", "1", "pipe:1"))
 }
 
 type process struct {

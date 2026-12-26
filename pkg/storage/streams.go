@@ -27,14 +27,21 @@ type Stream struct {
 	AutoDJEnabled  bool       `json:"autodj_enabled"`
 	BasePlaylistID *uuid.UUID `json:"base_playlist_id"`
 	// CrossfadeMS is the length of the crossfade between titles; 0 is off.
-	CrossfadeMS int       `json:"crossfade_ms"`
-	CreatedAt   time.Time `json:"-"`
-	UpdatedAt   time.Time `json:"-"`
+	CrossfadeMS int `json:"crossfade_ms"`
+	// ListenerFormats and ListenerBitrates are what listeners may choose
+	// besides MP3 at the default bitrate. Empty on creation means all.
+	ListenerFormats  []string `json:"listener_formats"`
+	ListenerBitrates []int    `json:"listener_bitrates"`
+	// OpusTitles puts the title into the Ogg stream.
+	OpusTitles bool      `json:"opus_titles"`
+	CreatedAt  time.Time `json:"-"`
+	UpdatedAt  time.Time `json:"-"`
 }
 
 const selectStream = `SELECT s.id, s.name, s.description, s.timezone, dj.port, li.port,
 	s.grace_seconds, s.max_wait_seconds, s.dj_buffer_ms, s.default_bitrate, s.enabled, s.autodj_enabled,
-	s.base_playlist_id, s.crossfade_ms, s.created_at, s.updated_at
+	s.base_playlist_id, s.crossfade_ms, s.listener_formats, s.listener_bitrates, s.opus_titles,
+	s.created_at, s.updated_at
 	FROM streams s
 	JOIN stream_ports dj ON dj.stream_id = s.id AND dj.kind = 'dj'
 	JOIN stream_ports li ON li.stream_id = s.id AND li.kind = 'listener'`
@@ -43,7 +50,8 @@ func scanStream(row pgx.Row) (Stream, error) {
 	var s Stream
 	err := row.Scan(&s.ID, &s.Name, &s.Description, &s.Timezone, &s.DJPort, &s.ListenerPort,
 		&s.GraceSeconds, &s.MaxWaitSeconds, &s.DJBufferMS, &s.DefaultBitrate, &s.Enabled,
-		&s.AutoDJEnabled, &s.BasePlaylistID, &s.CrossfadeMS, &s.CreatedAt, &s.UpdatedAt)
+		&s.AutoDJEnabled, &s.BasePlaylistID, &s.CrossfadeMS, &s.ListenerFormats, &s.ListenerBitrates, &s.OpusTitles,
+		&s.CreatedAt, &s.UpdatedAt)
 	return s, mapError(err)
 }
 
@@ -89,10 +97,11 @@ func (q Queries) CreateStream(ctx context.Context, s Stream, p PortRequest) (Str
 	var id uuid.UUID
 	err := q.db.QueryRow(ctx,
 		`INSERT INTO streams (name, description, timezone, grace_seconds, max_wait_seconds, dj_buffer_ms, default_bitrate,
-		 autodj_enabled, base_playlist_id, crossfade_ms)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+		 autodj_enabled, base_playlist_id, crossfade_ms, opus_titles, listener_formats, listener_bitrates)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+		 COALESCE($12::text[], '{mp3,aac,opus}'), COALESCE($13::integer[], '{128,192,256,320}')) RETURNING id`,
 		s.Name, s.Description, s.Timezone, s.GraceSeconds, s.MaxWaitSeconds, s.DJBufferMS, s.DefaultBitrate,
-		s.AutoDJEnabled, s.BasePlaylistID, s.CrossfadeMS).Scan(&id)
+		s.AutoDJEnabled, s.BasePlaylistID, s.CrossfadeMS, s.OpusTitles, s.ListenerFormats, s.ListenerBitrates).Scan(&id)
 	if err != nil {
 		return Stream{}, mapError(err)
 	}
@@ -108,9 +117,10 @@ func (q Queries) UpdateStream(ctx context.Context, old, s Stream, p PortRequest)
 	err := affected(q.db.Exec(ctx,
 		`UPDATE streams SET name = $2, description = $3, timezone = $4, grace_seconds = $5,
 		 max_wait_seconds = $6, dj_buffer_ms = $7, default_bitrate = $8, autodj_enabled = $9, base_playlist_id = $10,
-		 crossfade_ms = $11, updated_at = now() WHERE id = $1`,
+		 crossfade_ms = $11, opus_titles = $12, listener_formats = $13, listener_bitrates = $14,
+		 updated_at = now() WHERE id = $1`,
 		s.ID, s.Name, s.Description, s.Timezone, s.GraceSeconds, s.MaxWaitSeconds, s.DJBufferMS, s.DefaultBitrate,
-		s.AutoDJEnabled, s.BasePlaylistID, s.CrossfadeMS))
+		s.AutoDJEnabled, s.BasePlaylistID, s.CrossfadeMS, s.OpusTitles, s.ListenerFormats, s.ListenerBitrates))
 	if err != nil {
 		return Stream{}, err
 	}

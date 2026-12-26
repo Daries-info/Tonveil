@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end check against a running server: management API, a DJ sending with
-# djclient, upload, import folder and AutoDJ, and a listener checked with curl
-# and ffmpeg. It creates the storage location e2e-<pid> and the import folder
+# djclient, upload, import folder and AutoDJ, listeners in all formats checked
+# with curl and ffmpeg, and their statistics. It creates the storage location e2e-<pid> and the import folder
 # e2e-in-<pid> below the media root of the app; the empty directories stay
 # behind. The settle time of imports is lowered and set back afterwards.
 #
@@ -130,6 +130,9 @@ echo "ok   status over HTTP"
 curl -sk "https://$host:$listener_port/status" | grep -q '"name":"e2e renamed"' || fail "status over HTTPS"
 echo "ok   status over HTTPS"
 
+# Listens long enough to show up in the statistics at the end.
+curl -s -o /dev/null --max-time 15 "http://$host:$listener_port/stream?format=opus" &
+
 $tools go build -o /tmp/djclient ./cmd/djclient
 $tools ffmpeg -hide_banner -loglevel error -y -f lavfi -i sine=frequency=440:duration=20 /tmp/e2e.wav
 send() {
@@ -155,6 +158,24 @@ echo "ok   the tone of the DJ is heard over HTTPS (peak $volume dB)"
 { curl -s --max-time 3 -H 'Icy-MetaData: 1' "http://$host:$listener_port/stream" || true; } |
 	grep -a "StreamTitle='E2E title';" >/dev/null || fail "the title is not in the stream"
 echo "ok   the title is in the stream"
+
+for format in aac opus; do
+	probe="$($tools ffprobe -v error -show_entries stream=codec_name,sample_rate -of csv=p=0 \
+		"http://$host:$listener_port/stream?format=$format&bitrate=256")"
+	[ "$probe" = "$format,48000" ] || fail "$format listener gets $probe"
+	volume="$($tools ffmpeg -hide_banner -nostdin -i "http://$host:$listener_port/stream?format=$format" -t 3 \
+		-af volumedetect -f null - 2>&1 | sed -n 's/.*max_volume: \(-\{0,1\}[0-9]*\).*/\1/p')"
+	[ "${volume:--99}" -gt -30 ] || fail "no tone in $format (peak ${volume:-none} dB)"
+	echo "ok   the tone of the DJ is heard as $format"
+done
+{ curl -s --max-time 3 -H 'Icy-MetaData: 1' "http://$host:$listener_port/stream?format=aac" || true; } |
+	grep -a "StreamTitle='E2E title';" >/dev/null || fail "the title is not in the AAC stream"
+echo "ok   the title is in the AAC stream"
+call PATCH "/streams/$stream" 200 '{"listener_formats":["mp3"]}'
+status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://$host:$listener_port/stream?format=aac" || true)"
+[ "$status" = 400 ] || fail "a format that is not offered gets $status"
+echo "ok   a format that is not offered is refused"
+call PATCH "/streams/$stream" 200 '{"listener_formats":["mp3","aac","opus"]}'
 
 wait "$sender" || fail "djclient"
 echo "ok   djclient sent the file and signed off"
@@ -329,6 +350,23 @@ wait_for track.source autodj
 call GET "/streams/$stream/history" 200
 grep -q '"source":"insert"' "$body" || fail "no insert in the history: $(cat "$body")"
 echo "ok   the history has the insert"
+
+# Written once a minute.
+for _ in $(seq 1 90); do
+	call GET "/streams/$stream/statistics?interval=day" 200 >/dev/null
+	python3 -I -c '
+import json, sys
+items = json.load(open(sys.argv[1]))["items"]
+sys.exit(0 if sum(i["sessions"] for i in items) >= 1 and sum(i["bytes"] for i in items) > 0 else 1)' "$body" && break
+	sleep 1
+done
+[ "$(python3 -I -c 'import json, sys; print(sum(i["sessions"] for i in json.load(open(sys.argv[1]))["items"]) >= 1)' "$body")" = True ] ||
+	fail "no listener in the statistics: $(cat "$body")"
+echo "ok   the statistics have the listeners"
+call GET "/streams/$stream/statistics?interval=hour&group_by=format" 200
+grep -q '"format":"opus"' "$body" || fail "no Opus listener in the statistics: $(cat "$body")"
+echo "ok   the statistics show the format"
+call GET /geoip 200
 
 call POST "/streams/$stream/stop" 200
 expect running false

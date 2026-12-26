@@ -103,6 +103,12 @@ var expected = map[string][]string{
 	"skipTrack":  controllers,
 	"putDjOnAir": controllers,
 	"getHistory": everyRole,
+
+	"getStatistics": everyRole,
+	"getGeoip":      managers,
+	"setGeoip":      adminsOnly,
+	"deleteGeoip":   adminsOnly,
+	"updateGeoip":   adminsOnly,
 }
 
 // restrictedMayCall are the operations without a stream in their path that a
@@ -154,7 +160,7 @@ func (o operation) request(streamID string) (method, path string, body any) {
 		"{insertId}", uuid.NewString(),
 		"{date}", "2030-01-01",
 	).Replace(o.path)
-	if o.method == "POST" || o.method == "PATCH" || o.id == "setTls" {
+	if o.method == "POST" || o.method == "PATCH" || o.id == "setTls" || o.id == "setGeoip" {
 		body = "{}"
 	}
 	return o.method, path, body

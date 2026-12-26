@@ -15,13 +15,18 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/Daries-info/Tonveil/pkg/api"
 	"github.com/Daries-info/Tonveil/pkg/api/auth"
 	"github.com/Daries-info/Tonveil/pkg/autodj"
+	"github.com/Daries-info/Tonveil/pkg/geoip"
 	"github.com/Daries-info/Tonveil/pkg/library"
 	"github.com/Daries-info/Tonveil/pkg/listener"
+	"github.com/Daries-info/Tonveil/pkg/stats"
 	"github.com/Daries-info/Tonveil/pkg/storage"
 	"github.com/Daries-info/Tonveil/pkg/stream"
+	"github.com/Daries-info/Tonveil/pkg/stream/audio"
 	"github.com/Daries-info/Tonveil/pkg/stream/ingest"
 	"github.com/Daries-info/Tonveil/pkg/utils"
 	"github.com/Daries-info/Tonveil/pkg/utils/i18n"
@@ -112,18 +117,33 @@ func serve(ctx context.Context, store *storage.Store, cfg utils.Config, logger *
 	// Runs after the streams ended, which still play from the library.
 	defer titles.Close()
 	go dj.Prune(ctx)
+	countries := geoip.New(geoip.Options{Store: store, Lang: cfg.Lang, Logger: logger})
+	if err := countries.Start(ctx); err != nil {
+		return err
+	}
+	defer countries.Close()
+	numbers := stats.New(stats.Options{Store: store, Lang: cfg.Lang, Logger: logger, Country: countries.Country})
+	// Ready before the first listener port opens.
+	if err := numbers.Start(ctx); err != nil {
+		return err
+	}
+	// Writes what is left, after the streams ended and before the database closes.
+	defer numbers.Close()
+	count := func(id uuid.UUID, v audio.Variant, address, userAgent string) listener.Counter {
+		return numbers.Listen(id, v.Format, v.Kbit, address, userAgent)
+	}
 	engine := stream.New(stream.Options{
 		Store: store, Hub: hub, Lang: cfg.Lang, Logger: logger, Bind: cfg.Bind, Settings: settings,
 		AutoDJ:   dj,
 		DJ:       djs.Serve,
-		Listener: listener.New(listener.Options{Certs: certs, Lang: cfg.Lang, Logger: logger}).Serve,
+		Listener: listener.New(listener.Options{Certs: certs, Lang: cfg.Lang, Logger: logger, Count: count}).Serve,
 	})
 	// Streams end before the database closes; whether they run is kept.
 	defer engine.Close()
 
 	server, err = api.New(ctx, api.Options{
 		Store: store, Config: cfg, Logger: logger, Runtime: engine, Hub: hub, Certs: certs,
-		Library: titles, AutoDJ: dj,
+		Library: titles, AutoDJ: dj, GeoIP: countries,
 	})
 	if err != nil {
 		return err
