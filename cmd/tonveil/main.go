@@ -17,6 +17,9 @@ import (
 	"github.com/Daries-info/Tonveil/pkg/utils/i18n"
 )
 
+// version is set when the program is built.
+var version = "dev"
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -104,6 +107,7 @@ var groups = []struct {
 	{"geoip", i18n.CtlGroupGeoIP},
 	{"backup", i18n.CtlGroupBackup},
 	{"api", i18n.CtlGroupAPI},
+	{"version", i18n.CtlGroupVersion},
 }
 
 func commands() []command {
@@ -112,6 +116,7 @@ func commands() []command {
 		{group: "login", flags: []string{"key-file"}, run: runLogin},
 		{group: "logout", run: runLogout},
 		{group: "status", run: runStatus},
+		{group: "version", run: runVersion},
 		{group: "api", args: "METHOD PATH [--data JSON|@FILE|-] [--upload FILE]", min: 2, max: 2,
 			flags: []string{"data", "upload"}, run: runAPI},
 	}
@@ -329,6 +334,12 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		return 1
 	}
 	return 0
+}
+
+// runVersion says which version this program is; no server is needed.
+func runVersion(c *cli, _ input) error {
+	_, err := fmt.Fprintln(c.out, "tonveil", version)
+	return err
 }
 
 func language(flagValue string, getenv func(string) string) i18n.Lang {

@@ -1,0 +1,10 @@
+# Builds the image from the sources instead of pulling it:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  app:
+    image: tonveil:local
+    build:
+      context: .
+      target: runtime
+      args:
+        VERSION: ${VERSION:-dev}

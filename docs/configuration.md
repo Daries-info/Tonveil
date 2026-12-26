@@ -9,10 +9,11 @@ Tonveil has two kinds of configuration:
 
 ### In `.env` (Docker Compose)
 
-Copy `.env.example` to `.env`. After a change run `docker compose up -d`.
+`.env` lies next to `docker-compose.yml`; [.env.example](../.env.example) lists the variables with comments. After a change run `docker compose up -d`.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
+| `TONVEIL_VERSION` | `latest` | Version of the image, e.g. `0.9.0` |
 | `TONVEIL_LANG` | `en` | System language, `en` or `de`: API messages, logs, the DJ messages and what players see |
 | `DB_PORT` | `5432` | Port of the database; it only listens on `127.0.0.1` |
 | `DB_NAME` | `tonveil` | Name of the database |
@@ -20,10 +21,10 @@ Copy `.env.example` to `.env`. After a change run `docker compose up -d`.
 | `DB_PASSWORD` | none, required | Password of that user, e.g. `openssl rand -hex 24` |
 | `API_PORT` | `9443` | Port of the API, HTTPS only. Keep it outside the port range of the streams |
 | `ADMIN_API_KEY` | empty | First admin key, at least 32 characters. Only valid while the database holds no active admin key |
-| `MEDIA_ROOT` | `./media` | Directory on the host with all music; mounted to `/media`. It must exist |
+| `MEDIA_ROOT` | `./media` | Directory on the host with all music; mounted to `/media`. Created if it does not exist |
 | `BACKUP_ROOT` | `./backup` | Directory on the host for backups to a folder; mounted to `/backup` |
-| `TONVEIL_UID` | `10001` | User the server runs as; it needs to write to the directories above |
-| `TONVEIL_GID` | `10001` | Group the server runs as |
+| `TONVEIL_UID` | `10001` | User the server runs as, not 0; it needs to write to the directories above. Empty ones are handed over to it |
+| `TONVEIL_GID` | `10001` | Group the server runs as, not 0 |
 
 The database keeps the password it was created with. Changing `DB_PASSWORD` later does not change it in the database.
 

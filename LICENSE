@@ -1,0 +1,43 @@
+Tonveil License
+
+Copyright (c) 2026 Daries-info. All rights reserved.
+
+This license covers the Tonveil programs, their container image, the
+configuration files and the documentation ("Tonveil").
+
+1. Use. You may download, install and run Tonveil free of charge, for private
+   and for commercial purposes, on as many servers as you like. This includes
+   running radio streams with it, also as a paid service for your customers.
+
+2. Copies and configuration. You may make the copies needed to run and back up
+   your installation, and adapt the configuration files (such as
+   docker-compose.yml and .env) for it. You may also give the programs
+   tonveil, djclient and loadtest, unchanged and free of charge, to your own
+   DJs, staff and service providers for use with your installation.
+
+3. Not allowed. Without written permission you may not:
+   a) sell, rent or otherwise charge for Tonveil itself;
+   b) pass on the programs or the image, except as section 2 allows; others
+      download them from the place Daries-info publishes them;
+   c) change the programs, or make works based on them;
+   d) reverse engineer, decompile or disassemble the programs, except as far as
+      the law expressly permits it despite this restriction;
+   e) remove or alter copyright or license notices.
+
+4. Other software. The container image contains software of others, such as
+   ffmpeg, PostgreSQL client programs, Alpine Linux and Go modules. Their own
+   licenses apply to them and are not limited by this license. The license
+   texts of the Go modules are in /usr/share/licenses/tonveil in the image.
+
+5. No warranty. Tonveil is provided "as is", without warranty of any kind,
+   express or implied.
+
+6. Liability. As far as the law allows, Daries-info is not liable for any damage
+   arising from Tonveil or its use. Liability that cannot be excluded by law,
+   in particular for intent and gross negligence and for injury to life, body or
+   health, is not affected.
+
+7. End. This license ends if you break it. You then have to stop using Tonveil.
+
+8. Content. You are responsible for what you broadcast, including the rights to
+   the music and the fees for it.

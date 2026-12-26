@@ -114,6 +114,7 @@ const (
 // Log messages
 const (
 	LogStarted       Key = "log.started"
+	LogVersion       Key = "log.version"
 	LogStopping      Key = "log.stopping"
 	LogNoAdmin       Key = "log.no_admin"
 	LogSelfSigned    Key = "log.self_signed"
@@ -217,6 +218,7 @@ const (
 	CtlGroupGeoIP             Key = "ctl.group_geo_ip"
 	CtlGroupBackup            Key = "ctl.group_backup"
 	CtlGroupAPI               Key = "ctl.group_api"
+	CtlGroupVersion           Key = "ctl.group_version"
 	CtlError                  Key = "ctl.error"
 	CtlUsageError             Key = "ctl.usage_error"
 	CtlArgumentCount          Key = "ctl.argument_count"
@@ -297,6 +299,7 @@ var catalog = map[Key]text{
 	CtlGroupGeoIP:             {"Countries of listeners (GeoLite2)", "Länder der Hörer (GeoLite2)"},
 	CtlGroupBackup:            {"Backup", "Backup"},
 	CtlGroupAPI:               {"Any call of the API", "Beliebiger Aufruf der API"},
+	CtlGroupVersion:           {"Version of this program", "Version dieses Programms"},
 	CtlError:                  {"Error: %s", "Fehler: %s"},
 	CtlUsageError:             {"Wrong use: %s\nUsage: tonveil %s", "Falscher Aufruf: %s\nAufruf: tonveil %s"},
 	CtlArgumentCount:          {"wrong number of arguments", "falsche Zahl von Argumenten"},
@@ -537,6 +540,7 @@ var catalog = map[Key]text{
 	ErrTooSlow: {"Events were read too slowly, reconnect", "Ereignisse zu langsam gelesen, neu verbinden"},
 
 	LogStarted:       {"API is listening", "API lauscht"},
+	LogVersion:       {"Version of the server", "Version des Servers"},
 	LogStopping:      {"Shutting down", "Wird beendet"},
 	LogNoAdmin:       {"No admin key available: set ADMIN_API_KEY or run 'server reset-admin'", "Kein Admin-Schlüssel vorhanden: ADMIN_API_KEY setzen oder 'server reset-admin' ausführen"},
 	LogSelfSigned:    {"Created a self-signed certificate", "Selbstsigniertes Zertifikat erzeugt"},

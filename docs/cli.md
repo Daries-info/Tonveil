@@ -225,6 +225,14 @@ The guide is [backup](backup.md). Options of `backup set`:
 
 `backup test` takes the options of the target and changes nothing. `backup run --wait` waits for the end and fails if the backup failed, which is what a cron job wants.
 
+## version
+
+```sh
+tonveil version
+```
+
+Says which version this copy of the program is; no server is needed. The version of the server: `docker compose exec app tonveil version`.
+
 ## api
 
 Calls any operation of the API, with the path below `/api/v1`:

@@ -23,24 +23,25 @@ services:
     restart: unless-stopped
 
   app:
-    build:
-      context: .
-      target: runtime
+    # A fixed version instead of the newest: TONVEIL_VERSION=0.9.0 in .env.
+    image: ghcr.io/daries-info/tonveil:${TONVEIL_VERSION:-latest}
     network_mode: host
-    # Needs to write to the storage locations and import folders.
-    user: "${TONVEIL_UID:-10001}:${TONVEIL_GID:-10001}"
+    # Reaps the helpers of the start script and passes signals on.
+    init: true
+    security_opt:
+      - no-new-privileges:true
     volumes:
-      # All storage locations and import folders are below this one. It must exist, so
-      # a typo does not create an empty library; disks mounted below it later
-      # become visible too.
+      # All storage locations and import folders are below this one. It is made
+      # if it does not exist. Mount disks and shares below it, not on it; those
+      # mounted later become visible too.
       - type: bind
         source: ${MEDIA_ROOT:-./media}
         target: /media
         bind:
-          create_host_path: false
+          create_host_path: true
           propagation: rslave
       # Backup targets of type "folder" are directories below this one, e.g. a
-      # second disk or a mounted share. The app user must be able to write.
+      # second disk or a share mounted below it.
       - type: bind
         source: ${BACKUP_ROOT:-./backup}
         target: /backup
@@ -49,6 +50,9 @@ services:
           propagation: rslave
       - cache:/cache
     environment:
+      # The server needs to write to the storage locations and import folders.
+      TONVEIL_UID: ${TONVEIL_UID:-10001}
+      TONVEIL_GID: ${TONVEIL_GID:-10001}
       TONVEIL_LANG: ${TONVEIL_LANG:-en}
       DB_PORT: ${DB_PORT:-5432}
       DB_NAME: ${DB_NAME:-tonveil}
@@ -59,6 +63,13 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # "docker compose up -d --wait" returns once the API answers.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --no-check-certificate -O /dev/null https://127.0.0.1:$$API_PORT/api/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
     # One open connection per listener.
     ulimits:
       nofile:

@@ -33,6 +33,9 @@ import (
 	"github.com/Daries-info/Tonveil/pkg/utils/i18n"
 )
 
+// version is set when the program is built.
+var version = "dev"
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -108,6 +111,7 @@ func translate(lang i18n.Lang, err error) string {
 }
 
 func serve(ctx context.Context, store *storage.Store, cfg utils.Config, logger *slog.Logger) error {
+	logger.Info(cfg.Lang.T(i18n.LogVersion), "version", version)
 	hub, certs := utils.NewHub(), &utils.CertHolder{}
 	// The engine reads the settings through the API server, which exists
 	// before any stream starts.
