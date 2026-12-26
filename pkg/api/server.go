@@ -287,6 +287,7 @@ func (s *Server) loadCertificate(ctx context.Context) error {
 		renew := stored.SelfSigned && cert.Leaf != nil && time.Until(cert.Leaf.NotAfter) < 30*24*time.Hour
 		if !renew {
 			s.certs.Set(cert)
+			s.log.Info(s.lang.T(i18n.LogCertificate), "fingerprint_sha256", utils.Fingerprint(&cert))
 			return nil
 		}
 	}

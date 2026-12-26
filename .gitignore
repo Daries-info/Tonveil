@@ -6,3 +6,5 @@ bin/
 /media/
 /backup/
 /.claude/worktrees/
+/tonveil
+/djclient

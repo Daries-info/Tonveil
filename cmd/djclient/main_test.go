@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Daries-info/Tonveil/pkg/stream/ingest"
+	"github.com/Daries-info/Tonveil/pkg/utils"
 	"github.com/Daries-info/Tonveil/pkg/utils/i18n"
 )
 
@@ -22,7 +23,7 @@ func TestFingerprintPinning(t *testing.T) {
 	right := hex.EncodeToString(sum[:])
 
 	get := func(fingerprint string) error {
-		client := &http.Client{Transport: &http.Transport{TLSClientConfig: tlsConfig(fingerprint)}}
+		client := &http.Client{Transport: &http.Transport{TLSClientConfig: utils.PinnedTLS(fingerprint)}}
 		resp, err := client.Get(server.URL)
 		if err == nil {
 			resp.Body.Close()

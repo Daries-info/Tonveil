@@ -32,7 +32,7 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/server
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/server ./cmd/tonveil ./cmd/djclient
 
 FROM alpine:${ALPINE_VERSION} AS runtime
 RUN apk add --no-cache ca-certificates ffmpeg tzdata postgresql18-client \
@@ -41,7 +41,8 @@ RUN apk add --no-cache ca-certificates ffmpeg tzdata postgresql18-client \
 	# is writable whatever user the app runs as.
 	&& mkdir -p /media /cache /backup \
 	&& chmod 0777 /cache
-COPY --from=build /out/server /usr/local/bin/server
+# tonveil and djclient can be copied to another machine with "docker compose cp".
+COPY --from=build /out/ /usr/local/bin/
 USER tonveil
 ENTRYPOINT ["server"]
 CMD ["serve"]

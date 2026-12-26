@@ -117,6 +117,7 @@ const (
 	LogStopping      Key = "log.stopping"
 	LogNoAdmin       Key = "log.no_admin"
 	LogSelfSigned    Key = "log.self_signed"
+	LogCertificate   Key = "log.certificate"
 	LogRequest       Key = "log.request"
 	LogRequestFailed Key = "log.request_failed"
 	LogFailed        Key = "log.failed"
@@ -199,7 +200,165 @@ const (
 	CLIVerifyDone               Key = "cli.verify_done"
 )
 
+// Texts of the command line program tonveil.
+const (
+	CtlUsage                  Key = "ctl.usage"
+	CtlUsageHint              Key = "ctl.usage_hint"
+	CtlGroupSetup             Key = "ctl.group_setup"
+	CtlGroupLogin             Key = "ctl.group_login"
+	CtlGroupStatus            Key = "ctl.group_status"
+	CtlGroupSettings          Key = "ctl.group_settings"
+	CtlGroupKeys              Key = "ctl.group_keys"
+	CtlGroupStreams           Key = "ctl.group_streams"
+	CtlGroupDJs               Key = "ctl.group_djs"
+	CtlGroupLocations         Key = "ctl.group_locations"
+	CtlGroupImports           Key = "ctl.group_imports"
+	CtlGroupTLS               Key = "ctl.group_tls"
+	CtlGroupGeoIP             Key = "ctl.group_geo_ip"
+	CtlGroupBackup            Key = "ctl.group_backup"
+	CtlGroupAPI               Key = "ctl.group_api"
+	CtlError                  Key = "ctl.error"
+	CtlUsageError             Key = "ctl.usage_error"
+	CtlArgumentCount          Key = "ctl.argument_count"
+	CtlUnknownCommand         Key = "ctl.unknown_command"
+	CtlNoServer               Key = "ctl.no_server"
+	CtlNoKey                  Key = "ctl.no_key"
+	CtlNotHTTPS               Key = "ctl.not_https"
+	CtlCertificate            Key = "ctl.certificate"
+	CtlCertificateAsk         Key = "ctl.certificate_ask"
+	CtlCertificateChanged     Key = "ctl.certificate_changed"
+	CtlCertificateUnconfirmed Key = "ctl.certificate_unconfirmed"
+	CtlCertificateRemembered  Key = "ctl.certificate_remembered"
+	CtlNewFingerprint         Key = "ctl.new_fingerprint"
+	CtlNoConfig               Key = "ctl.no_config"
+	CtlAskURL                 Key = "ctl.ask_url"
+	CtlAskKey                 Key = "ctl.ask_key"
+	CtlAskAdminKey            Key = "ctl.ask_admin_key"
+	CtlLoggedIn               Key = "ctl.logged_in"
+	CtlLoggedOut              Key = "ctl.logged_out"
+	CtlKeyRejected            Key = "ctl.key_rejected"
+	CtlNotConfirmed           Key = "ctl.not_confirmed"
+	CtlConfirmDelete          Key = "ctl.confirm_delete"
+	CtlConfirmRevoke          Key = "ctl.confirm_revoke"
+	CtlNotFound               Key = "ctl.not_found"
+	CtlAmbiguous              Key = "ctl.ambiguous"
+	CtlDone                   Key = "ctl.done"
+	CtlNothing                Key = "ctl.nothing"
+	CtlUnreadable             Key = "ctl.unreadable"
+	CtlSecretArgument         Key = "ctl.secret_argument"
+	CtlSecretData             Key = "ctl.secret_data"
+	CtlNotJSON                Key = "ctl.not_json"
+	CtlNewPassword            Key = "ctl.new_password"
+	CtlRepeat                 Key = "ctl.repeat"
+	CtlMismatch               Key = "ctl.mismatch"
+	CtlShownOnce              Key = "ctl.shown_once"
+	CtlLicenseKey             Key = "ctl.license_key"
+	CtlTLSFiles               Key = "ctl.tlsfiles"
+	CtlEmergencyKey           Key = "ctl.emergency_key"
+	CtlPassphrase             Key = "ctl.passphrase"
+	CtlOldPassphrase          Key = "ctl.old_passphrase"
+	CtlSFTPPassword           Key = "ctl.sftppassword"
+	CtlHostKey                Key = "ctl.host_key"
+	CtlHostKeyNeeded          Key = "ctl.host_key_needed"
+	CtlTestOwner              Key = "ctl.test_owner"
+	CtlBackupStarted          Key = "ctl.backup_started"
+	CtlBackupResult           Key = "ctl.backup_result"
+	CtlBackupFailed           Key = "ctl.backup_failed"
+	CtlStatusServer           Key = "ctl.status_server"
+	CtlStatusKey              Key = "ctl.status_key"
+	CtlStatusBackupOff        Key = "ctl.status_backup_off"
+	CtlStatusBackup           Key = "ctl.status_backup"
+	CtlSetupAdmin             Key = "ctl.setup_admin"
+	CtlSetupKeyLost           Key = "ctl.setup_key_lost"
+	CtlSetupStored            Key = "ctl.setup_stored"
+	CtlSetupKeyNotStored      Key = "ctl.setup_key_not_stored"
+	CtlSetupSecret            Key = "ctl.setup_secret"
+	CtlSetupExists            Key = "ctl.setup_exists"
+	CtlSetupLocation          Key = "ctl.setup_location"
+	CtlSetupStream            Key = "ctl.setup_stream"
+	CtlSetupDJ                Key = "ctl.setup_dj"
+	CtlSetupStarted           Key = "ctl.setup_started"
+	CtlSetupDone              Key = "ctl.setup_done"
+)
+
 var catalog = map[Key]text{
+	CtlUsage:                  {"Usage: tonveil [options] <command> [arguments]\n\nOptions, before or after the command:\n  --url URL          server, e.g. https://radio.example:9443\n  --fingerprint HEX  certificate of the server, if it is self-signed\n  --config FILE      where login stores its data\n  --json             answers as JSON\n  --lang en|de       language\n\nCommands:", "Aufruf: tonveil [Optionen] <Befehl> [Argumente]\n\nOptionen, vor oder nach dem Befehl:\n  --url URL          Server, z. B. https://radio.example:9443\n  --fingerprint HEX  Zertifikat des Servers, falls selbstsigniert\n  --config DATEI     wo login seine Daten ablegt\n  --json             Antworten als JSON\n  --lang en|de       Sprache\n\nBefehle:"},
+	CtlUsageHint:              {"Values are given as KEY=VALUE with the field names of the API; lists with commas, \"none\" for no value.", "Werte werden als SCHLÜSSEL=WERT mit den Feldnamen der API angegeben; Listen mit Kommas, \"none\" für keinen Wert."},
+	CtlGroupSetup:             {"First setup, step by step", "Ersteinrichtung, Schritt für Schritt"},
+	CtlGroupLogin:             {"Log in and out", "An- und abmelden"},
+	CtlGroupStatus:            {"Overview", "Übersicht"},
+	CtlGroupSettings:          {"Global settings", "Globale Einstellungen"},
+	CtlGroupKeys:              {"API keys", "API-Schlüssel"},
+	CtlGroupStreams:           {"Streams", "Streams"},
+	CtlGroupDJs:               {"DJ accounts", "DJ-Konten"},
+	CtlGroupLocations:         {"Storage locations for music", "Speicherorte für Musik"},
+	CtlGroupImports:           {"Import folders", "Import-Ordner"},
+	CtlGroupTLS:               {"Certificate", "Zertifikat"},
+	CtlGroupGeoIP:             {"Countries of listeners (GeoLite2)", "Länder der Hörer (GeoLite2)"},
+	CtlGroupBackup:            {"Backup", "Backup"},
+	CtlGroupAPI:               {"Any call of the API", "Beliebiger Aufruf der API"},
+	CtlError:                  {"Error: %s", "Fehler: %s"},
+	CtlUsageError:             {"Wrong use: %s\nUsage: tonveil %s", "Falscher Aufruf: %s\nAufruf: tonveil %s"},
+	CtlArgumentCount:          {"wrong number of arguments", "falsche Zahl von Argumenten"},
+	CtlUnknownCommand:         {"Unknown command %q; see: tonveil help", "Unbekannter Befehl %q; siehe: tonveil help"},
+	CtlNoServer:               {"No server: run \"tonveil login\" or set TONVEIL_URL", "Kein Server: führe \"tonveil login\" aus oder setze TONVEIL_URL"},
+	CtlNoKey:                  {"No API key for %s: run \"tonveil login\" or set TONVEIL_API_KEY", "Kein API-Schlüssel für %s: führe \"tonveil login\" aus oder setze TONVEIL_API_KEY"},
+	CtlNotHTTPS:               {"The address of the server must be an https:// one", "Die Adresse des Servers muss eine https://-Adresse sein"},
+	CtlCertificate:            {"The server at %s presents the certificate %s", "Der Server unter %s zeigt das Zertifikat %s"},
+	CtlCertificateAsk:         {"Compare it with the server log. Is it right? [y/N] ", "Vergleiche es mit dem Server-Log. Stimmt es? [y/N] "},
+	CtlCertificateChanged:     {"The certificate of the server is %s, not the expected one. Compare with the server log; if it is right, run \"tonveil login\" again", "Das Zertifikat des Servers ist %s, nicht das erwartete. Vergleiche mit dem Server-Log; stimmt es, führe \"tonveil login\" erneut aus"},
+	CtlCertificateUnconfirmed: {"The certificate was not confirmed", "Das Zertifikat wurde nicht bestätigt"},
+	CtlCertificateRemembered:  {"The new certificate is remembered for this login", "Das neue Zertifikat ist für diese Anmeldung gemerkt"},
+	CtlNewFingerprint:         {"Where the fingerprint is given by option or TONVEIL_FINGERPRINT, change it to %s", "Wo der Fingerabdruck als Option oder in TONVEIL_FINGERPRINT steht, ändere ihn auf %s"},
+	CtlNoConfig:               {"There is no place to store the login; give a file with --config", "Es gibt keinen Ort für die Anmeldedaten; gib eine Datei mit --config an"},
+	CtlAskURL:                 {"Server address [%s]: ", "Server-Adresse [%s]: "},
+	CtlAskKey:                 {"API key: ", "API-Schlüssel: "},
+	CtlAskAdminKey:            {"API key (at first the ADMIN_API_KEY from .env): ", "API-Schlüssel (anfangs der ADMIN_API_KEY aus .env): "},
+	CtlLoggedIn:               {"Logged in to %s as %s (%s); stored in %s", "An %s angemeldet als %s (%s); gespeichert in %s"},
+	CtlLoggedOut:              {"Logged out", "Abgemeldet"},
+	CtlKeyRejected:            {"The server does not accept this key. ADMIN_API_KEY only works until there is an admin key; \"server reset-admin\" makes a new one", "Der Server nimmt diesen Schlüssel nicht an. ADMIN_API_KEY gilt nur, bis es einen Admin-Schlüssel gibt; \"server reset-admin\" erzeugt einen neuen"},
+	CtlNotConfirmed:           {"Not done; confirm it or use --yes", "Nicht ausgeführt; bestätige oder nimm --yes"},
+	CtlConfirmDelete:          {"Delete %q? This cannot be undone. [y/N] ", "%q löschen? Das lässt sich nicht rückgängig machen. [y/N] "},
+	CtlConfirmRevoke:          {"Revoke the key %q? [y/N] ", "Den Schlüssel %q sperren? [y/N] "},
+	CtlNotFound:               {"Nothing is called %q", "Nichts heißt %q"},
+	CtlAmbiguous:              {"Several are called %q; use the ID", "Mehrere heißen %q; nimm die ID"},
+	CtlDone:                   {"Done", "Erledigt"},
+	CtlNothing:                {"Nothing to change", "Nichts zu ändern"},
+	CtlUnreadable:             {"The answer of the server cannot be read", "Die Antwort des Servers ist nicht lesbar"},
+	CtlSecretArgument:         {"%s is not given on the command line, where others could see it; it is asked for or read from a file", "%s wird nicht auf der Kommandozeile angegeben, wo andere es sehen könnten; es wird abgefragt oder aus einer Datei gelesen"},
+	CtlSecretData:             {"Data with a secret is not given on the command line; use --data @file or --data -", "Daten mit einem Geheimnis werden nicht auf der Kommandozeile angegeben; nimm --data @Datei oder --data -"},
+	CtlNotJSON:                {"The data is not valid JSON", "Die Daten sind kein gültiges JSON"},
+	CtlNewPassword:            {"New password: ", "Neues Passwort: "},
+	CtlRepeat:                 {"Repeat: ", "Wiederholen: "},
+	CtlMismatch:               {"The two differ", "Die beiden Eingaben unterscheiden sich"},
+	CtlShownOnce:              {"The secret is shown only this once.", "Das Geheimnis wird nur dieses eine Mal angezeigt."},
+	CtlLicenseKey:             {"MaxMind license key: ", "MaxMind-Lizenzschlüssel: "},
+	CtlTLSFiles:               {"give both --cert and --key", "gib --cert und --key an"},
+	CtlEmergencyKey:           {"EMERGENCY KEY, shown only this once. It opens the backup if the passphrase is lost. Keep it safe, away from the server:", "NOTFALLSCHLÜSSEL, nur dieses eine Mal angezeigt. Er öffnet das Backup, wenn das Passwort verloren ist. Bewahre ihn sicher auf, getrennt vom Server:"},
+	CtlPassphrase:             {"New backup passphrase: ", "Neues Backup-Passwort: "},
+	CtlOldPassphrase:          {"Current backup passphrase: ", "Bisheriges Backup-Passwort: "},
+	CtlSFTPPassword:           {"Password of %s: ", "Passwort von %s: "},
+	CtlHostKey:                {"The SFTP server presents the host key %s (%s). Is that right? [y/N] ", "Der SFTP-Server zeigt den Host-Schlüssel %s (%s). Stimmt das? [y/N] "},
+	CtlHostKeyNeeded:          {"The host key is not confirmed; the server presents %s (%s). If that is right, give it with --host-key", "Der Host-Schlüssel ist nicht bestätigt; der Server zeigt %s (%s). Wenn das stimmt, gib ihn mit --host-key an"},
+	CtlTestOwner:              {"The target can be written; it belongs to: %s", "Das Ziel ist beschreibbar; es gehört: %s"},
+	CtlBackupStarted:          {"Backup started", "Backup gestartet"},
+	CtlBackupResult:           {"Backup finished: %s %s", "Backup fertig: %s %s"},
+	CtlBackupFailed:           {"The backup failed: %s", "Das Backup ist fehlgeschlagen: %s"},
+	CtlStatusServer:           {"Server %s: %s", "Server %s: %s"},
+	CtlStatusKey:              {"Key %s (%s)", "Schlüssel %s (%s)"},
+	CtlStatusBackupOff:        {"Backup: not configured", "Backup: nicht eingerichtet"},
+	CtlStatusBackup:           {"Backup: last run %s at %s; next at %s", "Backup: letzter Lauf %s um %s; nächster um %s"},
+	CtlSetupAdmin:             {"An admin key was made; ADMIN_API_KEY no longer works.", "Ein Admin-Schlüssel wurde erzeugt; ADMIN_API_KEY gilt nicht mehr."},
+	CtlSetupKeyLost:           {"If an admin key was made but did not arrive, make a new one with \"server reset-admin\"", "Falls ein Admin-Schlüssel erzeugt wurde, aber nicht ankam, erzeuge mit \"server reset-admin\" einen neuen"},
+	CtlSetupStored:            {"It is stored in %s.", "Er ist in %s gespeichert."},
+	CtlSetupKeyNotStored:      {"The key could NOT be stored (%s). Write it down now.", "Der Schlüssel konnte NICHT gespeichert werden (%s). Schreib ihn jetzt auf."},
+	CtlSetupSecret:            {"Admin key, shown only this once: %s", "Admin-Schlüssel, nur dieses eine Mal angezeigt: %s"},
+	CtlSetupExists:            {"Already there: %s", "Schon vorhanden: %s"},
+	CtlSetupLocation:          {"Folder for music below the media directory; it must exist and be empty (- to skip) [music]: ", "Ordner für Musik unterhalb des Medien-Ordners; er muss existieren und leer sein (- zum Überspringen) [music]: "},
+	CtlSetupStream:            {"Name of the first stream (- to skip) [My Radio]: ", "Name des ersten Streams (- zum Überspringen) [My Radio]: "},
+	CtlSetupDJ:                {"User name of a first DJ (empty to skip): ", "Benutzername eines ersten DJs (leer zum Überspringen): "},
+	CtlSetupStarted:           {"Stream %q is running: listeners on port %v, DJs on port %v", "Stream %q läuft: Hörer auf Port %v, DJs auf Port %v"},
+	CtlSetupDone:              {"Done. Next: upload music and set up the backup with \"tonveil backup set\".", "Fertig. Als Nächstes: Musik hochladen und mit \"tonveil backup set\" das Backup einrichten."},
 
 	ErrBackupNotConfigured:      {"No backup is configured", "Es ist kein Backup eingerichtet"},
 	ErrBackupRunning:            {"A backup is running; try again later", "Ein Backup läuft; bitte später erneut versuchen"},
@@ -244,7 +403,8 @@ var catalog = map[Key]text{
 	CLIRestoreDone:              {"Done. The backup schedule is off, and this server counts as a new installation: configure the backup with adopt to use the target again.", "Fertig. Der Backup-Zeitplan ist aus, und dieser Server gilt als neue Installation: Richte das Backup mit adopt ein, um das Ziel wieder zu benutzen."},
 	CLIVerifyDamaged:            {"Damaged: %s", "Beschädigt: %s"},
 	CLIVerifyDone:               {"Read the database and %d audio files; %d titles have no file in this snapshot", "Datenbank und %d Audiodateien gelesen; %d Titel haben in diesem Stand keine Datei"},
-	ErrNoDJ:                     {"No DJ is connected to this stream", "Mit diesem Stream ist kein DJ verbunden"},
+
+	ErrNoDJ: {"No DJ is connected to this stream", "Mit diesem Stream ist kein DJ verbunden"},
 
 	ErrLocationPath:         {"The path must be a directory below the media directory, without \"..\" and hidden parts", "Der Pfad muss ein Ordner unterhalb des Medienordners sein, ohne \"..\" und versteckte Teile"},
 	ErrLocationMissing:      {"The directory %q does not exist", "Den Ordner %q gibt es nicht"},
@@ -380,6 +540,7 @@ var catalog = map[Key]text{
 	LogStopping:      {"Shutting down", "Wird beendet"},
 	LogNoAdmin:       {"No admin key available: set ADMIN_API_KEY or run 'server reset-admin'", "Kein Admin-Schlüssel vorhanden: ADMIN_API_KEY setzen oder 'server reset-admin' ausführen"},
 	LogSelfSigned:    {"Created a self-signed certificate", "Selbstsigniertes Zertifikat erzeugt"},
+	LogCertificate:   {"Server certificate", "Zertifikat des Servers"},
 	LogRequest:       {"Request", "Anfrage"},
 	LogRequestFailed: {"Request failed", "Anfrage fehlgeschlagen"},
 	LogFailed:        {"Stopped with an error", "Mit Fehler beendet"},

@@ -4,10 +4,6 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/tls"
-	"crypto/x509"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -186,29 +182,6 @@ func askPassword(prompt string) (string, error) {
 	return string(password), err
 }
 
-// tlsConfig trusts exactly the certificate with the given fingerprint, or
-// verifies as usual without one.
-func tlsConfig(fingerprint string) *tls.Config {
-	config := &tls.Config{MinVersion: tls.VersionTLS12}
-	if fingerprint == "" {
-		return config
-	}
-	want := strings.ToLower(strings.ReplaceAll(fingerprint, ":", ""))
-	// The fingerprint replaces the check against certificate authorities.
-	config.InsecureSkipVerify = true
-	config.VerifyPeerCertificate = func(certs [][]byte, _ [][]*x509.Certificate) error {
-		if len(certs) == 0 {
-			return errors.New("no certificate")
-		}
-		sum := sha256.Sum256(certs[0])
-		if got := hex.EncodeToString(sum[:]); got != want {
-			return fmt.Errorf("certificate fingerprint is %s", got)
-		}
-		return nil
-	}
-	return config
-}
-
 // source opens the audio. A file is converted by ffmpeg and delivered in real
 // time; "-" is taken as it is.
 func source(ctx context.Context, o options, stdin io.Reader) (io.Reader, func() error, error) {
@@ -247,7 +220,7 @@ func send(ctx context.Context, o options, stdin io.Reader, report func(ingest.Se
 
 	dialCtx, dialCancel := context.WithTimeout(ctx, 15*time.Second)
 	defer dialCancel()
-	client := &http.Client{Transport: &http.Transport{TLSClientConfig: tlsConfig(o.fingerprint)}}
+	client := &http.Client{Transport: &http.Transport{TLSClientConfig: utils.PinnedTLS(o.fingerprint)}}
 	if !strings.HasPrefix(o.url, "wss://") {
 		return errors.New("the URL must start with wss://")
 	}
