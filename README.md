@@ -30,7 +30,7 @@ downloaded; there is nothing to build.
 
 ```sh
 mkdir tonveil && cd tonveil
-curl -fsSLO https://raw.githubusercontent.com/Daries-info/tonveil-server/main/docker-compose.yml
+curl -fsSLO https://github.com/Daries-info/Tonveil/releases/latest/download/docker-compose.yml
 # Writes the two secrets, unless there is a .env already
 [ -e .env ] || (umask 077; printf 'DB_PASSWORD=%s\nADMIN_API_KEY=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > .env)
 docker compose up -d --wait
@@ -62,6 +62,6 @@ The machine readable description of the API is
 
 ## License
 
-Tonveil is free to use, also commercially. It may not be sold or changed,
-see [LICENSE](LICENSE). The image contains software of others under
+Tonveil is free to use, also commercially. It may not be sold or changed. The
+source code is public to be read; it is not open source, see [LICENSE](LICENSE). The image contains software of others under
 their own licenses; ffmpeg (GPL) is the unchanged package of Alpine Linux.

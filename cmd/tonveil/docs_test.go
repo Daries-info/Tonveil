@@ -3,7 +3,6 @@ package main
 import (
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -185,53 +184,5 @@ func TestLinks(t *testing.T) {
 				t.Errorf("%s: no heading for %s", name, target)
 			}
 		}
-	}
-}
-
-// What scripts/publish-files.sh puts together is read by people who only have
-// the image: nothing in it may rely on the sources.
-func TestPublishedFilesStandAlone(t *testing.T) {
-	target := t.TempDir()
-	script := filepath.Join(root, "scripts/publish-files.sh")
-	if out, err := exec.Command("sh", script, target).CombinedOutput(); err != nil {
-		t.Fatalf("%v: %s", err, out)
-	}
-	forbidden := []string{"cmd/", "pkg/", "go build", "git clone", "git log", "--build", "DEVELOPMENT.md"}
-	err := filepath.WalkDir(target, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		name, err := filepath.Rel(target, path)
-		if err != nil {
-			return err
-		}
-		if strings.HasSuffix(name, ".go") {
-			t.Error("source file", name)
-		}
-		for _, text := range forbidden {
-			if strings.Contains(string(data), text) {
-				t.Errorf("%s mentions %q", name, text)
-			}
-		}
-		if !strings.HasSuffix(name, ".md") {
-			return nil
-		}
-		for _, match := range links.FindAllStringSubmatch(fenced.ReplaceAllString(string(data), ""), -1) {
-			file, _, _ := strings.Cut(match[1], "#")
-			if file == "" || strings.Contains(file, "://") {
-				continue
-			}
-			if _, err := os.Stat(filepath.Join(filepath.Dir(path), file)); err != nil {
-				t.Errorf("%s: %s is not published", name, match[1])
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 }

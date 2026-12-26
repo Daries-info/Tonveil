@@ -32,7 +32,7 @@ file and two secrets.
 
 ```sh
 mkdir tonveil && cd tonveil
-curl -fsSLO https://raw.githubusercontent.com/Daries-info/tonveil-server/main/docker-compose.yml
+curl -fsSLO https://github.com/Daries-info/Tonveil/releases/latest/download/docker-compose.yml
 ```
 
 ### 2. Write `.env`
@@ -195,7 +195,7 @@ docker compose exec app tonveil version
 Back up first ([backup.md](backup.md)). Then:
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/Daries-info/tonveil-server/main/docker-compose.yml
+curl -fsSLO https://github.com/Daries-info/Tonveil/releases/latest/download/docker-compose.yml
 docker compose pull
 docker compose up -d --wait
 ```

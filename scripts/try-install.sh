@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs a local image the way an operator does, from an empty folder that
-# only holds the published files, and checks the result. The release workflow
+# only holds the compose file, and checks the result. The release workflow
 # runs it before anything is published.
 #
 #   scripts/try-install.sh VERSION
@@ -28,7 +28,7 @@ failed() {
 	exit 1
 }
 
-"$source/scripts/publish-files.sh" "$dir"
+cp "$source/docker-compose.yml" "$dir/"
 cd "$dir"
 (
 	umask 077

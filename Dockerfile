@@ -50,8 +50,8 @@ ARG VERSION=dev
 LABEL org.opencontainers.image.title="Tonveil" \
 	org.opencontainers.image.description="API-first radio streaming server" \
 	org.opencontainers.image.version="${VERSION}" \
-	org.opencontainers.image.url="https://github.com/Daries-info/tonveil-server" \
-	org.opencontainers.image.documentation="https://github.com/Daries-info/tonveil-server/tree/main/docs" \
+	org.opencontainers.image.source="https://github.com/Daries-info/Tonveil" \
+	org.opencontainers.image.documentation="https://github.com/Daries-info/Tonveil/tree/main/docs" \
 	org.opencontainers.image.licenses="LicenseRef-Tonveil"
 RUN apk add --no-cache ca-certificates ffmpeg su-exec tzdata postgresql18-client \
 	&& adduser -D -H -u 10001 tonveil \
