@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 # End-to-end check against a running server: management API, a DJ sending with
 # djclient, upload, import folder and AutoDJ, listeners in all formats checked
-# with curl and ffmpeg, and their statistics. It creates the storage location e2e-<pid> and the import folder
+# with curl and ffmpeg, and their statistics, a file replacement, the command
+# line tool and a backup. It creates the storage location e2e-<pid> and the import folder
 # e2e-in-<pid> below the media root of the app; the empty directories stay
 # behind. The settle time of imports is lowered and set back afterwards.
+#
+# The backup is only checked on a server without one, as it cannot be taken
+# back: it stays configured, without a schedule, with the folder e2e-<pid> and
+# the passphrase "e2e backup passphrase".
 #
 #   docker compose -f docker-compose.dev.yml up -d
 #   scripts/e2e.sh
@@ -21,7 +26,7 @@ port="$(setting API_PORT)"
 base="${BASE_URL:-https://127.0.0.1:${port:-9443}/api/v1}"
 key="${API_KEY:-$(setting ADMIN_API_KEY)}"
 [ -n "$key" ] || { echo "no API key: set API_KEY or ADMIN_API_KEY in .env" >&2; exit 2; }
-tools="${TOOLS:-docker compose -f docker-compose.dev.yml exec -T -e TONVEIL_DJ_PASSWORD app}"
+tools="${TOOLS:-docker compose -f docker-compose.dev.yml exec -T -e TONVEIL_DJ_PASSWORD -e TONVEIL_URL -e TONVEIL_API_KEY -e TONVEIL_FINGERPRINT app}"
 
 body="$(mktemp)"
 stream=""
@@ -367,6 +372,43 @@ call GET "/streams/$stream/statistics?interval=hour&group_by=format" 200
 grep -q '"format":"opus"' "$body" || fail "no Opus listener in the statistics: $(cat "$body")"
 echo "ok   the statistics show the format"
 call GET /geoip 200
+
+# A new file behind a title: the entry stays, the old file is gone.
+status="$($tools ffmpeg -hide_banner -loglevel error -f lavfi -i sine=frequency=1300:duration=15 -f mp3 - |
+	curl -sk -o "$body" -w '%{http_code}' -X PUT "$base/media/${titles[1]}/file?filename=better.mp3" \
+		-H @<(printf 'Authorization: Bearer %s\n' "$key") -H 'Content-Type: audio/mpeg' --data-binary @-)"
+[ "$status" = 200 ] || fail "replacement: status $status $(cat "$body")"
+expect id "${titles[1]}"
+expect path "${titles[1]}~1.mp3"
+expect title Second
+expect state ready
+[ -z "$($tools find "/media/e2e-$$" -name "${titles[1]}.mp3")" ] || fail "the old file is still there"
+echo "ok   the file of a title was replaced"
+
+# The command line tool, with the key in the environment.
+export TONVEIL_URL="${base%/api/v1}" TONVEIL_API_KEY="$key" TONVEIL_FINGERPRINT="$fingerprint"
+$tools go build -o /tmp/tonveil ./cmd/tonveil
+# The output is taken whole: grep -q ends early, which would break the pipe.
+output=$($tools /tmp/tonveil status) || fail "tonveil status"
+grep -q "e2e renamed" <<<"$output" || fail "tonveil status: $output"
+output=$($tools /tmp/tonveil streams status "e2e renamed") || fail "tonveil streams status"
+grep -q "^program" <<<"$output" || fail "tonveil streams status: $output"
+echo "ok   the command line tool"
+
+call GET /backup 200
+if [ "$(field configured)" = false ]; then
+	$tools sh -c 'printf "e2e backup passphrase\n" >/tmp/e2e.pass'
+	$tools /tmp/tonveil backup set --target folder --path "e2e-$$" --locations "e2e-$$" \
+		--passphrase-file /tmp/e2e.pass >/dev/null
+	$tools /tmp/tonveil backup run --wait
+	[ "$($tools /tmp/tonveil backup snapshots | wc -l)" = 2 ] || fail "no snapshot"
+	$tools go run ./cmd/server restore -verify -from "e2e-$$" -passphrase-file /tmp/e2e.pass ||
+		fail "the backup does not verify"
+	$tools /tmp/tonveil backup set --locations all >/dev/null
+	echo "ok   backup to a folder, read back and checked"
+else
+	echo "skip backup: one is configured"
+fi
 
 call POST "/streams/$stream/stop" 200
 expect running false
