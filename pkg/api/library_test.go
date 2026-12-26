@@ -27,9 +27,14 @@ func libraryServer(t *testing.T) (s *testServer, media string) {
 // wav returns a title of the given length and pitch.
 func wav(t *testing.T, seconds, frequency int) []byte {
 	t.Helper()
+	return wavFile(t, seconds, frequency, 48000, 2)
+}
+
+func wavFile(t *testing.T, seconds, frequency, rate, channels int) []byte {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "s.wav")
-	filter := "sine=frequency=" + strconv.Itoa(frequency) + ":sample_rate=48000:duration=" + strconv.Itoa(seconds)
-	out, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", filter, "-ac", "2", path).CombinedOutput()
+	filter := "sine=frequency=" + strconv.Itoa(frequency) + ":sample_rate=" + strconv.Itoa(rate) + ":duration=" + strconv.Itoa(seconds)
+	out, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", filter, "-ac", strconv.Itoa(channels), path).CombinedOutput()
 	if err != nil {
 		t.Fatalf("ffmpeg: %v %s", err, out)
 	}

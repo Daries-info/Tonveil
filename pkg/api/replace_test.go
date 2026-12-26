@@ -63,7 +63,9 @@ func TestReplaceMediaFile(t *testing.T) {
 	id := s.upload(admin, "?filename=Band+-+Song.wav", "audio/wav", bytes.NewReader(wav(t, 2, 440))).str("id")
 	s.must(200, "PATCH", "/media/"+id, admin, map[string]any{"start_cut_ms": 500})
 
-	long := wav(t, 600, 500)
+	// Long to analyse, but small: the upload itself must not stall on a slow
+	// disk for longer than the shortened deadline.
+	long := wavFile(t, 600, 500, 8000, 1)
 	before := time.Now()
 	r := s.replaceFile(admin, id, "new.wav", long)
 	if r.status != 200 || r.str("state") != "ready" || r.str("title") != "Song" || r.num("duration_ms") < 599000 ||
