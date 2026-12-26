@@ -1,0 +1,133 @@
+# A tag vX.Y.Z publishes the image and the files of the public repository.
+# Started by hand it is a trial run that publishes nothing. See DEVELOPMENT.md.
+name: release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency: release
+
+env:
+  IMAGE: ghcr.io/daries-info/tonveil
+  PUBLIC_REPOSITORY: Daries-info/tonveil-server
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - name: Read the version
+        id: version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_EVENT_NAME" = push ]; then
+            version=${GITHUB_REF_NAME#v}
+            [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a version: $GITHUB_REF_NAME" >&2; exit 1; }
+            publish=true
+          else
+            version=0.0.0
+            publish=false
+          fi
+          printf 'version=%s\npublish=%s\n' "$version" "$publish" >>"$GITHUB_OUTPUT"
+
+      # Better to fail now than after the image is out. The trial run checks it
+      # too.
+      - name: Check the access to the public repository
+        env:
+          KEY: ${{ secrets.PUBLIC_REPO_KEY }}
+        run: |
+          [ -n "$KEY" ] || { echo "the secret PUBLIC_REPO_KEY is missing" >&2; exit 1; }
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$KEY" >~/.ssh/publish)
+          curl -fsS https://api.github.com/meta | jq -r '.ssh_keys[] | "github.com " + .' >~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/publish -o IdentitiesOnly=yes"
+          git init -q probe && cd probe
+          git -c user.name=probe -c user.email=probe@localhost commit -q --allow-empty -m probe
+          # Refused for a key without write access; nothing is changed.
+          git push --dry-run "git@github.com:$PUBLIC_REPOSITORY.git" HEAD:refs/heads/probe
+
+  test:
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Run all tests
+        env:
+          DB_PASSWORD: only-for-the-tests
+        run: docker compose -f docker-compose.dev.yml run --rm test
+
+  image:
+    needs: [check, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      PUBLISH: ${{ needs.check.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # all tags, to know whether this is the newest
+          persist-credentials: false
+
+      - name: Build the image
+        run: docker build --target runtime --build-arg VERSION="$VERSION" -t "$IMAGE:$VERSION" .
+
+      - name: Install it like an operator
+        run: scripts/try-install.sh "$VERSION"
+
+      - name: Push the version
+        if: env.PUBLISH == 'true'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$VERSION"
+
+      # An older version that is released again must not replace a newer one.
+      - name: Compare with the other versions
+        if: env.PUBLISH == 'true'
+        run: |
+          newest=$(git tag -l 'v[0-9]*' --sort=-v:refname | head -n 1)
+          series=$(git tag -l "v${VERSION%.*}.*" --sort=-v:refname | head -n 1)
+          {
+            [ "$newest" = "v$VERSION" ] && echo NEWEST=true || echo NEWEST=false
+            [ "$series" = "v$VERSION" ] && echo NEWEST_OF_SERIES=true || echo NEWEST_OF_SERIES=false
+          } >>"$GITHUB_ENV"
+
+      - name: Update the public repository
+        if: env.PUBLISH == 'true' && env.NEWEST == 'true'
+        env:
+          KEY: ${{ secrets.PUBLIC_REPO_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$KEY" >~/.ssh/publish)
+          curl -fsS https://api.github.com/meta | jq -r '.ssh_keys[] | "github.com " + .' >~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/publish -o IdentitiesOnly=yes"
+          git clone "git@github.com:$PUBLIC_REPOSITORY.git" "$RUNNER_TEMP/public"
+          scripts/publish-files.sh "$RUNNER_TEMP/public"
+          cd "$RUNNER_TEMP/public"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -q -m "Tonveil $VERSION"
+          git tag -f "v$VERSION"
+          git push origin HEAD:main
+          git push -f origin "v$VERSION"
+
+      - name: Move the short tags
+        if: env.PUBLISH == 'true'
+        run: |
+          move() {
+            docker tag "$IMAGE:$VERSION" "$IMAGE:$1"
+            docker push "$IMAGE:$1"
+          }
+          if [ "$NEWEST_OF_SERIES" = true ]; then move "${VERSION%.*}"; fi
+          if [ "$NEWEST" = true ]; then move latest; fi
