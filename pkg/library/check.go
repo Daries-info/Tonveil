@@ -81,16 +81,23 @@ func (l *Library) Check(ctx context.Context, loc storage.Location) error {
 		err := l.check(l.ctx, loc, root, progress)
 		l.mu.Lock()
 		result := *progress
+		l.mu.Unlock()
+		// Stored while the check still counts as running: whoever sees it as
+		// over must not read the result of the one before.
+		if l.ctx.Err() == nil {
+			if err != nil {
+				l.o.Logger.Error(l.o.Lang.T(i18n.LogLibraryFailed), "location", loc.ID, "error", err)
+			}
+			err = l.o.Store.SaveCheck(l.ctx, loc.ID, result.Map())
+			if err != nil && !errors.Is(err, storage.ErrNotFound) {
+				l.o.Logger.Error(l.o.Lang.T(i18n.LogLibraryFailed), "location", loc.ID, "error", err)
+			}
+		}
+		l.mu.Lock()
 		delete(l.checking, loc.ID)
 		l.mu.Unlock()
 		if l.ctx.Err() != nil {
 			return
-		}
-		if err != nil {
-			l.o.Logger.Error(l.o.Lang.T(i18n.LogLibraryFailed), "location", loc.ID, "error", err)
-		}
-		if err := l.o.Store.SaveCheck(l.ctx, loc.ID, result.Map()); err != nil && !errors.Is(err, storage.ErrNotFound) {
-			l.o.Logger.Error(l.o.Lang.T(i18n.LogLibraryFailed), "location", loc.ID, "error", err)
 		}
 		data := result.Map()
 		data["location_id"], data["state"] = loc.ID, "finished"

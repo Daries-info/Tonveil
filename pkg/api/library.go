@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"io"
 	"mime"
 	"net/http"
@@ -25,6 +26,18 @@ const (
 
 func (s *Server) toLocation(c echo.Context, l storage.Location) (Location, error) {
 	ctx := c.Request().Context()
+	// Asked first: a check that is over has stored its result, which the row
+	// read before may not have yet.
+	progress, running := s.library.Checking(l.ID)
+	if !running {
+		fresh, err := s.store.GetLocation(ctx, l.ID)
+		if err != nil && !errors.Is(err, storage.ErrNotFound) {
+			return Location{}, err
+		}
+		if err == nil {
+			l = fresh
+		}
+	}
 	count, err := s.store.LocationMediaCount(ctx, l.ID)
 	if err != nil {
 		return Location{}, err
@@ -44,7 +57,7 @@ func (s *Server) toLocation(c echo.Context, l storage.Location) (Location, error
 	if l.LastCheck != nil {
 		result.LastCheck = &l.LastCheck
 	}
-	if progress, running := s.library.Checking(l.ID); running {
+	if running {
 		current := progress.Map()
 		result.Checking, result.LastCheck = true, &current
 	}
