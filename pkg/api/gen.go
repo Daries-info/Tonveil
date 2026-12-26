@@ -97,6 +97,8 @@ func (e BackupTestResultOwner) Valid() bool {
 
 // Defines values for EventType.
 const (
+	EventTypeBackupFailed   EventType = "backup.failed"
+	EventTypeBackupFinished EventType = "backup.finished"
 	EventTypeDjState        EventType = "dj.state"
 	EventTypeError          EventType = "error"
 	EventTypeLibraryCheck   EventType = "library.check"
@@ -116,6 +118,10 @@ const (
 // Valid indicates whether the value is a known member of the EventType enum.
 func (e EventType) Valid() bool {
 	switch e {
+	case EventTypeBackupFailed:
+		return true
+	case EventTypeBackupFinished:
+		return true
 	case EventTypeDjState:
 		return true
 	case EventTypeError:

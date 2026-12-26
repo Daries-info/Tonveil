@@ -2312,6 +2312,8 @@ components:
             - media.needs_info
             - library.import
             - library.check
+            - backup.finished
+            - backup.failed
             - error
         at: { type: string, format: date-time }
         stream_id: { type: string, format: uuid }
