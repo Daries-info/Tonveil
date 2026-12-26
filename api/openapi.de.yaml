@@ -806,3 +806,23 @@
   de: Zahl der Audiodateien
 - en: Its list of files cannot be read
   de: Seine Dateiliste ist nicht lesbar
+- en: "Who is on air, which title plays and comes next, how many listen and which encoders run."
+  de: "Wer auf Sendung ist, welcher Titel läuft und als Nächstes kommt, wie viele hören und welche Encoder laufen."
+- en: "Replaces the base playlist during a time window. Without `start_time` and `end_time` the window is the whole day; an end before the start runs over midnight. Of several schedules the one with the higher `priority` wins. At most 200 per stream."
+  de: "Ersetzt die Grund-Playlist in einem Zeitfenster. Ohne `start_time` und `end_time` gilt der ganze Tag; liegt das Ende vor dem Anfang, läuft das Fenster über Mitternacht. Von mehreren Zeitplänen gewinnt der mit der höheren `priority`. Höchstens 200 je Stream."
+- en: "Needs exactly one of `every_minutes`, `every_songs` and `at_minutes`. An insert waits for the title on air to end. At most 200 per stream."
+  de: "Braucht genau eines von `every_minutes`, `every_songs` und `at_minutes`. Ein Einschub wartet, bis der laufende Titel zu Ende ist. Höchstens 200 je Stream."
+- en: "The segments follow one after the other from `start_date` (today in UTC if absent); after the last one the title is `low` again. Earlier days stay."
+  de: "Die Abschnitte folgen ab `start_date` (ohne Angabe heute in UTC) aufeinander; nach dem letzten ist der Titel wieder `low`. Frühere Tage bleiben."
+- en: "A playlist of kind `tracks` is a list of titles (`media_ids`). One of kind `categories` plays all titles of the categories in `category_ids` in random order."
+  de: "Eine Playlist der Art `tracks` ist eine Liste von Titeln (`media_ids`). Eine der Art `categories` spielt alle Titel der Kategorien in `category_ids` in zufälliger Reihenfolge."
+- en: "Fields that are absent stay. `category_ids` replaces all categories of the title. A title that only lacked the artist becomes `ready` once it is filled in."
+  de: "Fehlende Felder bleiben. `category_ids` ersetzt alle Kategorien des Titels. Ein Titel, dem nur der Interpret fehlte, wird mit dem Ausfüllen `ready`."
+- en: "The account can send to a stream only after it was allowed there with `PUT /streams/{streamId}/djs/{djId}`."
+  de: "Das Konto kann erst auf einen Stream senden, wenn es dort mit `PUT /streams/{streamId}/djs/{djId}` erlaubt wurde."
+- en: "Only titles of the AutoDJ can be skipped; while a DJ is on air there is nothing to skip (`409 not_playing`)."
+  de: "Überspringen lassen sich nur Titel des AutoDJ; während ein DJ sendet, gibt es nichts zu überspringen (`409 not_playing`)."
+- en: "Titles of the AutoDJ, inserts and DJ programs of a period."
+  de: "Titel des AutoDJ, Einschübe und DJ-Sendungen eines Zeitraums."
+- en: "For older entries pass `before` with the `id` of the last one. Secrets are masked."
+  de: "Für ältere Einträge `before` mit der `id` des letzten übergeben. Geheimnisse sind maskiert."

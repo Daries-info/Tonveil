@@ -1,5 +1,25 @@
 # Running Tonveil
 
+See also [installation](installation.md), [configuration](configuration.md),
+[backup](backup.md) and [troubleshooting](troubleshooting.md).
+
+## Day to day
+
+- **Health:** `GET /api/v1/health` answers `200` while the server and its
+  database work; it needs no key and suits a monitoring system.
+- **What happens:** `docker compose logs app`, and the [events](api/events.md)
+  for programs. `error` events name streams that need attention.
+- **Who changed what:** the [change log](api/audit.md).
+- **Files:** every title is one file below its storage location, named after the
+  title ID; after a [replacement](api/media.md#replacemediafile) the name ends
+  in `~1`, `~2` and so on. Do not rename or add files there by hand. Moving
+  them between storage locations is noticed by a
+  [check](api/storage.md#checklocation).
+- **Disk space:** each location keeps `reserve_mb` free. A replacement needs room
+  for the old and the new file at once.
+- **Backup:** `tonveil status` shows the last and the next run. Try
+  `restore -verify` now and then, see [backup](backup.md#look-and-check).
+
 ## What listeners get
 
 `http(s)://<host>:<listener_port>/stream?format=aac&bitrate=192`
@@ -38,9 +58,10 @@
 
 Listener addresses are not stored and not logged. What is stored is a
 pseudonym: an HMAC of address and user agent with a secret key that lives in
-the database. **Whoever holds a database backup also holds the key** and can
-find the address behind a pseudonym by trying all IPv4 addresses. Protect
-backups like the database itself.
+the database. **Whoever can read a database backup also holds the key** and can
+find the address behind a pseudonym by trying all IPv4 addresses. Keep backups
+encrypted (the default), or leave the statistics out of them
+(`--statistics=false`), see [backup](backup.md#what-is-saved).
 
 ## Country statistics (GeoLite2)
 

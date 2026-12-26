@@ -1,7 +1,8 @@
 # DJ protocol `tonveil.live.v1`
 
 How a program sends live audio to a Tonveil stream. `cmd/djclient` is the
-reference implementation.
+reference implementation. This page is for people who write a sending program;
+DJs who just want to go on air read the [DJ guide](dj.md).
 
 ## Connection
 

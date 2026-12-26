@@ -342,6 +342,7 @@ paths:
       operationId: getStreamStatus
       tags: [streams]
       summary: What a stream is doing right now
+      description: "Who is on air, which title plays and comes next, how many listen and which encoders run."
       x-permission: streams:read
       x-stream-scoped: true
       responses:
@@ -434,6 +435,7 @@ paths:
       operationId: createDj
       tags: [djs]
       summary: Create a DJ account
+      description: "The account can send to a stream only after it was allowed there with `PUT /streams/{streamId}/djs/{djId}`."
       x-permission: djs:write
       requestBody:
         required: true
@@ -570,6 +572,7 @@ paths:
       operationId: listAudit
       tags: [audit]
       summary: Change log, newest first
+      description: "For older entries pass `before` with the `id` of the last one. Secrets are masked."
       x-permission: audit:read
       parameters:
         - name: before
@@ -872,6 +875,7 @@ paths:
       operationId: updateMedia
       tags: [library]
       summary: Change the data of a title; the file stays as it is
+      description: "Fields that are absent stay. `category_ids` replaces all categories of the title. A title that only lacked the artist becomes `ready` once it is filled in."
       x-permission: media:write
       requestBody:
         required: true
@@ -933,6 +937,7 @@ paths:
       operationId: setRotation
       tags: [library]
       summary: Replace the plan from a day on
+      description: "The segments follow one after the other from `start_date` (today in UTC if absent); after the last one the title is `low` again. Earlier days stay."
       x-permission: media:write
       requestBody:
         required: true
@@ -1076,6 +1081,7 @@ paths:
       operationId: createPlaylist
       tags: [playlists]
       summary: Create a playlist
+      description: "A playlist of kind `tracks` is a list of titles (`media_ids`). One of kind `categories` plays all titles of the categories in `category_ids` in random order."
       x-permission: playlists:write
       requestBody:
         required: true
@@ -1185,6 +1191,7 @@ paths:
       operationId: skipTrack
       tags: [autodj]
       summary: Fade out the running title and play the next
+      description: "Only titles of the AutoDJ can be skipped; while a DJ is on air there is nothing to skip (`409 not_playing`)."
       x-permission: streams:control
       x-stream-scoped: true
       responses:
@@ -1228,6 +1235,7 @@ paths:
       operationId: createSchedule
       tags: [autodj]
       summary: Play a playlist at certain times
+      description: "Replaces the base playlist during a time window. Without `start_time` and `end_time` the window is the whole day; an end before the start runs over midnight. Of several schedules the one with the higher `priority` wins. At most 200 per stream."
       x-permission: streams:write
       x-stream-scoped: true
       requestBody:
@@ -1299,6 +1307,7 @@ paths:
       operationId: createInsert
       tags: [autodj]
       summary: Play titles between others, such as jingles and ads
+      description: "Needs exactly one of `every_minutes`, `every_songs` and `at_minutes`. An insert waits for the title on air to end. At most 200 per stream."
       x-permission: streams:write
       x-stream-scoped: true
       requestBody:
@@ -1351,6 +1360,7 @@ paths:
       operationId: getHistory
       tags: [autodj]
       summary: What was on air, newest first
+      description: "Titles of the AutoDJ, inserts and DJ programs of a period."
       x-permission: streams:read
       x-stream-scoped: true
       parameters:

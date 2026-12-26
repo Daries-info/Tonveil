@@ -1,0 +1,62 @@
+# Tonveil
+
+Tonveil is a radio streaming server for Linux that is run entirely through its
+API. It is a server of its own: it does not use or imitate Icecast or
+SHOUTcast. There is no web interface; you set it up with the `tonveil` command
+line program or with any HTTP client.
+
+## What it does
+
+- **Many streams** on one server, each with its own ports, program and DJs.
+- **Listeners** choose MP3, AAC or Opus at 128 to 320 kbit/s, over HTTP or
+  HTTPS, with song titles.
+- **DJs** send live audio over an encrypted WebSocket connection. A DJ takes
+  over from the automatic program at the end of the running title.
+- **AutoDJ** with a music library, categories, playlists, rotation levels,
+  schedules, jingles and ads, crossfade and loudness normalisation.
+- **Music** by upload or from import folders, on local disks or network shares.
+- **API keys with roles**, optionally limited to single streams; every change is
+  in an audit log.
+- **Listener statistics** without stored IP addresses, with countries if you
+  add a free GeoLite2 account.
+- **Backup** of database and audio files to a folder or an SFTP server,
+  encrypted, on a schedule, with a restore command.
+- Messages in **English or German**.
+
+## Quick start
+
+You need Linux with Docker and the Compose plugin.
+
+```sh
+git clone https://github.com/Daries-info/Tonveil.git
+cd Tonveil
+cp .env.example .env
+# Fill in DB_PASSWORD (openssl rand -hex 24) and ADMIN_API_KEY (openssl rand -hex 32)
+mkdir -p media/music backup
+sudo chown -R 10001:10001 media backup
+docker compose up -d --build
+
+docker compose cp app:/usr/local/bin/tonveil .
+./tonveil setup
+```
+
+The full steps are in [docs/installation.md](docs/installation.md).
+
+## Documentation
+
+| Page | Content |
+|---|---|
+| [Installation](docs/installation.md) | Requirements, step by step with Docker, folders and network shares, certificate, updates |
+| [Getting started](docs/getting-started.md) | From the first key to the first sound |
+| [Configuration](docs/configuration.md) | Every environment variable and every setting |
+| [Command line](docs/cli.md) | Every `tonveil` command with an example |
+| [API reference](docs/api/README.md) | Basics and every operation |
+| [Backup](docs/backup.md) | Setting up, checking, restoring |
+| [For DJs](docs/dj.md) | Sending live audio |
+| [DJ protocol](docs/dj-protocol.md) | For programs that send audio |
+| [Operations](docs/operations.md) | Listeners, statistics, GeoLite2, sizing, load test |
+| [Troubleshooting](docs/troubleshooting.md) | When something does not work |
+
+The machine readable description of the API is
+[api/openapi.yaml](api/openapi.yaml); a running server serves it at
+`/api/v1/openapi.yaml`.
