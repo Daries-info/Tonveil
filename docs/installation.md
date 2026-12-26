@@ -2,9 +2,10 @@
 
 ## Requirements
 
-- Linux. The containers use the network of the host, which only works on Linux.
+- Linux on x86-64. The containers use the network of the host, which only works
+  on Linux.
 - Docker Engine with the Compose plugin (`docker compose version`).
-- `git`, and `openssl` to make secrets.
+- `curl`, and `openssl` to make secrets.
 - Disk space for your music, the database and, if you use it, backups.
 
 How much CPU, memory and bandwidth you need depends on the number of listeners
@@ -24,57 +25,65 @@ settings `port_range_min` and `port_range_max`.
 
 ## Install
 
-### 1. Get the program
+The program comes as a ready image, `ghcr.io/daries-info/tonveil`. You need one
+file and two secrets.
+
+### 1. Get the compose file
 
 ```sh
-git clone https://github.com/Daries-info/Tonveil.git
-cd Tonveil
+mkdir tonveil && cd tonveil
+curl -fsSLO https://raw.githubusercontent.com/Daries-info/tonveil-server/main/docker-compose.yml
 ```
 
 ### 2. Write `.env`
 
 ```sh
-cp .env.example .env
-chmod 600 .env
+[ -e .env ] || (umask 077; printf 'DB_PASSWORD=%s\nADMIN_API_KEY=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > .env)
 ```
 
-Open `.env` and fill in at least:
+This does nothing if there is a `.env` already: the database keeps the password
+it was created with, so it must not be replaced.
 
 | Variable | Value |
 |---|---|
-| `DB_PASSWORD` | a long random password, e.g. from `openssl rand -hex 24` |
-| `ADMIN_API_KEY` | the first key of the API, at least 32 characters, e.g. from `openssl rand -hex 32` |
-| `TONVEIL_LANG` | `en` or `de`: the language of messages and logs |
+| `DB_PASSWORD` | a long random password, required |
+| `ADMIN_API_KEY` | the first key of the API, at least 32 characters |
+| `TONVEIL_LANG` | optional, `en` or `de`: the language of messages and logs |
+| `TONVEIL_VERSION` | optional, the version of the image, see [versions](#versions) |
 
-All variables are listed in [configuration.md](configuration.md#environment-variables).
+All variables are listed in [configuration.md](configuration.md#environment-variables);
+[.env.example](../.env.example) holds them with comments.
 
 `ADMIN_API_KEY` only works while there is no admin key in the database. The
 first setup makes a real admin key, and from then on the value in `.env` is
 useless.
 
-### 3. Make the folders
+### 3. Folders
 
-```sh
-mkdir -p media/music backup
-sudo chown -R 10001:10001 media backup
-```
+Nothing to do for a standard installation. At the first start two folders appear
+next to the compose file:
 
-- `media` (`MEDIA_ROOT`) holds the music. It must exist before the start, so
-  that a typo does not create an empty library. Every storage location and
-  import folder is a directory below it.
-- `backup` (`BACKUP_ROOT`) is where backups to a folder go. You only need it
-  for that.
-- The server runs as user and group 10001 (`TONVEIL_UID`, `TONVEIL_GID`). That
-  user must be able to write to both.
+- `media` (`MEDIA_ROOT`) holds the music, with an empty folder `music` in it.
+  Every storage location and import folder is a directory below `media`.
+- `backup` (`BACKUP_ROOT`) is where backups to a folder go. You only need it for
+  that.
+
+The server runs as user and group 10001 (`TONVEIL_UID`, `TONVEIL_GID`). An
+**empty** folder it cannot write to is handed over to that user. A folder with
+content is never changed; if the server cannot use it, it says so in the log
+together with the command to run.
+
+A path in `MEDIA_ROOT` or `BACKUP_ROOT` that does not exist is created, so check
+the spelling.
 
 ### 4. Start
 
 ```sh
-docker compose up -d --build
+docker compose up -d --wait
 ```
 
-The first start builds the program, which takes a few minutes, and creates the
-database. Check that it runs:
+The first start downloads the images and creates the database. Check that it
+runs:
 
 ```sh
 curl -k https://localhost:9443/api/v1/health
@@ -114,7 +123,8 @@ described in [getting-started.md](getting-started.md).
 
 ## Music folders and network shares
 
-Mount disks and network shares **below** `MEDIA_ROOT`, for example:
+Mount disks and network shares **below** `MEDIA_ROOT`, never on `MEDIA_ROOT`
+itself, for example:
 
 ```
 media/
@@ -122,6 +132,10 @@ media/
   nas/        a mounted NAS share, another storage location
   incoming/   an import folder that others copy files into
 ```
+
+The same holds for `BACKUP_ROOT`. A share mounted directly on one of the two
+leaves an empty directory behind when it is not mounted, and a first setup would
+then write to the system disk without noticing.
 
 - Mounts made after the start of the containers become visible inside them.
 - The user 10001 needs write access. For CIFS/SMB use the mount options
@@ -167,17 +181,37 @@ Do not put a reverse proxy in front of the listener ports: the server would see
 the proxy instead of the listeners, which breaks countries, returning listeners
 and the limits per address.
 
+## Versions
+
+`TONVEIL_VERSION` in `.env` selects the image: `latest` (the default) is the
+newest one, `0.9` the newest 0.9.x, `0.9.0` exactly that one.
+
+```sh
+docker compose exec app tonveil version
+```
+
 ## Update
 
 Back up first ([backup.md](backup.md)). Then:
 
 ```sh
-git pull
-docker compose up -d --build
+curl -fsSLO https://raw.githubusercontent.com/Daries-info/tonveil-server/main/docker-compose.yml
+docker compose pull
+docker compose up -d --wait
 ```
 
-The database is brought up to date at the start. Going back to an older version
-is not supported; restore a backup made with that version instead.
+The first line brings changes of the compose file; keep your own additions in a
+`docker-compose.override.yml`, which Compose reads on its own. The database is
+brought up to date at the start. Going back to an older version is not
+supported; restore a backup made with that version instead.
+
+### From an installation built from the sources
+
+Stay in the same directory, or set `MEDIA_ROOT` and `BACKUP_ROOT` to the full
+paths of the existing folders: in another directory the defaults would create new
+empty ones. Then replace `docker-compose.yml` and run the two Docker commands
+above. The database, the music and the keys are kept. `TONVEIL_UID` must not be
+0 any more.
 
 ## Lost the admin key
 

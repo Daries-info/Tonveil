@@ -18,7 +18,8 @@ The server logs requests without client addresses and keys.
 | password authentication failed | `DB_PASSWORD` differs from the one the database was created with. Set the old one again |
 | address already in use | `API_PORT` or `DB_PORT` is taken by another program; change it in `.env` |
 | `ADMIN_API_KEY needs at least 32 characters` | `openssl rand -hex 32` |
-| bind source path does not exist (from Docker) | `MEDIA_ROOT` does not exist; create it |
+| `directory (MEDIA_ROOT) is not usable` or `(BACKUP_ROOT) is not writable` | The folder has content and belongs to another user; run the command the message names. On a network share set the owner on the share |
+| `TONVEIL_UID and TONVEIL_GID must be numbers above 0` | Correct them in `.env` |
 
 ## I cannot log in
 
@@ -93,4 +94,4 @@ Without a MaxMind account there are none ([GeoLite2](operations.md#country-stati
 
 ## Asking for help
 
-Include the version (`git log --oneline -1`), what you did, what happened, and the log lines around it. Do not include keys, passwords or `.env`.
+Include the version (`docker compose exec app tonveil version`), what you did, what happened, and the log lines around it. Do not include keys, passwords or `.env`.

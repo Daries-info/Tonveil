@@ -139,11 +139,11 @@ proxy.
 
 ## Load test
 
-`cmd/loadtest` connects many listeners and reports the time to the first audio,
+`loadtest`, which comes with the image, connects many listeners and reports the time to the first audio,
 pauses, data rate and failures. It exits with an error if a connection failed.
 
 ```sh
-go build -o loadtest ./cmd/loadtest
+docker compose cp app:/usr/local/bin/loadtest .
 ```
 
 1. Create a test stream and start it. Without a program the encoders compress

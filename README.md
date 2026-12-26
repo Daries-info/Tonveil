@@ -25,16 +25,15 @@ line program or with any HTTP client.
 
 ## Quick start
 
-You need Linux with Docker and the Compose plugin.
+You need Linux (x86-64) with Docker and the Compose plugin. The image is
+downloaded; there is nothing to build.
 
 ```sh
-git clone https://github.com/Daries-info/Tonveil.git
-cd Tonveil
-cp .env.example .env
-# Fill in DB_PASSWORD (openssl rand -hex 24) and ADMIN_API_KEY (openssl rand -hex 32)
-mkdir -p media/music backup
-sudo chown -R 10001:10001 media backup
-docker compose up -d --build
+mkdir tonveil && cd tonveil
+curl -fsSLO https://raw.githubusercontent.com/Daries-info/tonveil-server/main/docker-compose.yml
+# Writes the two secrets, unless there is a .env already
+[ -e .env ] || (umask 077; printf 'DB_PASSWORD=%s\nADMIN_API_KEY=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > .env)
+docker compose up -d --wait
 
 docker compose cp app:/usr/local/bin/tonveil .
 ./tonveil setup
@@ -60,3 +59,9 @@ The full steps are in [docs/installation.md](docs/installation.md).
 The machine readable description of the API is
 [api/openapi.yaml](api/openapi.yaml); a running server serves it at
 `/api/v1/openapi.yaml`.
+
+## License
+
+Tonveil is free to use, also commercially. It may not be sold or changed,
+see [LICENSE](LICENSE). The image contains software of others under
+their own licenses; ffmpeg (GPL) is the unchanged package of Alpine Linux.

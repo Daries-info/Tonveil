@@ -93,7 +93,7 @@ A **storage location** is a directory below the media directory where Tonveil ke
 To add another one, for example on a network share mounted at `media/archive`:
 
 ```sh
-mkdir -p media/archive && sudo chown 10001:10001 media/archive
+sudo mkdir -p media/archive && sudo chown 10001:10001 media/archive
 ./tonveil locations add Archive archive
 ```
 
@@ -116,9 +116,9 @@ or with `./tonveil api POST "/media?filename=song.flac" --upload song.flac`.
 **Copy many files** into an import folder:
 
 ```sh
-mkdir -p media/incoming && sudo chown 10001:10001 media/incoming
+sudo mkdir -p media/incoming && sudo chown 10001:10001 media/incoming
 ./tonveil import-folders add Incoming incoming
-cp ~/music/*.mp3 media/incoming/ && sudo chown -R 10001:10001 media/incoming
+sudo cp ~/music/*.mp3 media/incoming/ && sudo chown -R 10001:10001 media/incoming
 ./tonveil import-folders run          # or wait: every 5 minutes
 ```
 

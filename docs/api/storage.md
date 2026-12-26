@@ -64,7 +64,7 @@ Answer `200`:
 
 `POST /storage-locations` · permission `storage:manage` (admin) · restricted keys: no
 
-Makes a directory below the media directory a storage location. It must exist, be writable for the server and be **empty**; existing files come in through an import folder. `.` stands for the whole media directory.
+Makes a directory below the media directory a storage location. It must exist, be writable for the server and be **empty**; existing files come in through an import folder. `.` stands for the whole media directory; a new installation has an empty folder `music` in it, delete that first.
 
 The server writes a marker file there. It tells a mounted share from an empty directory left behind by a missing mount.
 

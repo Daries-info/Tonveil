@@ -42,13 +42,14 @@ NAME              CREATED_AT            FILES  ENCRYPTED  DAMAGED
 
 ## Folder targets
 
-A folder target is a directory below the backup directory: `BACKUP_ROOT` in `.env` (default `./backup`), which the server sees as `/backup`. Put a second disk, a USB disk or a mounted network share there. A copy on the same disk as the music does not survive a broken disk.
+A folder target is a directory below the backup directory: `BACKUP_ROOT` in `.env` (default `./backup`), which the server sees as `/backup`. Mount a second disk, a USB disk or a network share **below** it, not on it. A copy on the same disk as the music does not survive a broken disk.
 
 ```sh
-mkdir -p backup
-sudo chown 10001:10001 backup          # the user the server runs as
 tonveil backup set --target folder --path nas
 ```
+
+The server makes the folder `nas` itself. A directory you made or mounted there
+must be writable for the user 10001.
 
 `--path ""` is the backup directory itself. The target must not overlap a storage location or an import folder.
 
@@ -131,14 +132,14 @@ You need: the installation (see [installation](installation.md)), the backup tar
 
 ### On a new machine
 
-1. Install Tonveil as usual: clone, `.env`, `mkdir -p media backup`, `chown`. `.env` may have new passwords.
-2. For a folder target, mount or copy the backup into `BACKUP_ROOT`.
+1. Install Tonveil as usual: compose file and `.env`, see [installation](installation.md). `.env` may have new passwords.
+2. For a folder target, mount or copy the backup below `BACKUP_ROOT`. After copying run `sudo chown -R 10001:10001 backup`: a backup is closed to other users.
 3. Do **not** start the server yet; go on below. The database starts by itself.
 
 ### Look and check
 
 ```sh
-docker compose build app               # on a new machine
+docker compose pull                    # on a new machine
 docker compose stop app
 docker compose run --rm app restore -list
 docker compose run --rm app restore -verify
