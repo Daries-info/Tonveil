@@ -181,6 +181,13 @@ func TestPlaylistRules(t *testing.T) {
 	if order(r) != "bba" {
 		t.Errorf("replace: %s", order(r))
 	}
+	// Removing leaves a gap in the positions, which the next insert closes.
+	first := r.body["items"].([]any)[0].(map[string]any)["id"].(string)
+	s.must(204, "DELETE", path+"/items/"+first, admin, nil)
+	r = s.must(200, "POST", path+"/items", admin, map[string]any{"media_ids": []string{c}, "at": 1})
+	if order(r) != "bca" {
+		t.Errorf("insert after removing: %s", order(r))
+	}
 	s.must(400, "POST", path+"/items", admin, map[string]any{"media_ids": []string{uuid.NewString()}})
 	s.must(400, "PATCH", path, admin, map[string]any{"category_ids": []string{category}})
 

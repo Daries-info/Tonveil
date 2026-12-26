@@ -66,11 +66,7 @@ func (s *Server) CreateImportFolder(c echo.Context) error {
 	defer s.configMu.Unlock()
 
 	ctx := c.Request().Context()
-	locations, err := s.store.ListLocations(ctx)
-	if err != nil {
-		return err
-	}
-	others, err := s.store.ListImportFolders(ctx)
+	locations, others, err := s.folders(ctx)
 	if err != nil {
 		return err
 	}
@@ -97,12 +93,8 @@ func (s *Server) UpdateImportFolder(c echo.Context, folderID FolderId) error {
 	if err != nil {
 		return err
 	}
-	if req.Name != nil {
-		name, err := notBlank(*req.Name)
-		if err != nil {
-			return err
-		}
-		req.Name = &name
+	if err := trimOptional(req.Name); err != nil {
+		return err
 	}
 	s.configMu.Lock()
 	defer s.configMu.Unlock()
@@ -126,11 +118,7 @@ func (s *Server) UpdateImportFolder(c echo.Context, folderID FolderId) error {
 		next.Type = string(*req.Type)
 	}
 	if next.Path != old.Path {
-		locations, err := s.store.ListLocations(ctx)
-		if err != nil {
-			return err
-		}
-		others, err := s.store.ListImportFolders(ctx)
+		locations, others, err := s.folders(ctx)
 		if err != nil {
 			return err
 		}

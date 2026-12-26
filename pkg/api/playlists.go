@@ -184,12 +184,8 @@ func (s *Server) UpdatePlaylist(c echo.Context, playlistID PlaylistId) error {
 	if err != nil {
 		return err
 	}
-	if req.Name != nil {
-		name, err := notBlank(*req.Name)
-		if err != nil {
-			return err
-		}
-		req.Name = &name
+	if err := trimOptional(req.Name); err != nil {
+		return err
 	}
 	err = s.changePlaylist(c, playlistID, func(ctx context.Context, q storage.Queries, old storage.Playlist) error {
 		if old.IsDefault {

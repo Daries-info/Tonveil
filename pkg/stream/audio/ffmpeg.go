@@ -89,11 +89,17 @@ type process struct {
 
 func newProcess(args []string, keep int) *process {
 	p := &process{cmd: exec.Command("ffmpeg", args...), errors: tail{keep: keep}}
-	// An empty environment: ffmpeg must not see database password or keys.
-	p.cmd.Env = []string{}
+	Isolate(p.cmd)
 	p.cmd.Stderr = &p.errors
-	p.cmd.WaitDelay = 2 * time.Second
 	return p
+}
+
+// Isolate prepares a run of ffmpeg or ffprobe: the tool gets an empty
+// environment, so it sees neither the database password nor keys, and Wait does
+// not hang on pipes it left open.
+func Isolate(cmd *exec.Cmd) {
+	cmd.Env = []string{} // nil would inherit the environment
+	cmd.WaitDelay = 2 * time.Second
 }
 
 func start(args []string) (Codec, error) {

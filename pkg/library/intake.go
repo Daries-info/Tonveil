@@ -19,6 +19,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Daries-info/Tonveil/pkg/storage"
+	"github.com/Daries-info/Tonveil/pkg/stream/audio"
 	"github.com/Daries-info/Tonveil/pkg/utils/i18n"
 )
 
@@ -56,9 +57,8 @@ func audioHash(ctx context.Context, format string, file *os.File) ([]byte, error
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "ffmpeg", "-nostdin", "-v", "error", "-protocol_whitelist", "file,pipe",
 		"-f", format, "-i", "/proc/self/fd/3", "-map", "0:a:0", "-c", "copy", "-f", "hash", "-hash", "sha256", "-")
-	cmd.Env = []string{}
+	audio.Isolate(cmd)
 	cmd.ExtraFiles = []*os.File{file}
-	cmd.WaitDelay = 2 * time.Second
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, toolError(ctx, err)
@@ -216,7 +216,7 @@ func (l *Library) stage(ctx context.Context, t target, format string, body io.Re
 }
 
 func (l *Library) discard(t target, s staged) {
-	_, _ = run(&l.guard, l.ctx, t.loc.ID, func() (struct{}, error) { return struct{}{}, t.root.Remove(s.temp) })
+	_ = perform(&l.guard, l.ctx, t.loc.ID, func() error { return t.root.Remove(s.temp) })
 }
 
 // entry is what is known about a file before it gets its place.
@@ -284,7 +284,7 @@ func (l *Library) place(ctx context.Context, t target, s staged, e entry) (stora
 		return none, 0, err
 	}
 	remove := func() {
-		_, _ = run(&l.guard, l.ctx, t.loc.ID, func() (struct{}, error) { return struct{}{}, t.root.Remove(final) })
+		_ = perform(&l.guard, l.ctx, t.loc.ID, func() error { return t.root.Remove(final) })
 	}
 	info, err := run(&l.guard, commitCtx, t.loc.ID, func() (fs.FileInfo, error) { return t.root.Stat(final) })
 	if err != nil {
@@ -465,12 +465,12 @@ func (l *Library) write(ctx context.Context, loc storage.Location, root *os.Root
 	if written == size && received != nil {
 		received()
 	}
-	_, err = run(&l.guard, ctx, loc.ID, func() (struct{}, error) {
+	err = perform(&l.guard, ctx, loc.ID, func() error {
 		if err := file.Sync(); err != nil {
 			_ = file.Close()
-			return struct{}{}, err
+			return err
 		}
-		return struct{}{}, file.Close()
+		return file.Close()
 	})
 	if err != nil {
 		return nil, refuse(CodeUnavailable, i18n.ErrLocationUnavailable, loc.Name)
@@ -525,15 +525,15 @@ func (l *Library) removeLeftovers(ctx context.Context, loc storage.Location) {
 		return
 	}
 	defer root.Close()
-	_, _ = run(&l.guard, ctx, loc.ID, func() (struct{}, error) {
+	_ = perform(&l.guard, ctx, loc.ID, func() error {
 		dir, err := root.Open(".")
 		if err != nil {
-			return struct{}{}, err
+			return err
 		}
 		defer dir.Close()
 		names, err := dir.Readdirnames(-1)
 		if err != nil {
-			return struct{}{}, err
+			return err
 		}
 		for _, name := range names {
 			// Those of this run belong to uploads that are going on.
@@ -542,7 +542,7 @@ func (l *Library) removeLeftovers(ctx context.Context, loc storage.Location) {
 				_ = root.Remove(name)
 			}
 		}
-		return struct{}{}, nil
+		return nil
 	})
 }
 

@@ -222,12 +222,8 @@ func (s *Server) UpdateSchedule(c echo.Context, streamID StreamId, scheduleID Sc
 	if err != nil {
 		return err
 	}
-	if req.Name != nil {
-		name, err := notBlank(*req.Name)
-		if err != nil {
-			return err
-		}
-		req.Name = &name
+	if err := trimOptional(req.Name); err != nil {
+		return err
 	}
 	var updated storage.Schedule
 	err = s.changeRules(c, streamID, func(ctx context.Context, q storage.Queries) error {
@@ -349,12 +345,8 @@ func (s *Server) UpdateInsert(c echo.Context, streamID StreamId, insertID Insert
 	if err != nil {
 		return err
 	}
-	if req.Name != nil {
-		name, err := notBlank(*req.Name)
-		if err != nil {
-			return err
-		}
-		req.Name = &name
+	if err := trimOptional(req.Name); err != nil {
+		return err
 	}
 	var updated storage.Insert
 	err = s.changeRules(c, streamID, func(ctx context.Context, q storage.Queries) error {

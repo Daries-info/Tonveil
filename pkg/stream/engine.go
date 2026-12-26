@@ -442,7 +442,5 @@ func (e *Engine) AcquireListener(ip string) (release func(), err error) {
 }
 
 func (e *Engine) publish(id uuid.UUID, eventType string, data map[string]any) {
-	if e.o.Hub != nil {
-		e.o.Hub.Publish(utils.Event{Type: eventType, StreamID: &id, Data: data})
-	}
+	e.o.Hub.Publish(utils.Event{Type: eventType, StreamID: &id, Data: data})
 }

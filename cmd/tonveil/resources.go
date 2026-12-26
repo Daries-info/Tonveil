@@ -161,6 +161,15 @@ func (c *cli) resolve(api *client, r resource, ref string) (string, error) {
 	return "", fail(i18n.CtlAmbiguous, ref)
 }
 
+// idOf connects and resolves a reference given on the command line.
+func (c *cli) idOf(r resource, ref string) (string, error) {
+	api, err := c.api()
+	if err != nil {
+		return "", err
+	}
+	return c.resolve(api, r, ref)
+}
+
 // send makes a call and shows the answer.
 func (c *cli) sendAndShow(method, path string, value any, columns []string) error {
 	api, err := c.api()
@@ -181,11 +190,7 @@ func (c *cli) sendAndShow(method, path string, value any, columns []string) erro
 // on calls a path below the resource named by the first argument.
 func on(r resource, method, suffix string) func(*cli, input) error {
 	return func(c *cli, in input) error {
-		api, err := c.api()
-		if err != nil {
-			return err
-		}
-		id, err := c.resolve(api, r, in.args[0])
+		id, err := c.idOf(r, in.args[0])
 		if err != nil {
 			return err
 		}
@@ -217,11 +222,7 @@ func update(r resource) func(*cli, input) error {
 		if err != nil {
 			return err
 		}
-		api, err := c.api()
-		if err != nil {
-			return err
-		}
-		id, err := c.resolve(api, r, in.args[0])
+		id, err := c.idOf(r, in.args[0])
 		if err != nil {
 			return err
 		}
@@ -232,11 +233,7 @@ func update(r resource) func(*cli, input) error {
 // remove deletes, after asking.
 func remove(r resource, question i18n.Key) func(*cli, input) error {
 	return func(c *cli, in input) error {
-		api, err := c.api()
-		if err != nil {
-			return err
-		}
-		id, err := c.resolve(api, r, in.args[0])
+		id, err := c.idOf(r, in.args[0])
 		if err != nil {
 			return err
 		}
@@ -361,11 +358,7 @@ func createKey(c *cli, in input) error {
 }
 
 func streamDJs(c *cli, in input) error {
-	api, err := c.api()
-	if err != nil {
-		return err
-	}
-	id, err := c.resolve(api, streams, in.args[0])
+	id, err := c.idOf(streams, in.args[0])
 	if err != nil {
 		return err
 	}
@@ -374,15 +367,11 @@ func streamDJs(c *cli, in input) error {
 
 func streamDJ(method string) func(*cli, input) error {
 	return func(c *cli, in input) error {
-		api, err := c.api()
+		stream, err := c.idOf(streams, in.args[0])
 		if err != nil {
 			return err
 		}
-		stream, err := c.resolve(api, streams, in.args[0])
-		if err != nil {
-			return err
-		}
-		dj, err := c.resolve(api, djs, in.args[1])
+		dj, err := c.idOf(djs, in.args[1])
 		if err != nil {
 			return err
 		}
@@ -423,11 +412,7 @@ func updateDJ(c *cli, in input) error {
 	if len(fields) == 0 && !change {
 		return &usageError{c.text(i18n.CtlNothing)}
 	}
-	api, err := c.api()
-	if err != nil {
-		return err
-	}
-	id, err := c.resolve(api, djs, in.args[0])
+	id, err := c.idOf(djs, in.args[0])
 	if err != nil {
 		return err
 	}

@@ -57,21 +57,8 @@ func scanStream(row pgx.Row) (Stream, error) {
 
 // ListStreams returns all streams, or with only != nil just those.
 func (q Queries) ListStreams(ctx context.Context, only []uuid.UUID) ([]Stream, error) {
-	rows, err := q.db.Query(ctx,
+	return collect(ctx, q, scanStream,
 		selectStream+" WHERE $1::uuid[] IS NULL OR s.id = ANY($1) ORDER BY s.created_at, s.id", only)
-	if err != nil {
-		return nil, mapError(err)
-	}
-	defer rows.Close()
-	streams := []Stream{}
-	for rows.Next() {
-		s, err := scanStream(rows)
-		if err != nil {
-			return nil, err
-		}
-		streams = append(streams, s)
-	}
-	return streams, mapError(rows.Err())
 }
 
 // GetStream returns one stream.

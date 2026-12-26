@@ -34,22 +34,9 @@ func scanDJ(row pgx.Row) (DJ, error) {
 
 // ListDJs returns all DJs, or with streamID != nil those of one stream.
 func (q Queries) ListDJs(ctx context.Context, streamID *uuid.UUID) ([]DJ, error) {
-	rows, err := q.db.Query(ctx, selectDJ+` WHERE $1::uuid IS NULL OR EXISTS (
+	return collect(ctx, q, scanDJ, selectDJ+` WHERE $1::uuid IS NULL OR EXISTS (
 		SELECT 1 FROM dj_stream_access a WHERE a.dj_id = d.id AND a.stream_id = $1)
 		ORDER BY lower(d.username)`, streamID)
-	if err != nil {
-		return nil, mapError(err)
-	}
-	defer rows.Close()
-	djs := []DJ{}
-	for rows.Next() {
-		d, err := scanDJ(rows)
-		if err != nil {
-			return nil, err
-		}
-		djs = append(djs, d)
-	}
-	return djs, mapError(rows.Err())
 }
 
 // GetDJ returns one account.

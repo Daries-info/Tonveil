@@ -44,20 +44,7 @@ func scanKey(row pgx.Row) (APIKey, error) {
 
 // ListKeys returns all keys, revoked ones included.
 func (q Queries) ListKeys(ctx context.Context) ([]APIKey, error) {
-	rows, err := q.db.Query(ctx, selectKey+" ORDER BY k.created_at, k.id")
-	if err != nil {
-		return nil, mapError(err)
-	}
-	defer rows.Close()
-	keys := []APIKey{}
-	for rows.Next() {
-		k, err := scanKey(rows)
-		if err != nil {
-			return nil, err
-		}
-		keys = append(keys, k)
-	}
-	return keys, mapError(rows.Err())
+	return collect(ctx, q, scanKey, selectKey+" ORDER BY k.created_at, k.id")
 }
 
 // GetKey returns one key.

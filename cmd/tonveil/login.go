@@ -2,9 +2,7 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
 	"crypto/tls"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net"
@@ -186,8 +184,7 @@ func probe(ctx context.Context, server string) (fingerprint string, trusted bool
 			return "", err
 		}
 		defer conn.Close()
-		sum := sha256.Sum256(conn.(*tls.Conn).ConnectionState().PeerCertificates[0].Raw)
-		return hex.EncodeToString(sum[:]), nil
+		return utils.DERFingerprint(conn.(*tls.Conn).ConnectionState().PeerCertificates[0].Raw), nil
 	}
 	if fingerprint, err = dial(&tls.Config{MinVersion: tls.VersionTLS12}); err == nil {
 		return fingerprint, true, nil

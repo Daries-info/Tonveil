@@ -172,12 +172,8 @@ func (s *Server) UpdateStream(c echo.Context, streamID StreamId) error {
 	if err != nil {
 		return err
 	}
-	if req.Name != nil {
-		name, err := notBlank(*req.Name)
-		if err != nil {
-			return err
-		}
-		req.Name = &name
+	if err := trimOptional(req.Name); err != nil {
+		return err
 	}
 	if req.Timezone != nil {
 		if err := checkTimezone(*req.Timezone); err != nil {

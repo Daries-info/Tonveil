@@ -140,29 +140,30 @@ func (q Queries) InsertItems(ctx context.Context, playlist uuid.UUID, media []uu
 	if at < 0 || at > len(items) {
 		at = len(items)
 	}
-	// Positions are kept dense: 0, 1, 2, ...
+	// Positions are kept dense: 0, 1, 2, ... One round trip for all of them,
+	// however long the playlist is.
+	batch := &pgx.Batch{}
 	position := 0
-	move := func(i PlaylistItem) error {
-		_, err := q.db.Exec(ctx, "UPDATE playlist_items SET position = $2 WHERE id = $1", i.ID, position)
+	move := func(i PlaylistItem) {
+		if i.Position != position {
+			batch.Queue("UPDATE playlist_items SET position = $2 WHERE id = $1", i.ID, position)
+		}
 		position++
-		return mapError(err)
 	}
 	for _, item := range items[:at] {
-		if err := move(item); err != nil {
-			return err
-		}
+		move(item)
 	}
 	for _, id := range media {
-		_, err := q.db.Exec(ctx,
+		batch.Queue(
 			"INSERT INTO playlist_items (playlist_id, media_id, position) VALUES ($1, $2, $3)", playlist, id, position)
-		if err != nil {
-			return mapError(err)
-		}
 		position++
 	}
 	for _, item := range items[at:] {
-		if err := move(item); err != nil {
-			return err
+		move(item)
+	}
+	if batch.Len() > 0 {
+		if err := q.db.SendBatch(ctx, batch).Close(); err != nil {
+			return mapError(err)
 		}
 	}
 	return q.touchPlaylist(ctx, playlist)

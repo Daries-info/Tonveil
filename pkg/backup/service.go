@@ -257,9 +257,7 @@ func (s *Service) once(ctx context.Context) (string, []string, error) {
 }
 
 func (s *Service) publish(eventType string, data map[string]any) {
-	if s.o.Hub != nil {
-		s.o.Hub.Publish(utils.Event{Type: eventType, Data: data})
-	}
+	s.o.Hub.Publish(utils.Event{Type: eventType, Data: data})
 }
 
 func (s *Service) message(err error) string {

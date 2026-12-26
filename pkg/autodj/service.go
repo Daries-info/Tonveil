@@ -1049,9 +1049,7 @@ func Cuts(m storage.Media, skipSilence bool) (start, end time.Duration) {
 }
 
 func (f *feeder) publish(eventType string, data map[string]any) {
-	if f.s.o.Hub != nil {
-		f.s.o.Hub.Publish(utils.Event{Type: eventType, StreamID: &f.id, Data: data})
-	}
+	f.s.o.Hub.Publish(utils.Event{Type: eventType, StreamID: &f.id, Data: data})
 }
 
 // account moves the counters and places on for a title that was taken, once.

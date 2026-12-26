@@ -266,6 +266,9 @@ func (p *port) audio(w http.ResponseWriter, r *http.Request) {
 		if err := controller.Flush(); err != nil {
 			return
 		}
+		// A short batch would otherwise keep the audio of the first, long one
+		// for as long as the listener stays.
+		clear(frames)
 	}
 }
 
@@ -419,7 +422,8 @@ func (s *sniffer) track(c net.Conn) *peeked {
 func (s *sniffer) classify(c *peeked) {
 	defer func() { <-s.waiting }()
 	_ = c.SetReadDeadline(time.Now().Add(sniffTimeout))
-	c.reader = bufio.NewReader(c.Conn)
+	// Only the first byte is looked at, so the smallest buffer will do.
+	c.reader = bufio.NewReaderSize(c.Conn, 16)
 	first, err := c.reader.Peek(1)
 	if err != nil {
 		_ = c.Close()
