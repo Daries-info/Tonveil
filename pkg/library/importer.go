@@ -477,7 +477,7 @@ func (l *Library) importFile(ctx context.Context, settings storage.Settings, c c
 	}
 	defer file.Close()
 	copied, err := l.stage(ctx, t, format, &guardedReader{ctx: ctx, guard: &l.guard, location: f.ID, file: file},
-		before.Size())
+		before.Size(), nil)
 	if err == nil {
 		defer l.discard(t, copied)
 	}

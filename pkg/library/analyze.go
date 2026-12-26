@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Daries-info/Tonveil/pkg/storage"
 	"github.com/Daries-info/Tonveil/pkg/stream/audio"
 )
 
@@ -39,6 +40,13 @@ type Analysis struct {
 	AudioEndMS   int
 	LoudnessLUFS *float64
 	PeakDB       *float64
+}
+
+// apply takes over what the analysis measured.
+func (a Analysis) apply(m *storage.Media) {
+	m.DurationMS = a.DurationMS
+	m.AudioStartMS, m.AudioEndMS = &a.AudioStartMS, &a.AudioEndMS
+	m.LoudnessLUFS, m.PeakDB = a.LoudnessLUFS, a.PeakDB
 }
 
 var (

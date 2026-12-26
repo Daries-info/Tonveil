@@ -148,8 +148,10 @@ func (l *Library) check(ctx context.Context, loc storage.Location, root *os.Root
 				continue
 			}
 		} else {
-			// The server names files after their title.
-			id, err := uuid.Parse(strings.TrimSuffix(path.Base(f.path), path.Ext(f.path)))
+			// The server names files after their title; a replaced file has a
+			// suffix behind the id.
+			name := path.Base(f.path)
+			id, err := uuid.Parse(name[:min(len(name), 36)])
 			if err == nil {
 				m, err = l.o.Store.GetMedia(ctx, id)
 			}

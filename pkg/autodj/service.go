@@ -1,6 +1,7 @@
 package autodj
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
@@ -125,7 +126,7 @@ func (s *Service) newFeeder(id uuid.UUID) *feeder {
 		quit:       make(chan struct{}),
 		done:       make(chan struct{}),
 		metas:      map[uint64]*taken{},
-		failed:     map[uuid.UUID]time.Time{},
+		failed:     map[file]time.Time{},
 		positions:  map[uuid.UUID]*storage.PlaylistPosition{},
 		ran:        map[uuid.UUID]bool{},
 		insertLast: map[uuid.UUID]uuid.UUID{},
@@ -135,6 +136,12 @@ func (s *Service) newFeeder(id uuid.UUID) *feeder {
 		now:        time.Now,
 		cutTitle:   func(uint64) bool { return false },
 	}
+}
+
+// file is one version of the audio file of a title.
+type file struct {
+	id       uuid.UUID
+	checksum string
 }
 
 // taken is what belongs to a title beyond its audio.
@@ -169,6 +176,8 @@ type taken struct {
 	accounted bool
 	// resumed is a title that goes on after a restart; it counts only once.
 	resumed bool
+	// checksum is that of the file that was opened.
+	checksum []byte
 }
 
 type prepared struct {
@@ -247,7 +256,7 @@ type feeder struct {
 	failedAt   time.Time
 
 	dj       *djEntry
-	failed   map[uuid.UUID]time.Time
+	failed   map[file]time.Time
 	backoff  time.Duration
 	retryAt  time.Time
 	tried    bool // the saved position was looked at
@@ -561,16 +570,19 @@ func (f *feeder) prepare(ctx context.Context, config storage.Stream) {
 		_, failed := next.track.ready()
 		switch {
 		case failed:
-			f.failTitle(next.meta.info.MediaID, "no audio")
+			f.failTitle(next.meta.info.MediaID, next.meta.checksum, "no audio")
 			f.drop()
 			return
 		case !config.AutoDJEnabled:
 			f.drop()
 			return
 		case next.resumed:
-			// The title that goes on where it stopped is not chosen again.
-			f.stale = false
-			return
+			// The title that goes on where it stopped is not chosen again, unless
+			// its file was replaced.
+			if !f.stale || f.sameFile(ctx, next.meta) {
+				f.stale = false
+				return
+			}
 		case next.want != want.key:
 			f.stale = true
 		case now.Sub(next.since) > recheckAfter:
@@ -630,6 +642,12 @@ func (f *feeder) prepare(ctx context.Context, config storage.Stream) {
 	f.next, f.stale = p, false
 }
 
+// sameFile reports false once the title of a prepared file has another one.
+func (f *feeder) sameFile(ctx context.Context, meta *taken) bool {
+	m, err := f.s.o.Store.GetMedia(ctx, meta.info.MediaID)
+	return err != nil || bytes.Equal(m.Checksum, meta.checksum)
+}
+
 // await waits until a title can play; false if it never will.
 func (f *feeder) await(ctx context.Context, p *prepared) bool {
 	deadline := time.Now().Add(dbTimeout)
@@ -639,7 +657,7 @@ func (f *feeder) await(ctx context.Context, p *prepared) bool {
 		case ready:
 			return true
 		case failed:
-			f.failTitle(p.meta.info.MediaID, "no audio")
+			f.failTitle(p.meta.info.MediaID, p.meta.checksum, "no audio")
 			return false
 		}
 		time.Sleep(5 * time.Millisecond)
@@ -652,16 +670,17 @@ func (f *feeder) delay() {
 	f.retryAt = f.now().Add(f.backoff)
 }
 
-func (f *feeder) failTitle(id uuid.UUID, reason string) {
-	f.failed[id] = f.now().Add(10 * time.Minute)
+func (f *feeder) failTitle(id uuid.UUID, checksum []byte, reason string) {
+	f.failed[file{id, string(checksum)}] = f.now().Add(10 * time.Minute)
 	f.s.o.Logger.Warn(f.s.o.Lang.T(i18n.LogMediaFailed), "stream", f.id, "media", id, "error", reason)
 	f.delay()
 }
 
 func (f *feeder) usable(m storage.Media) bool {
-	until, failed := f.failed[m.ID]
+	key := file{m.ID, string(m.Checksum)}
+	until, failed := f.failed[key]
 	if failed && f.now().After(until) {
-		delete(f.failed, m.ID)
+		delete(f.failed, key)
 		failed = false
 	}
 	return m.State == storage.StateReady && !failed
@@ -940,7 +959,7 @@ func (f *feeder) resume(ctx context.Context, settings storage.Settings) (*prepar
 		return nil, f.s.o.Store.ClearResume(ctx, f.id)
 	}
 	m, err := f.s.o.Store.GetMedia(ctx, state.MediaID)
-	if err != nil || !f.usable(m) {
+	if err != nil || !f.usable(m) || !bytes.Equal(m.Checksum, state.Checksum) {
 		return nil, f.s.o.Store.ClearResume(ctx, f.id)
 	}
 	meta := &taken{source: state.Source, logID: state.LogID, resumed: true}
@@ -967,7 +986,7 @@ func (f *feeder) open(ctx context.Context, settings storage.Settings, m storage.
 	start, end := Cuts(m, settings.SkipSilence)
 	position := max(start, resumeAt)
 	if position >= end {
-		f.failTitle(m.ID, "nothing left to play")
+		f.failTitle(m.ID, m.Checksum, "nothing left to play")
 		return nil, errTitle
 	}
 	file, release, err := f.s.o.Files.Open(ctx, m)
@@ -976,7 +995,7 @@ func (f *feeder) open(ctx context.Context, settings storage.Settings, m storage.
 		if errors.Is(err, context.Canceled) {
 			return nil, nil
 		}
-		f.failTitle(m.ID, err.Error())
+		f.failTitle(m.ID, m.Checksum, err.Error())
 		return nil, errTitle
 	}
 	// A resume jumps in the file; a start cut is made on the samples.
@@ -1006,6 +1025,7 @@ func (f *feeder) open(ctx context.Context, settings storage.Settings, m storage.
 		}
 	}
 	meta.info, meta.artist, meta.cut, meta.offset = info, m.Artist, start, position-start
+	meta.checksum = m.Checksum
 	meta.music = m.Type == storage.TypeMusic
 	part := cut{skip: audio.Frames(skip), length: audio.Frames(end - position)}
 	return &prepared{track: newTrack(info, gain, decoder, part, release), meta: meta, since: f.now()}, nil
@@ -1114,7 +1134,7 @@ func (f *feeder) record(ctx context.Context, e stream.Event) {
 		err = f.played(ctx, e, meta)
 		if err == nil {
 			err = store.SaveResume(ctx, storage.ResumeState{
-				StreamID: f.id, MediaID: e.Track.MediaID, LogID: meta.logID, SavedAt: e.At,
+				StreamID: f.id, MediaID: e.Track.MediaID, Checksum: meta.checksum, LogID: meta.logID, SavedAt: e.At,
 				PositionMS: int((meta.cut + meta.offset + e.Played).Milliseconds()),
 				Source:     meta.source, ScheduleID: optional(meta.info.ScheduleID), InsertID: optional(meta.info.InsertID),
 			})

@@ -139,7 +139,7 @@ func (s *Server) authorize(next echo.HandlerFunc) echo.HandlerFunc {
 			return fail(http.StatusNotFound, codeNotFound, i18n.ErrNotFound)
 		default:
 			// A valid key without the right still gets to read the reason.
-			if rule.OperationID == "uploadMedia" {
+			if takesFile(rule.OperationID) {
 				s.swallow(c)
 			}
 			return fail(http.StatusForbidden, codeForbidden, i18n.ErrForbidden)
@@ -182,6 +182,12 @@ func (s *Server) identify(ctx context.Context, hash []byte) (auth.Identity, bool
 	return auth.Identity{Name: envKeyName, Role: storage.RoleAdmin, AllStreams: true}, true, nil
 }
 
+// takesFile says that the body of an operation is a file: it has its own limit
+// and goes to disk.
+func takesFile(operation string) bool {
+	return operation == "uploadMedia" || operation == "replaceMediaFile"
+}
+
 // validateRequest checks parameters and body against the API description.
 func (s *Server) validateRequest(next echo.HandlerFunc) echo.HandlerFunc {
 	return func(c echo.Context) error {
@@ -189,7 +195,7 @@ func (s *Server) validateRequest(next echo.HandlerFunc) echo.HandlerFunc {
 		// An upload is streamed to disk: it has its own limit and must not be
 		// read into memory here.
 		rule, _ := s.policy.Rule(req.Method, c.Path())
-		upload := rule.OperationID == "uploadMedia"
+		upload := takesFile(rule.OperationID)
 		if req.Body != nil && !upload {
 			req.Body = http.MaxBytesReader(c.Response(), req.Body, maxBody)
 		}

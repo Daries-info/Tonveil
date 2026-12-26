@@ -190,10 +190,12 @@ const (
 
 // stage copies a file into the location and checks the copy. The result is
 // removed by discard unless it was placed.
-func (l *Library) stage(ctx context.Context, t target, format string, body io.Reader, size int64) (staged, error) {
+// received is passed on to write.
+func (l *Library) stage(ctx context.Context, t target, format string, body io.Reader, size int64,
+	received func()) (staged, error) {
 	s := staged{temp: tempPrefix + l.run + "-" + uuid.NewString() + tempSuffix}
 	var err error
-	if s.checksum, err = l.write(ctx, t.loc, t.root, s.temp, body, size); err != nil {
+	if s.checksum, err = l.write(ctx, t.loc, t.root, s.temp, body, size, received); err != nil {
 		l.discard(t, s)
 		return staged{}, err
 	}
@@ -425,7 +427,7 @@ func (l *Library) presence(ctx context.Context, m storage.Media) presence {
 
 // write streams the body into a new file and returns its checksum.
 func (l *Library) write(ctx context.Context, loc storage.Location, root *os.Root, name string,
-	body io.Reader, size int64) ([]byte, error) {
+	body io.Reader, size int64, received func()) ([]byte, error) {
 	file, err := run(&l.guard, ctx, loc.ID, func() (*os.File, error) {
 		return root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	})
@@ -457,6 +459,11 @@ func (l *Library) write(ctx context.Context, loc storage.Location, root *os.Root
 			_ = file.Close()
 			return nil, refuse(CodeIncomplete, i18n.ErrUploadIncomplete)
 		}
+	}
+	// Told before the file is synced, which can take long for a large one on
+	// a slow disk.
+	if written == size && received != nil {
+		received()
 	}
 	_, err = run(&l.guard, ctx, loc.ID, func() (struct{}, error) {
 		if err := file.Sync(); err != nil {

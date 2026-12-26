@@ -1485,6 +1485,12 @@ type DeleteMediaParams struct {
 	DeleteFile *bool `form:"delete_file,omitempty" json:"delete_file,omitempty"`
 }
 
+// ReplaceMediaFileParams defines parameters for ReplaceMediaFile.
+type ReplaceMediaFileParams struct {
+	// Filename Name of the file with its extension
+	Filename string `form:"filename" json:"filename"`
+}
+
 // ListPlaylistsParams defines parameters for ListPlaylists.
 type ListPlaylistsParams struct {
 	// StreamId Only playlists this stream can use
@@ -1721,6 +1727,9 @@ type ServerInterface interface {
 	// UpdateMedia Change the data of a title; the file stays as it is
 	// (PATCH /media/{mediaId})
 	UpdateMedia(ctx echo.Context, mediaId MediaId) error
+	// ReplaceMediaFile Replace the audio file of a title; the body is the new file
+	// (PUT /media/{mediaId}/file)
+	ReplaceMediaFile(ctx echo.Context, mediaId MediaId, params ReplaceMediaFileParams) error
 	// RestoreMedia Take back a removed title
 	// (POST /media/{mediaId}/restore)
 	RestoreMedia(ctx echo.Context, mediaId MediaId) error
@@ -2353,6 +2362,31 @@ func (w *ServerInterfaceWrapper) UpdateMedia(ctx echo.Context) error {
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.UpdateMedia(ctx, mediaId)
+	return err
+}
+
+// ReplaceMediaFile converts echo context to params.
+func (w *ServerInterfaceWrapper) ReplaceMediaFile(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "mediaId" -------------
+	var mediaId MediaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaId", ctx.Param("mediaId"), &mediaId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter mediaId: %s", err))
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReplaceMediaFileParams
+	// ------------- Required query parameter "filename" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "filename", ctx.QueryParams(), &params.Filename, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter filename: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ReplaceMediaFile(ctx, mediaId, params)
 	return err
 }
 
@@ -3255,6 +3289,7 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	router.PATCH(options.BaseURL+"/import-folders/:folderId", wrapper.UpdateImportFolder, options.OperationMiddlewares["updateImportFolder"]...)
 	router.GET(options.BaseURL+"/media", wrapper.ListMedia, options.OperationMiddlewares["listMedia"]...)
 	router.POST(options.BaseURL+"/media", wrapper.UploadMedia, options.OperationMiddlewares["uploadMedia"]...)
+	router.PUT(options.BaseURL+"/media/:mediaId/file", wrapper.ReplaceMediaFile, options.OperationMiddlewares["replaceMediaFile"]...)
 	router.POST(options.BaseURL+"/media/rotation", wrapper.SetRotationBulk, options.OperationMiddlewares["setRotationBulk"]...)
 	router.DELETE(options.BaseURL+"/media/:mediaId", wrapper.DeleteMedia, options.OperationMiddlewares["deleteMedia"]...)
 	router.GET(options.BaseURL+"/media/:mediaId", wrapper.GetMedia, options.OperationMiddlewares["getMedia"]...)

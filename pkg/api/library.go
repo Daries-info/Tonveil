@@ -7,6 +7,7 @@ import (
 	"mime"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -20,9 +21,10 @@ import (
 const (
 	// defaultReserveMB is left free on a location unless set otherwise.
 	defaultReserveMB = 1024
-	// uploadIdle ends an upload that makes no progress.
-	uploadIdle = time.Minute
 )
+
+// uploadIdle ends an upload that makes no progress; tests shorten it.
+var uploadIdle = time.Minute
 
 func (s *Server) toLocation(c echo.Context, l storage.Location) (Location, error) {
 	ctx := c.Request().Context()
@@ -390,14 +392,74 @@ func (s *Server) UploadMedia(c echo.Context, params UploadMediaParams) error {
 	return err
 }
 
-func (s *Server) uploadMedia(c echo.Context, params UploadMediaParams) error {
-	req := c.Request()
+// checkFileBody checks the headers of a request whose body is an audio file.
+func checkFileBody(req *http.Request) error {
 	kind, _, err := mime.ParseMediaType(req.Header.Get("Content-Type"))
 	if err != nil || (kind != "application/octet-stream" && !strings.HasPrefix(kind, "audio/")) {
 		return fail(http.StatusUnsupportedMediaType, codeUnsupported, i18n.ErrMediaFormat)
 	}
 	if req.ContentLength < 0 {
 		return fail(http.StatusLengthRequired, codeLengthRequired, i18n.ErrLengthRequired)
+	}
+	return nil
+}
+
+// keepAlive moves the deadlines of a connection while the server works on a
+// file it has received completely.
+func keepAlive(rc *http.ResponseController) (stop func()) {
+	done := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		tick := time.NewTicker(uploadIdle / 4)
+		defer tick.Stop()
+		for {
+			extend(rc)
+			select {
+			case <-done:
+				return
+			case <-tick.C:
+			}
+		}
+	})
+	return func() { close(done); wg.Wait() }
+}
+
+func (s *Server) ReplaceMediaFile(c echo.Context, mediaID MediaId, params ReplaceMediaFileParams) error {
+	err := s.replaceMediaFile(c, mediaID, params)
+	if err != nil {
+		s.swallow(c)
+	}
+	return err
+}
+
+func (s *Server) replaceMediaFile(c echo.Context, mediaID MediaId, params ReplaceMediaFileParams) error {
+	req := c.Request()
+	if err := checkFileBody(req); err != nil {
+		return err
+	}
+	rc := http.NewResponseController(c.Response())
+	extend(rc)
+	m, err := s.library.Replace(req.Context(), library.Replacement{
+		MediaID:  mediaID,
+		Size:     req.ContentLength,
+		Filename: params.Filename,
+		Body:     patient{body: req.Body, rc: rc},
+		Received: func() func() { return keepAlive(rc) },
+		Commit: func(ctx context.Context, q storage.Queries, before, after storage.Media) error {
+			return audit(ctx, q, c, "media.replace", "media", mediaID.String(), diff(before, after))
+		},
+	})
+	extend(rc)
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, toMedia(m))
+}
+
+func (s *Server) uploadMedia(c echo.Context, params UploadMediaParams) error {
+	req := c.Request()
+	if err := checkFileBody(req); err != nil {
+		return err
 	}
 	upload := library.Upload{
 		Size:       req.ContentLength,
@@ -410,6 +472,7 @@ func (s *Server) uploadMedia(c echo.Context, params UploadMediaParams) error {
 	}
 	rc := http.NewResponseController(c.Response())
 	upload.Body = patient{body: req.Body, rc: rc}
+	upload.Received = func() func() { return keepAlive(rc) }
 	ctx := req.Context()
 	upload.Commit = func(ctx context.Context, q storage.Queries, m storage.Media) error {
 		return audit(ctx, q, c, "media.upload", "media", m.ID.String(), map[string]any{"after": m})
@@ -520,6 +583,9 @@ func (s *Server) UpdateMedia(c echo.Context, mediaID MediaId) error {
 func (s *Server) DeleteMedia(c echo.Context, mediaID MediaId, params DeleteMediaParams) error {
 	ctx := c.Request().Context()
 	if valueOr(params.DeleteFile, false) {
+		// Not while the file is being replaced.
+		unlock := s.library.LockTitle(mediaID)
+		defer unlock()
 		m, err := s.store.GetMedia(ctx, mediaID)
 		if err != nil {
 			return err

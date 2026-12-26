@@ -805,6 +805,38 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Media" }
         default: { $ref: "#/components/responses/Error" }
+  /media/{mediaId}/file:
+    parameters:
+      - $ref: "#/components/parameters/MediaId"
+    put:
+      operationId: replaceMediaFile
+      tags: [library]
+      summary: Replace the audio file of a title; the body is the new file
+      x-permission: media:write
+      description: |
+        The title keeps its id, texts, categories, playlists, rotation plan and
+        history. The new file is stored and analysed before anything changes:
+        until then the title plays the old one, and after an error nothing has
+        changed. The answer comes after the analysis, which can take minutes for
+        a long file. `start_cut_ms` and `end_cut_ms` are cleared and the old
+        file is deleted; a title that is on air plays to its end. It needs a
+        `Content-Length`; send `Expect: 100-continue`. A removed title has to be
+        restored first (`409 conflict`), and audio another title has is refused
+        as `duplicate`.
+      parameters:
+        - { name: filename, in: query, required: true, description: Name of the file with its extension, schema: { type: string, minLength: 1, maxLength: 255 } }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: Replaced
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Media" }
+        default: { $ref: "#/components/responses/Error" }
   /media/rotation:
     post:
       operationId: setRotationBulk

@@ -56,8 +56,11 @@ type Library struct {
 	checking map[uuid.UUID]*CheckProgress
 
 	// commit runs a transaction; tests replace it to provoke failures.
-	commit  func(ctx context.Context, fn func(storage.Queries) error) error
-	imports importer
+	commit func(ctx context.Context, fn func(storage.Queries) error) error
+	// analysis is held while a title is analysed.
+	analysis chan struct{}
+	titles   map[uuid.UUID]*titleLock
+	imports  importer
 }
 
 // New creates a library. Call Start to run the analysis.
@@ -81,6 +84,8 @@ func New(o Options) *Library {
 		folders:  map[uuid.UUID]int{},
 		checking: map[uuid.UUID]*CheckProgress{},
 		imports:  newImporter(),
+		analysis: make(chan struct{}, 1),
+		titles:   map[uuid.UUID]*titleLock{},
 	}
 	l.commit = func(ctx context.Context, fn func(storage.Queries) error) error { return o.Store.InTx(ctx, fn) }
 	return l
@@ -169,6 +174,11 @@ func (l *Library) work() {
 
 // analyseOne reports false if the title cannot be handled right now.
 func (l *Library) analyseOne(m storage.Media) bool {
+	done, err := l.analysisSlot(l.ctx)
+	if err != nil {
+		return false
+	}
+	defer done()
 	file, release, err := l.Open(l.ctx, m)
 	if err != nil {
 		return false
@@ -182,9 +192,7 @@ func (l *Library) analyseOne(m storage.Media) bool {
 		m.State, m.Error = storage.StateFailed, err.Error()
 	} else {
 		m.State, m.Error = storage.StateReady, ""
-		m.DurationMS = result.DurationMS
-		m.AudioStartMS, m.AudioEndMS = &result.AudioStartMS, &result.AudioEndMS
-		m.LoudnessLUFS, m.PeakDB = result.LoudnessLUFS, result.PeakDB
+		result.apply(&m)
 	}
 	state, saveErr := l.o.Store.SaveAnalysis(l.ctx, m)
 	if saveErr != nil {

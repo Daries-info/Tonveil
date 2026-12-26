@@ -23,6 +23,8 @@ type Upload struct {
 	Type     string
 	// LocationID chooses the location; nil takes the one with the most space.
 	LocationID *uuid.UUID
+	// Received is called once Body has been read, as in Replacement.
+	Received func() (done func())
 	// Commit runs inside the transaction that stores the title; its context is
 	// that of the transaction, which outlives a client that went away.
 	Commit func(ctx context.Context, q storage.Queries, m storage.Media) error
@@ -38,17 +40,9 @@ func (l *Library) Add(ctx context.Context, u Upload) (storage.Media, error) {
 	default:
 		return none, refuse(CodeBusy, i18n.ErrUploadsBusy)
 	}
-	name := sanitize(u.Filename)
-	format, ok := audio.FileFormats[strings.ToLower(path.Ext(name))]
-	if !ok {
-		return none, refuse(CodeFormat, i18n.ErrMediaFormat)
-	}
-	settings, err := l.o.Store.GetSettings(ctx)
+	name, format, err := l.accept(ctx, u.Filename, u.Size)
 	if err != nil {
 		return none, err
-	}
-	if u.Size > int64(settings.MaxUploadMB)<<20 {
-		return none, refuse(CodeTooLarge, i18n.ErrUploadTooLarge, settings.MaxUploadMB)
 	}
 	t, err := l.choose(ctx, u.LocationID, u.Size)
 	if err != nil {
@@ -57,7 +51,13 @@ func (l *Library) Add(ctx context.Context, u Upload) (storage.Media, error) {
 	defer t.release()
 	defer t.root.Close()
 
-	file, err := l.stage(ctx, t, format, u.Body, u.Size)
+	done := func() {}
+	defer func() { done() }()
+	file, err := l.stage(ctx, t, format, u.Body, u.Size, func() {
+		if u.Received != nil {
+			done = u.Received()
+		}
+	})
 	if errors.Is(err, errNoAudio) {
 		return none, refuse(CodeFormat, i18n.ErrMediaFormat)
 	}
@@ -79,6 +79,23 @@ func (l *Library) Add(ctx context.Context, u Upload) (storage.Media, error) {
 		l.changed()
 	}
 	return stored, nil
+}
+
+// accept checks name and size of a received file before it is read.
+func (l *Library) accept(ctx context.Context, filename string, size int64) (name, format string, err error) {
+	name = sanitize(filename)
+	format, ok := audio.FileFormats[strings.ToLower(path.Ext(name))]
+	if !ok {
+		return "", "", refuse(CodeFormat, i18n.ErrMediaFormat)
+	}
+	settings, err := l.o.Store.GetSettings(ctx)
+	if err != nil {
+		return "", "", err
+	}
+	if size > int64(settings.MaxUploadMB)<<20 {
+		return "", "", refuse(CodeTooLarge, i18n.ErrUploadTooLarge, settings.MaxUploadMB)
+	}
+	return name, format, nil
 }
 
 // apply fills the texts of a title from its tags, or else its file name.

@@ -20,16 +20,18 @@ type ResumeState struct {
 	Source     string
 	ScheduleID *uuid.UUID
 	InsertID   *uuid.UUID
+	// Checksum is that of the file the position is in.
+	Checksum []byte
 }
 
 // SaveResume stores where a stream is.
 func (q Queries) SaveResume(ctx context.Context, s ResumeState) error {
 	_, err := q.db.Exec(ctx,
-		`INSERT INTO autodj_state (stream_id, media_id, position_ms, log_id, saved_at, source, schedule_id, insert_id)
-		 VALUES ($1, $2, $3, $4, $5, coalesce(nullif($6, ''), 'autodj'), $7, $8)
+		`INSERT INTO autodj_state (stream_id, media_id, position_ms, log_id, saved_at, source, schedule_id, insert_id, checksum)
+		 VALUES ($1, $2, $3, $4, $5, coalesce(nullif($6, ''), 'autodj'), $7, $8, $9)
 		 ON CONFLICT (stream_id) DO UPDATE SET media_id = $2, position_ms = $3, log_id = $4, saved_at = $5,
-		 source = excluded.source, schedule_id = $7, insert_id = $8`,
-		s.StreamID, s.MediaID, s.PositionMS, s.LogID, s.SavedAt, s.Source, s.ScheduleID, s.InsertID)
+		 source = excluded.source, schedule_id = $7, insert_id = $8, checksum = $9`,
+		s.StreamID, s.MediaID, s.PositionMS, s.LogID, s.SavedAt, s.Source, s.ScheduleID, s.InsertID, s.Checksum)
 	return mapError(err)
 }
 
@@ -37,9 +39,9 @@ func (q Queries) SaveResume(ctx context.Context, s ResumeState) error {
 func (q Queries) Resume(ctx context.Context, stream uuid.UUID) (ResumeState, bool, error) {
 	var s ResumeState
 	err := q.db.QueryRow(ctx,
-		`SELECT stream_id, media_id, position_ms, log_id, saved_at, source, schedule_id, insert_id
+		`SELECT stream_id, media_id, position_ms, log_id, saved_at, source, schedule_id, insert_id, checksum
 		 FROM autodj_state WHERE stream_id = $1`, stream).
-		Scan(&s.StreamID, &s.MediaID, &s.PositionMS, &s.LogID, &s.SavedAt, &s.Source, &s.ScheduleID, &s.InsertID)
+		Scan(&s.StreamID, &s.MediaID, &s.PositionMS, &s.LogID, &s.SavedAt, &s.Source, &s.ScheduleID, &s.InsertID, &s.Checksum)
 	if errors.Is(mapError(err), ErrNotFound) {
 		return s, false, nil
 	}

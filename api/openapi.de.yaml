@@ -658,3 +658,27 @@
   de: "Laufende Encoder"
 - en: "How long single listener sessions are kept; sums stay"
   de: "Wie lange einzelne Hörersitzungen aufbewahrt werden; Summen bleiben"
+- en: Replace the audio file of a title; the body is the new file
+  de: Audiodatei eines Titels austauschen; der Body ist die neue Datei
+- en: |
+    The title keeps its id, texts, categories, playlists, rotation plan and
+    history. The new file is stored and analysed before anything changes:
+    until then the title plays the old one, and after an error nothing has
+    changed. The answer comes after the analysis, which can take minutes for
+    a long file. `start_cut_ms` and `end_cut_ms` are cleared and the old
+    file is deleted; a title that is on air plays to its end. It needs a
+    `Content-Length`; send `Expect: 100-continue`. A removed title has to be
+    restored first (`409 conflict`), and audio another title has is refused
+    as `duplicate`.
+  de: |
+    Der Titel behält ID, Texte, Kategorien, Playlists, Rotationsplan und
+    Verlauf. Die neue Datei wird gespeichert und analysiert, bevor sich etwas
+    ändert: Bis dahin spielt der Titel die alte, und nach einem Fehler ist
+    nichts geändert. Die Antwort kommt nach der Analyse, die bei langen Dateien
+    Minuten dauern kann. `start_cut_ms` und `end_cut_ms` werden geleert, die
+    alte Datei wird gelöscht; ein gerade laufender Titel spielt zu Ende. Ein
+    `Content-Length` ist nötig; sende `Expect: 100-continue`. Ein entfernter
+    Titel muss erst wiederhergestellt werden (`409 conflict`), und Tondaten
+    eines anderen Titels werden als `duplicate` abgelehnt.
+- en: Replaced
+  de: Ausgetauscht

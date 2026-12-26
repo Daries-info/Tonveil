@@ -59,6 +59,8 @@ const (
 	ErrDuplicateRemoved     Key = "err.duplicate_removed"
 	ErrNameTaken            Key = "err.name_taken"
 	ErrNotRemoved           Key = "err.not_removed"
+	ErrReplaceRemoved       Key = "err.replace_removed"
+	ErrMediaBroken          Key = "err.media_broken"
 	ErrCuts                 Key = "err.cuts"
 	ErrPlaylistKind         Key = "err.playlist_kind"
 	ErrPlaylistInUse        Key = "err.playlist_in_use"
@@ -129,6 +131,7 @@ const (
 	LogLibraryFailed Key = "log.library_failed"
 	LogMediaFailed   Key = "log.media_failed"
 	LogAutoDJFailed  Key = "log.autodj_failed"
+	LogReplacedLeft  Key = "log.replaced_left"
 )
 
 // Command line and configuration
@@ -178,6 +181,8 @@ var catalog = map[Key]text{
 	ErrDuplicateRemoved:     {"This file was removed from the library; restore it instead", "Diese Datei wurde aus der Bibliothek entfernt; bitte wiederherstellen"},
 	ErrNameTaken:            {"No free file name left for this upload", "Kein freier Dateiname für diesen Upload"},
 	ErrNotRemoved:           {"The title was not removed", "Der Titel wurde nicht entfernt"},
+	ErrReplaceRemoved:       {"A removed title has to be restored first", "Ein entfernter Titel muss erst wiederhergestellt werden"},
+	ErrMediaBroken:          {"The file could not be analysed; nothing was changed", "Die Datei ließ sich nicht analysieren; nichts wurde geändert"},
 	ErrCuts:                 {"end_cut_ms must be after start_cut_ms and within the title", "end_cut_ms muss nach start_cut_ms liegen und innerhalb des Titels"},
 	ErrPlaylistKind:         {"A playlist of categories has no single entries and is always shuffled", "Eine Kategorie-Playlist hat keine einzelnen Einträge und spielt immer zufällig"},
 	ErrPlaylistInUse:        {"The playlist is used by a stream, a schedule or an insert", "Die Playlist wird von einem Stream, Zeitplan oder Einschub verwendet"},
@@ -195,6 +200,7 @@ var catalog = map[Key]text{
 	LogLibraryFailed: {"library operation failed", "Vorgang in der Bibliothek fehlgeschlagen"},
 	LogMediaFailed:   {"title cannot be used", "Titel kann nicht verwendet werden"},
 	LogAutoDJFailed:  {"AutoDJ problem", "Problem im AutoDJ"},
+	LogReplacedLeft:  {"the replaced file could not be deleted", "die ersetzte Datei konnte nicht gelöscht werden"},
 
 	DJAuthFailed:        {"Wrong user name or password", "Benutzername oder Passwort ist falsch"},
 	DJNotAllowed:        {"You are not allowed to send to this stream", "Du darfst auf diesem Stream nicht senden"},
