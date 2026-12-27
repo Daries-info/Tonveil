@@ -689,3 +689,82 @@ func TestShortGrace(t *testing.T) {
 		})
 	}
 }
+
+// The play history learns when a DJ is off air, and not earlier: a new
+// connection of the same DJ goes on with the entry.
+func TestDJEnded(t *testing.T) {
+	// recorded are the events about the DJ, with the names of the DJs.
+	recorded := func(r *rig) string {
+		var out []string
+		for _, e := range r.events() {
+			switch e.Kind {
+			case DJTitle:
+				out = append(out, e.DJName)
+			case DJEnded:
+				out = append(out, "off")
+			}
+		}
+		return strings.Join(out, " ")
+	}
+	check := func(t *testing.T, r *rig, want string) {
+		t.Helper()
+		if got := recorded(r); got != want {
+			t.Errorf("recorded %q, want %q", got, want)
+		}
+	}
+	// Both DJs send the same title.
+	start := func(r *rig, dj storage.DJ) *Session {
+		session := r.login(dj)
+		session.Title("song")
+		r.run(2 * time.Second)
+		return session
+	}
+
+	simulated("lost connection in silence", t, func(t *testing.T) {
+		r := newRig(t)
+		r.drop(start(r, anna), false)
+		r.run(3 * time.Second)
+		r.expect(DJGrace, ProgramSilence)
+		check(t, r, "Anna off")
+		start(r, anna)
+		check(t, r, "Anna off Anna")
+	})
+
+	simulated("new connection while the old one plays", t, func(t *testing.T) {
+		r := newRig(t)
+		old := start(r, anna)
+		delete(r.sending, old)
+		start(r, anna)
+		check(t, r, "Anna")
+	})
+
+	simulated("another DJ while the first still plays", t, func(t *testing.T) {
+		r := newRig(t)
+		r.drop(start(r, anna), true)
+		start(r, bert)
+		check(t, r, "Anna off Bert")
+	})
+
+	simulated("the stream stops after a sign-off", t, func(t *testing.T) {
+		r := newRig(t)
+		r.drop(start(r, anna), true)
+		// The buffered audio still plays.
+		r.stop()
+		if !slices.ContainsFunc(r.feeder.events, func(e Event) bool { return e.Kind == DJEnded }) {
+			t.Error("the DJ was not reported off air")
+		}
+	})
+
+	simulated("the stream stops", t, func(t *testing.T) {
+		r := newRig(t)
+		start(r, anna)
+		r.stop()
+		var kinds []EventKind
+		for _, e := range r.feeder.events {
+			kinds = append(kinds, e.Kind)
+		}
+		if !slices.Contains(kinds, DJEnded) {
+			t.Errorf("events %v", kinds)
+		}
+	})
+}

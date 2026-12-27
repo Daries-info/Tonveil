@@ -155,6 +155,8 @@ type Stream struct {
 	lastCount    time.Time
 	lastFill     time.Time
 	title        string
+	// recorded is the DJ of the last DJTitle, until they are off air.
+	recorded uuid.UUID
 }
 
 type onAir struct {
@@ -663,15 +665,33 @@ func (s *Stream) watchWaiting(djFrames int, now time.Time) {
 }
 
 func (s *Stream) announceTitle(now time.Time) {
+	s.endRecorded(now)
 	title := s.timeline.At(s.pos)
-	if title == s.title {
-		return
+	changed := title != s.title
+	if changed {
+		s.title = title
+		s.engine.publish(s.ID, "title.changed", map[string]any{"title": title})
 	}
-	s.title = title
-	s.engine.publish(s.ID, "title.changed", map[string]any{"title": title})
-	if s.source != nil {
+	// A DJ who is new on air is recorded even if the title reads as before.
+	if s.source != nil && (changed || s.recorded == uuid.Nil && title == s.source.shownTitle()) {
+		s.recorded = s.source.dj.ID
 		s.report(Event{Kind: DJTitle, Title: title, DJName: s.source.dj.DisplayName, At: now})
 	}
+}
+
+// endRecorded reports that the recorded DJ is off air, once none of their
+// connections feeds the program or is about to.
+func (s *Stream) endRecorded(now time.Time) {
+	if s.recorded == uuid.Nil {
+		return
+	}
+	for _, d := range []*Session{s.source, s.pending} {
+		if d != nil && d.dj.ID == s.recorded {
+			return
+		}
+	}
+	s.recorded = uuid.Nil
+	s.report(Event{Kind: DJEnded, At: now})
 }
 
 func (s *Stream) reportProgress(now time.Time) {
@@ -763,6 +783,10 @@ func (s *Stream) shutdown() {
 		s.dropPaused()
 		s.dropTail()
 		s.kickSlot(CodeStreamStopped, 0)
+		// After a sign-off there is no place left to kick, but its audio may
+		// still be on air.
+		s.source, s.pending = nil, nil
+		s.endRecorded(time.Now())
 		for v := range s.encoders {
 			s.removeEncoder(v)
 		}

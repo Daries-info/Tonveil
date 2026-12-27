@@ -1147,6 +1147,8 @@ func (f *feeder) record(ctx context.Context, e stream.Event) {
 		}
 	case stream.DJTookOver:
 		err = store.ClearResume(ctx, f.id)
+	case stream.DJEnded:
+		f.endDJ(ctx, e.At)
 	case stream.DJTitle:
 		f.endDJ(ctx, e.At)
 		var id int64
