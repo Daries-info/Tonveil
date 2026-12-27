@@ -12,6 +12,12 @@ DJs who just want to go on air read the [DJ guide](dj.md).
 - A new server uses a self-signed certificate. Either install your own
   (`PUT /api/v1/tls`) or pin the SHA-256 fingerprint (`GET /api/v1/tls`).
 - The port only accepts connections while the stream is running.
+- One address may hold 8 connections to a port, and 8 that are not logged in yet
+  across all ports. A login has to be done within 30 seconds. When 256
+  connections wait to log in, the oldest one of the address with the most is
+  closed for a new one. An attack from very many addresses at once can still
+  keep a DJ waiting; a firewall that only lets your DJs reach the DJ ports
+  prevents that.
 
 Text messages are JSON. Binary messages are audio.
 

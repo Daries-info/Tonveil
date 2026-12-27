@@ -1010,3 +1010,56 @@ func TestLatency(t *testing.T) {
 		t.Errorf("delay %v, expected about 3.5 s", latency)
 	}
 }
+
+// idle opens a connection to a DJ port from another loopback address and never
+// says hello. It may be turned away.
+func idle(t *testing.T, address string, st storage.Stream) {
+	t.Helper()
+	from := &http.Client{Transport: &http.Transport{
+		TLSClientConfig: insecure().Transport.(*http.Transport).TLSClientConfig,
+		DialContext:     (&net.Dialer{LocalAddr: &net.TCPAddr{IP: net.ParseIP(address)}}).DialContext,
+	}}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	c, _, err := websocket.Dial(ctx, fmt.Sprintf("wss://127.0.0.1:%d%s", st.DJPort, ingest.Path),
+		&websocket.DialOptions{HTTPClient: from, Subprotocols: []string{ingest.Subprotocol}})
+	if err == nil {
+		t.Cleanup(func() { _ = c.CloseNow() })
+	}
+}
+
+// Connections that never log in do not keep a DJ out, neither many from one
+// address on several ports nor a full gate from many addresses.
+func TestDJGetsInPastIdleConnections(t *testing.T) {
+	h := newHarness(t)
+	var streams []storage.Stream
+	for i := range 5 {
+		st := h.createStream(fmt.Sprint("radio", i), 10)
+		h.createDJ(fmt.Sprint("dj", i), "", st)
+		h.start(st)
+		streams = append(streams, st)
+	}
+
+	// A DJ who gets in can send and sign off.
+	send := func(st storage.Stream, user string) {
+		t.Helper()
+		c := dial(t, st, user, password, "pcm").mustBeOnAir()
+		c.play(0.5)
+		c.bye()
+	}
+
+	for _, st := range streams[:4] {
+		for range 8 {
+			idle(t, "127.0.0.2", st)
+		}
+	}
+	send(streams[4], "dj4")
+
+	// 32 addresses with all their places fill the gate.
+	for i := range 32 {
+		for range 8 {
+			idle(t, fmt.Sprintf("127.0.1.%d", i+1), streams[0])
+		}
+	}
+	send(streams[0], "dj0")
+}
