@@ -88,7 +88,15 @@ type blockKey struct{ stream, dj uuid.UUID }
 type entry struct {
 	mu        sync.Mutex
 	run       atomic.Pointer[Stream]
-	lastError atomic.Pointer[string]
+	lastError atomic.Pointer[failure]
+}
+
+// failure says why a stream does not run.
+type failure struct {
+	message string
+	// code and details are for programs; the codes are those of the API.
+	code    string
+	details map[string]any
 }
 
 // New creates an engine without running streams.
@@ -235,14 +243,22 @@ func (e *Engine) listen(st storage.Stream) (dj, listener net.Listener, err error
 // nobody listens for events yet.
 func (e *Engine) failed(en *entry, id uuid.UUID, err error) {
 	// Other errors may name internals; they only go to the log.
-	message := e.o.Lang.T(i18n.ErrInternal)
+	why := &failure{message: e.o.Lang.T(i18n.ErrInternal), code: "internal"}
 	var known *i18n.Error
 	if errors.As(err, &known) {
-		message = e.o.Lang.T(known.Key, known.Args...)
+		why.message = e.o.Lang.T(known.Key, known.Args...)
+		if errors.Is(known, storage.ErrPortInUse) {
+			// The port is the only argument of the message.
+			why.code, why.details = "port_in_use", map[string]any{"port": known.Args[0]}
+		}
 	}
-	en.lastError.Store(&message)
+	en.lastError.Store(why)
 	e.o.Logger.Error(e.o.Lang.T(i18n.LogStreamFailed), "stream", id, "error", err)
-	e.publish(id, "error", map[string]any{"code": "start_failed", "message": message})
+	data := map[string]any{"code": "start_failed", "message": why.message, "error_code": why.code}
+	if why.details != nil {
+		data["details"] = why.details
+	}
+	e.publish(id, "error", data)
 }
 
 // Stop records that the stream shall not run and stops it.
@@ -369,8 +385,8 @@ func (e *Engine) Status(st storage.Stream) Status {
 		return *s.status.Load()
 	}
 	status := Status{Program: ProgramOffline, DJ: DJStatus{State: DJNone}}
-	if msg := en.lastError.Load(); msg != nil {
-		status.LastError = *msg
+	if why := en.lastError.Load(); why != nil {
+		status.LastError, status.LastErrorCode, status.LastErrorDetails = why.message, why.code, why.details
 	}
 	return status
 }

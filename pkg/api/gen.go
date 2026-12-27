@@ -1545,14 +1545,21 @@ type StreamStatus struct {
 	Enabled bool `json:"enabled"`
 
 	// LastError Why the stream could not be started
-	LastError       *string             `json:"last_error,omitempty"`
-	Listeners       int                 `json:"listeners"`
-	Next            *Track              `json:"next,omitempty"`
-	Program         StreamStatusProgram `json:"program"`
-	RestartRequired bool                `json:"restart_required"`
-	Running         bool                `json:"running"`
-	Title           string              `json:"title"`
-	Track           *Track              `json:"track,omitempty"`
+	LastError *string `json:"last_error,omitempty"`
+
+	// LastErrorCode Code of `last_error`, one of the error codes of the API, such as
+	// `port_in_use` or `internal`
+	LastErrorCode *string `json:"last_error_code,omitempty"`
+
+	// LastErrorDetails Values of `last_error`, such as `port` for `port_in_use`
+	LastErrorDetails *map[string]any     `json:"last_error_details,omitempty"`
+	Listeners        int                 `json:"listeners"`
+	Next             *Track              `json:"next,omitempty"`
+	Program          StreamStatusProgram `json:"program"`
+	RestartRequired  bool                `json:"restart_required"`
+	Running          bool                `json:"running"`
+	Title            string              `json:"title"`
+	Track            *Track              `json:"track,omitempty"`
 
 	// Variants Running encoders
 	Variants *[]struct {

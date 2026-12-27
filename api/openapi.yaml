@@ -2109,6 +2109,16 @@ components:
         last_error:
           type: string
           description: Why the stream could not be started
+        last_error_code:
+          type: string
+          description: |
+            Code of `last_error`, one of the error codes of the API, such as
+            `port_in_use` or `internal`
+        last_error_details:
+          type: object
+          additionalProperties: true
+          description: |
+            Values of `last_error`, such as `port` for `port_in_use`
 
     Dj:
       type: object

@@ -98,7 +98,9 @@ func TestStreamControl(t *testing.T) {
 		t.Errorf("start on a busy port: %d %s", r.status, r.raw)
 	}
 	status = s.must(200, "GET", path+"/status", admin, nil)
-	if status.body["enabled"] != false || status.str("last_error") == "" {
+	details, _ := status.body["last_error_details"].(map[string]any)
+	if status.body["enabled"] != false || status.str("last_error") == "" ||
+		status.str("last_error_code") != codePortInUse || details["port"] != float64(dj) {
 		t.Errorf("after a failed start: %s", status.raw)
 	}
 
@@ -114,7 +116,12 @@ func TestStreamControl(t *testing.T) {
 
 	// Deleting a running stream closes its ports.
 	_ = blocker.Close()
-	s.must(200, "POST", path+"/start", admin, nil)
+	status = s.must(200, "POST", path+"/start", admin, nil)
+	for _, field := range []string{"last_error", "last_error_code", "last_error_details"} {
+		if _, ok := status.body[field]; ok {
+			t.Errorf("%s after a successful start: %s", field, status.raw)
+		}
+	}
 	s.must(204, "DELETE", path, admin, nil)
 	if open(dj) || open(listen+100) {
 		t.Error("ports of a deleted stream are open")

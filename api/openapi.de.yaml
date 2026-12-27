@@ -826,3 +826,13 @@
   de: "Titel des AutoDJ, Einschübe und DJ-Sendungen eines Zeitraums."
 - en: "For older entries pass `before` with the `id` of the last one. Secrets are masked."
   de: "Für ältere Einträge `before` mit der `id` des letzten übergeben. Geheimnisse sind maskiert."
+- en: |-
+    Code of `last_error`, one of the error codes of the API, such as
+    `port_in_use` or `internal`
+  de: |-
+    Code zu `last_error`, einer der Fehlercodes der API, etwa
+    `port_in_use` oder `internal`
+- en: |-
+    Values of `last_error`, such as `port` for `port_in_use`
+  de: |-
+    Werte zu `last_error`, etwa `port` bei `port_in_use`

@@ -60,7 +60,10 @@ func (s *Server) toStreamStatus(st storage.Stream) StreamStatus {
 		result.Next = toTrack(*status.Next)
 	}
 	if status.LastError != "" {
-		result.LastError = &status.LastError
+		result.LastError, result.LastErrorCode = &status.LastError, &status.LastErrorCode
+	}
+	if status.LastErrorDetails != nil {
+		result.LastErrorDetails = &status.LastErrorDetails
 	}
 	return result
 }
