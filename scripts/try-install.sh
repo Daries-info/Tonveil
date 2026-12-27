@@ -80,6 +80,8 @@ key=$(compose exec -T app server reset-admin | grep -o 'tv_[^[:space:]]*') || fa
 compose restart app
 compose up -d --wait
 check
+curl -fsk -H @- "https://127.0.0.1:$api_port/api/v1/me" <<<"Authorization: Bearer $key" |
+	grep -q "\"server_version\":\"$version\"" || failed "GET /me does not tell the version"
 
 echo 'try-install passphrase' >passphrase
 compose exec -T app sh -c 'cat >/tmp/passphrase' <passphrase

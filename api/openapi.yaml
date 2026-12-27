@@ -1837,12 +1837,15 @@ components:
 
     Identity:
       type: object
-      required: [name, role, permissions, all_streams, stream_ids]
+      required: [name, role, permissions, all_streams, stream_ids, server_version]
       properties:
         id:
           type: string
           format: uuid
           description: Absent for the admin key from .env
+        server_version:
+          type: string
+          description: Version of the server, such as `0.10.0`; `dev` if it was built without one
         name: { type: string }
         role: { $ref: "#/components/schemas/Role" }
         permissions:

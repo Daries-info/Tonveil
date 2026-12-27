@@ -836,3 +836,5 @@
     Values of `last_error`, such as `port` for `port_in_use`
   de: |-
     Werte zu `last_error`, etwa `port` bei `port_in_use`
+- en: Version of the server, such as `0.10.0`; `dev` if it was built without one
+  de: Version des Servers, etwa `0.10.0`; `dev`, wenn er ohne Angabe gebaut wurde

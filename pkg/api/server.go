@@ -111,6 +111,8 @@ type Options struct {
 	Store  *storage.Store
 	Config utils.Config
 	Logger *slog.Logger
+	// Version of the program, told by GET /me; default "dev".
+	Version string
 	// Runtime defaults to "nothing is running".
 	Runtime Runtime
 	// Hub and Certs are shared with the stream engine; default: own ones.
@@ -139,6 +141,7 @@ type Server struct {
 	runtime    Runtime
 	portFree   func(int) bool
 	revalidate time.Duration
+	version    string
 
 	echo    *echo.Echo
 	policy  *auth.Policy
@@ -175,6 +178,7 @@ func New(ctx context.Context, o Options) (*Server, error) {
 		runtime:    o.Runtime,
 		portFree:   o.PortFree,
 		revalidate: o.Revalidate,
+		version:    o.Version,
 		hub:        o.Hub,
 		certs:      o.Certs,
 		library:    o.Library,
@@ -193,6 +197,9 @@ func New(ctx context.Context, o Options) (*Server, error) {
 	}
 	if s.log == nil {
 		s.log = slog.Default()
+	}
+	if s.version == "" {
+		s.version = "dev"
 	}
 	if s.runtime == nil {
 		s.runtime = idleRuntime{}

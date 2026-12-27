@@ -166,7 +166,8 @@ func serve(ctx context.Context, store *storage.Store, cfg utils.Config, logger *
 	defer engine.Close()
 
 	server, err = api.New(ctx, api.Options{
-		Store: store, Config: cfg, Logger: logger, Runtime: engine, Hub: hub, Certs: certs,
+		Version: version,
+		Store:   store, Config: cfg, Logger: logger, Runtime: engine, Hub: hub, Certs: certs,
 		Library: titles, AutoDJ: dj, GeoIP: countries, Backup: safe,
 	})
 	if err != nil {

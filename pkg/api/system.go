@@ -29,11 +29,12 @@ func (s *Server) GetOpenapi(c echo.Context) error {
 func (s *Server) GetMe(c echo.Context) error {
 	id := identityOf(c)
 	me := Identity{
-		Name:        id.Name,
-		Role:        Role(id.Role),
-		Permissions: s.policy.Permissions(id.Role),
-		AllStreams:  id.AllStreams,
-		StreamIds:   id.StreamIDs,
+		ServerVersion: s.version,
+		Name:          id.Name,
+		Role:          Role(id.Role),
+		Permissions:   s.policy.Permissions(id.Role),
+		AllStreams:    id.AllStreams,
+		StreamIds:     id.StreamIDs,
 	}
 	if me.StreamIds == nil {
 		me.StreamIds = []uuid.UUID{}

@@ -903,11 +903,14 @@ type Identity struct {
 	AllStreams bool `json:"all_streams"`
 
 	// Id Absent for the admin key from .env
-	Id          *openapi_types.UUID  `json:"id,omitempty"`
-	Name        string               `json:"name"`
-	Permissions []string             `json:"permissions"`
-	Role        Role                 `json:"role"`
-	StreamIds   []openapi_types.UUID `json:"stream_ids"`
+	Id          *openapi_types.UUID `json:"id,omitempty"`
+	Name        string              `json:"name"`
+	Permissions []string            `json:"permissions"`
+	Role        Role                `json:"role"`
+
+	// ServerVersion Version of the server, such as `0.10.0`; `dev` if it was built without one
+	ServerVersion string               `json:"server_version"`
+	StreamIds     []openapi_types.UUID `json:"stream_ids"`
 }
 
 // ImportFolder defines model for ImportFolder.
