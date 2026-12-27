@@ -15,7 +15,8 @@ The server logs requests without client addresses and keys.
 | Log says | Do |
 | --- | --- |
 | `DB_PASSWORD is missing` | Set it in `.env` |
-| password authentication failed | `DB_PASSWORD` differs from the one the database was created with. Set the old one again |
+| password authentication failed | Run `docker compose up -d`, not only `restart`: `db-setup` gives the role the password in `.env` |
+| `db-setup` failed, the server is not started | `docker compose logs db-setup` |
 | address already in use | `API_PORT` or `DB_PORT` is taken by another program; change it in `.env` |
 | `ADMIN_API_KEY needs at least 32 characters` | `openssl rand -hex 32` |
 | `directory (MEDIA_ROOT) is not usable` or `(BACKUP_ROOT) is not writable` | The folder has content and belongs to another user; run the command the message names. On a network share set the owner on the share |

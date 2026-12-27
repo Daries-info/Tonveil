@@ -43,6 +43,11 @@ type fixture struct {
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	store, cfg := storagetest.New(t)
+	return fixtureOn(t, store, cfg)
+}
+
+func fixtureOn(t *testing.T, store *storage.Store, cfg utils.Config) *fixture {
+	t.Helper()
 	f := &fixture{t: t, store: store, cfg: cfg, media: t.TempDir(), dir: t.TempDir(),
 		clock: time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC), settings: Defaults()}
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -822,7 +827,7 @@ func TestRestoreNewer(t *testing.T) {
 	if err := os.WriteFile(file, newer, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	o, _ := f.options(func(o *RestoreOptions) { o.Force = true })
+	o, _ := f.options(func(o *RestoreOptions) { o.Force, o.AllowUnencrypted = true, true })
 	f.store.Close()
 	refused(t, Restore(t.Context(), o), CodeConflict)
 }

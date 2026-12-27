@@ -117,6 +117,7 @@ const (
 	LogVersion       Key = "log.version"
 	LogStopping      Key = "log.stopping"
 	LogNoAdmin       Key = "log.no_admin"
+	LogSuperuser     Key = "log.superuser"
 	LogSelfSigned    Key = "log.self_signed"
 	LogCertificate   Key = "log.certificate"
 	LogRequest       Key = "log.request"
@@ -172,6 +173,8 @@ const (
 	ErrBackupDamaged            Key = "err.backup_damaged"
 	ErrBackupDamagedFiles       Key = "err.backup_damaged_files"
 	ErrBackupNewer              Key = "err.backup_newer"
+	ErrBackupUnencrypted        Key = "err.backup_unencrypted"
+	ErrBackupRenamed            Key = "err.backup_renamed"
 	ErrBackupServerRunning      Key = "err.backup_server_running"
 	ErrBackupNotEmpty           Key = "err.backup_not_empty"
 	ErrBackupInterrupted        Key = "err.backup_interrupted"
@@ -378,6 +381,8 @@ var catalog = map[Key]text{
 	ErrBackupNoSnapshot:         {"No complete snapshot found", "Kein vollständiger Stand gefunden"},
 	ErrBackupDamaged:            {"%s is damaged", "%s ist beschädigt"},
 	ErrBackupDamagedFiles:       {"%d files are damaged or missing", "%d Dateien sind beschädigt oder fehlen"},
+	ErrBackupUnencrypted:        {"Snapshot %s is not encrypted, so anyone who can write to the backup target could have put it there. See -list whether you expect it. Take an older one with -snapshot, or use this one anyway with -unencrypted", "Der Stand %s ist nicht verschlüsselt, ihn kann also jeder dort abgelegt haben, der auf das Backup-Ziel schreiben darf. Prüfe mit -list, ob du ihn erwartest. Nimm mit -snapshot einen älteren oder diesen trotzdem mit -unencrypted"},
+	ErrBackupRenamed:            {"The name of snapshot %s does not fit the time it was made (%s); its folder was renamed or copied. Give it its old name, or choose another one with -snapshot", "Der Name des Standes %s passt nicht zu seinem Zeitpunkt (%s); der Ordner wurde umbenannt oder kopiert. Gib ihm den alten Namen oder wähle mit -snapshot einen anderen"},
 	ErrBackupNewer:              {"The snapshot is of a newer version (schema %d, this program knows %d)", "Der Stand stammt von einer neueren Version (Schema %d, dieses Programm kennt %d)"},
 	ErrBackupServerRunning:      {"The database is in use; stop the server first", "Die Datenbank ist in Benutzung; stoppe zuerst den Server"},
 	ErrBackupNotEmpty:           {"The database is not empty; use -force to replace it (it is kept under another name)", "Die Datenbank ist nicht leer; mit -force wird sie ersetzt (sie bleibt unter anderem Namen erhalten)"},
@@ -542,6 +547,7 @@ var catalog = map[Key]text{
 	LogStarted:       {"API is listening", "API lauscht"},
 	LogVersion:       {"Version of the server", "Version des Servers"},
 	LogStopping:      {"Shutting down", "Wird beendet"},
+	LogSuperuser:     {"The database user is a superuser: whoever gets into the database can then run programs on its server. Use a role without that right, as docker-compose.yml does", "Der Datenbankbenutzer ist Superuser: Wer in die Datenbank gelangt, kann damit Programme auf ihrem Server ausführen. Nimm eine Rolle ohne dieses Recht, wie es docker-compose.yml tut"},
 	LogNoAdmin:       {"No admin key available: set ADMIN_API_KEY or run 'server reset-admin'", "Kein Admin-Schlüssel vorhanden: ADMIN_API_KEY setzen oder 'server reset-admin' ausführen"},
 	LogSelfSigned:    {"Created a self-signed certificate", "Selbstsigniertes Zertifikat erzeugt"},
 	LogCertificate:   {"Server certificate", "Zertifikat des Servers"},
@@ -550,8 +556,8 @@ var catalog = map[Key]text{
 	LogFailed:        {"Stopped with an error", "Mit Fehler beendet"},
 
 	CLIUsage: {
-		"Usage: server <command> [options]\n\nCommands:\n  serve        start the server\n  reset-admin  create a new admin key\n  restore      bring a backup back (server stopped)\n\nOptions of restore:\n  -from DIR    backup target, below the backup directory or absolute,\n               or sftp://user@host[:port]/path (/~/path: login directory)\n  -host-key F, -password-file F, -key-file F   for SFTP\n  -list        show the snapshots\n  -verify      read everything, change nothing\n  -snapshot N  which snapshot (default: newest)\n  -force       replace a database that is not empty\n  -yes         do not ask before creating storage locations\n  -passphrase-file F, -emergency-key-file F\n\nOptions:\n  -lang en|de  system language (default: TONVEIL_LANG or en)\n  -bind ADDR   serve: address to listen on (default: all)",
-		"Aufruf: server <Befehl> [Optionen]\n\nBefehle:\n  serve        Server starten\n  reset-admin  neuen Admin-Schlüssel erzeugen\n  restore      ein Backup zurückspielen (Server gestoppt)\n\nOptionen von restore:\n  -from ORDNER Backup-Ziel, unterhalb des Backup-Ordners oder absolut,\n               oder sftp://user@host[:port]/pfad (/~/pfad: Login-Ordner)\n  -host-key F, -password-file D, -key-file D   für SFTP\n  -list        Stände anzeigen\n  -verify      alles lesen, nichts ändern\n  -snapshot N  welcher Stand (Standard: der neueste)\n  -force       eine nicht leere Datenbank ersetzen\n  -yes         vor dem Anlegen von Speicherorten nicht fragen\n  -passphrase-file F, -emergency-key-file F\n\nOptionen:\n  -lang en|de  Systemsprache (Standard: TONVEIL_LANG oder en)\n  -bind ADR    serve: Adresse zum Lauschen (Standard: alle)",
+		"Usage: server <command> [options]\n\nCommands:\n  serve        start the server\n  reset-admin  create a new admin key\n  restore      bring a backup back (server stopped)\n\nOptions of restore:\n  -from DIR    backup target, below the backup directory or absolute,\n               or sftp://user@host[:port]/path (/~/path: login directory)\n  -host-key F, -password-file F, -key-file F   for SFTP\n  -list        show the snapshots\n  -verify      read everything, change nothing\n  -snapshot N  which snapshot (default: newest)\n  -force       replace a database that is not empty\n  -yes         do not ask before creating storage locations\n  -unencrypted accept a snapshot that is not encrypted\n  -passphrase-file F, -emergency-key-file F\n\nOptions:\n  -lang en|de  system language (default: TONVEIL_LANG or en)\n  -bind ADDR   serve: address to listen on (default: all)",
+		"Aufruf: server <Befehl> [Optionen]\n\nBefehle:\n  serve        Server starten\n  reset-admin  neuen Admin-Schlüssel erzeugen\n  restore      ein Backup zurückspielen (Server gestoppt)\n\nOptionen von restore:\n  -from ORDNER Backup-Ziel, unterhalb des Backup-Ordners oder absolut,\n               oder sftp://user@host[:port]/pfad (/~/pfad: Login-Ordner)\n  -host-key F, -password-file D, -key-file D   für SFTP\n  -list        Stände anzeigen\n  -verify      alles lesen, nichts ändern\n  -snapshot N  welcher Stand (Standard: der neueste)\n  -force       eine nicht leere Datenbank ersetzen\n  -yes         vor dem Anlegen von Speicherorten nicht fragen\n  -unencrypted einen unverschlüsselten Stand annehmen\n  -passphrase-file F, -emergency-key-file F\n\nOptionen:\n  -lang en|de  Systemsprache (Standard: TONVEIL_LANG oder en)\n  -bind ADR    serve: Adresse zum Lauschen (Standard: alle)",
 	},
 	CLIAdminCreated:  {"New admin key (shown only once):", "Neuer Admin-Schlüssel (wird nur einmal angezeigt):"},
 	CfgInvalidPort:   {"%s: invalid port %q", "%s: ungültiger Port %q"},

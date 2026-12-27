@@ -4,7 +4,8 @@
 
 - Linux on x86-64. The containers use the network of the host, which only works
   on Linux.
-- Docker Engine with the Compose plugin (`docker compose version`).
+- Docker Engine with the Compose plugin, version 2.26 or newer
+  (`docker compose version`).
 - `curl`, and `openssl` to make secrets.
 - Disk space for your music, the database and, if you use it, backups.
 
@@ -41,8 +42,8 @@ curl -fsSLO https://github.com/Daries-info/Tonveil/releases/latest/download/dock
 [ -e .env ] || (umask 077; printf 'DB_PASSWORD=%s\nADMIN_API_KEY=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > .env)
 ```
 
-This does nothing if there is a `.env` already: the database keeps the password
-it was created with, so it must not be replaced.
+This does nothing if there is a `.env` already, so that your secrets are not
+replaced.
 
 | Variable | Value |
 |---|---|
@@ -231,6 +232,28 @@ The first line brings changes of the compose file; keep your own additions in a
 `docker-compose.override.yml`, which Compose reads on its own. The database is
 brought up to date at the start. Going back to an older version is not
 supported; restore a backup made with that version instead.
+
+### The database role
+
+The server logs into the database as `<DB_USER>_app`, a role that is no
+superuser. The `db-setup` service of the compose file makes it before every
+start of the server, and on the first update of an installation it also makes
+it the owner of the database. Nothing has to be done by hand.
+
+From then on the superuser `DB_USER` has no password: it only works inside the
+database container.
+
+```sh
+docker compose exec db psql -U tonveil
+```
+
+Tools of your own that logged in as that user over the network stop working.
+To go back to a compose file without `db-setup`, give the superuser its
+password again first; the command asks for it, enter `DB_PASSWORD`:
+
+```sh
+docker compose exec db psql -U tonveil -d postgres -c '\password tonveil'
+```
 
 ### From an installation built from the sources
 

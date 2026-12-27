@@ -12,6 +12,12 @@ DJs who just want to go on air read the [DJ guide](dj.md).
 - A new server uses a self-signed certificate. Either install your own
   (`PUT /api/v1/tls`) or pin the SHA-256 fingerprint (`GET /api/v1/tls`).
 - The port only accepts connections while the stream is running.
+- One address may hold 8 connections to a port, and 8 that are not logged in yet
+  across all ports. A login has to be done within 30 seconds. When 256
+  connections wait to log in, the oldest one of the address with the most is
+  closed for a new one. An attack from very many addresses at once can still
+  keep a DJ waiting; a firewall that only lets your DJs reach the DJ ports
+  prevents that.
 
 Text messages are JSON. Binary messages are audio.
 
@@ -63,8 +69,9 @@ slowly.
 client counts it down itself. An operator can end the wait at once, and a stream
 can limit it.
 
-A connected DJ who sends no audio for `grace_seconds` (10 s if that is 0) is
-disconnected with `no_audio`. This also applies to a DJ who never sent any.
+A connected DJ who sends no audio for `grace_seconds` is disconnected with
+`no_audio`; if `grace_seconds` is shorter than `buffer_ms` plus 10 seconds, that
+sum counts instead. This also applies to a DJ who never sent any.
 
 Clients ignore message types and fields they do not know.
 

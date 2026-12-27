@@ -652,3 +652,23 @@ func TestWithTheEngine(t *testing.T) {
 		t.Error("short titles played to the end count")
 	}
 }
+
+// The entry of a DJ ends when the DJ goes off air, not when something follows.
+func TestDJEntryEndsWithTheDJ(t *testing.T) {
+	f := newFixture(t)
+	fd := f.feeder()
+	record := func(e stream.Event) {
+		e.At = fd.at
+		fd.record(t.Context(), e)
+	}
+	record(stream.Event{Kind: stream.DJTitle, Title: "song", DJName: "Anna"})
+	fd.at = fd.at.Add(3 * time.Second)
+	record(stream.Event{Kind: stream.DJEnded})
+	fd.at = fd.at.Add(15 * time.Second)
+	record(stream.Event{Kind: stream.StreamStopping})
+
+	entries := f.log()
+	if len(entries) != 1 || entries[0].PlayedMS != 3000 {
+		t.Errorf("log: %+v", entries)
+	}
+}

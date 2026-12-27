@@ -1,0 +1,85 @@
+# Checks every pull request into main; its jobs are required for merging. A
+# change of documentation only gets the short check. release.yml runs the tests
+# and the installation again before it publishes.
+name: pull request
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new commit ends the run for the old one.
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  # Only for the throwaway database of the run.
+  DB_PASSWORD: only-for-the-tests
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # to compare with the base
+          persist-credentials: false
+
+      # Documentation is docs/**.md and *.md at the top; anything else is code.
+      # If the comparison fails, it counts as code.
+      - name: Find out what changed
+        id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          code=true
+          if changed=$(git diff --name-only --no-renames "$BASE...HEAD") &&
+            ! grep -qvE '^(docs/.*|[^/]*)\.md$' <<<"$changed"; then
+            code=false
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Format, vet, generated code and documentation
+        run: |
+          docker compose -f docker-compose.dev.yml run --rm --no-deps test sh -ec '
+            unformatted=$(gofmt -l api cmd pkg)
+            [ -z "$unformatted" ] || { echo "not formatted: $unformatted" >&2; exit 1; }
+            go vet ./...
+            go generate ./...
+            go test -run "IsDocumented|Links" ./cmd/tonveil'
+          git diff --exit-code
+
+  test:
+    needs: check
+    if: ${{ !cancelled() && needs.check.outputs.code != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run all tests
+        run: docker compose -f docker-compose.dev.yml run --rm test
+
+  install:
+    needs: check
+    if: ${{ !cancelled() && needs.check.outputs.code != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # try-install.sh reads the compose file of an old tag
+          persist-credentials: false
+      # Without the license texts and sources of the published image, which
+      # take long to collect.
+      - name: Build the image
+        run: docker build --build-arg VERSION=0.0.0 --target runtime -t ghcr.io/daries-info/tonveil:0.0.0 .
+      - name: Install it like an operator
+        run: scripts/try-install.sh 0.0.0

@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/http"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -27,14 +26,21 @@ const (
 	messageLimit = 64 * 1024
 	pingEvery    = 10 * time.Second
 	writeTimeout = 10 * time.Second
+	// Not yet logged in, across all ports: maxPending connections, of them
+	// pendingPerAddress from one address, each for at most loginTimeout.
+	maxPending        = 256
+	pendingPerAddress = 8
+	loginTimeout      = 30 * time.Second
 	// maxPerPort connections per DJ port, maxPerAddress of them from one
-	// address, maxAnonymous not yet logged in across all ports.
-	maxPerPort    = 64
+	// address. The total leaves room for every pending one, so a port is never
+	// full before the gate chooses who has to go.
+	maxPerPort    = maxPending + 64
 	maxPerAddress = 8
-	maxAnonymous  = 32
-	// Password checks are expensive on purpose: few at once, a short queue.
-	parallelChecks = 2
-	waitingChecks  = 10
+	// Password checks are expensive on purpose: few at once, a short queue, of
+	// which one address gets only a part.
+	parallelChecks    = 2
+	waitingChecks     = 10
+	waitingPerAddress = 4
 )
 
 // Options configure the DJ ports.
@@ -48,11 +54,15 @@ type Options struct {
 
 // Ingest serves the DJ ports of all streams.
 type Ingest struct {
-	o         Options
-	limiter   *auth.Limiter
-	checks    chan struct{}
-	waiting   atomic.Int32
-	anonymous atomic.Int32
+	o       Options
+	limiter *auth.Limiter
+	gate    *gate
+	checks  chan struct{}
+
+	mu      sync.Mutex
+	waiting int
+	queued  map[string]int
+
 	// dummy is checked for unknown names, so they take as long as known ones.
 	dummy string
 }
@@ -72,10 +82,15 @@ func New(o Options) (*Ingest, error) {
 			s := o.Settings()
 			return s.AuthFailureLimit, time.Duration(s.AuthFailureWindowSeconds) * time.Second
 		}),
+		gate:   newGate(maxPending, pendingPerAddress, loginTimeout),
 		checks: make(chan struct{}, parallelChecks),
+		queued: map[string]int{},
 		dummy:  dummy,
 	}, nil
 }
+
+// gatedKey is the key of the gated connection in the context of a request.
+type gatedKey struct{}
 
 // port is the server of one DJ port.
 type port struct {
@@ -106,8 +121,18 @@ func (in *Ingest) Serve(s *stream.Stream, l net.Listener) stream.Endpoint {
 		TLSNextProto: map[string]func(*http.Server, *tls.Conn, http.Handler){},
 		// Handshake errors carry client addresses; only log them on debug.
 		ErrorLog: slog.NewLogLogger(in.o.Logger.Handler(), slog.LevelDebug),
+		ConnContext: func(ctx context.Context, c net.Conn) context.Context {
+			if secured, ok := c.(*tls.Conn); ok {
+				if conn, ok := secured.NetConn().(*gated); ok {
+					return context.WithValue(ctx, gatedKey{}, conn)
+				}
+			}
+			return ctx
+		},
 	}
-	go func() { _ = p.server.ServeTLS(limit(l, maxPerPort, maxPerAddress), "", "") }()
+	// One request per connection: none waits for a next one.
+	p.server.SetKeepAlivesEnabled(false)
+	go func() { _ = p.server.ServeTLS(in.gate.listen(limit(l, maxPerPort, maxPerAddress)), "", "") }()
 	return p
 }
 
@@ -153,14 +178,11 @@ func (p *port) untrack(c *websocket.Conn) {
 
 func (p *port) handle(w http.ResponseWriter, r *http.Request) {
 	in := p.in
-	if in.anonymous.Add(1) > maxAnonymous {
-		in.anonymous.Add(-1)
-		w.WriteHeader(http.StatusServiceUnavailable)
+	conn, ok := r.Context().Value(gatedKey{}).(*gated)
+	if !ok {
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	anonymous := sync.OnceFunc(func() { in.anonymous.Add(-1) })
-	defer anonymous()
-
 	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{Subprotocols: []string{Subprotocol}})
 	if err != nil {
 		return
@@ -186,7 +208,7 @@ func (p *port) handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	host, _, _ := net.SplitHostPort(r.RemoteAddr)
-	dj, code, err := in.authenticate(ctx, p.stream, host, hello)
+	dj, code, err := in.authenticate(ctx, conn, p.stream, host, hello)
 	if err != nil {
 		in.o.Logger.Error(in.o.Lang.T(i18n.LogRequestFailed), "stream", p.stream.ID, "error", err)
 		_ = c.Close(websocket.StatusInternalError, "")
@@ -194,6 +216,10 @@ func (p *port) handle(w http.ResponseWriter, r *http.Request) {
 	}
 	if code != "" {
 		p.refuse(c, code)
+		return
+	}
+	// Logged in, unless the place was given away and the connection closed.
+	if !in.gate.leave(conn) {
 		return
 	}
 	session, err := p.stream.Login(ctx, dj)
@@ -205,7 +231,6 @@ func (p *port) handle(w http.ResponseWriter, r *http.Request) {
 		p.refuse(c, refused)
 		return
 	}
-	anonymous()
 	c.SetReadLimit(messageLimit)
 	in.o.Logger.Info(in.o.Lang.T(i18n.LogDJConnected), "stream", p.stream.ID, "dj", dj.ID)
 	signedOff := p.run(ctx, c, session, hello.Format)
@@ -230,17 +255,43 @@ func readHello(ctx context.Context, c *websocket.Conn) (Hello, stream.Code) {
 	return hello, ""
 }
 
+// enqueue takes a place in the queue of password checks.
+func (in *Ingest) enqueue(bucket string) bool {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	if in.waiting >= waitingChecks || in.queued[bucket] >= waitingPerAddress {
+		return false
+	}
+	in.waiting++
+	in.queued[bucket]++
+	return true
+}
+
+func (in *Ingest) dequeue(bucket string) {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	in.waiting--
+	if in.queued[bucket]--; in.queued[bucket] == 0 {
+		delete(in.queued, bucket)
+	}
+}
+
 // authenticate checks name, password and permission for the stream.
-func (in *Ingest) authenticate(ctx context.Context, s *stream.Stream, addr string, hello Hello) (storage.DJ, stream.Code, error) {
+func (in *Ingest) authenticate(ctx context.Context, conn *gated, s *stream.Stream, addr string, hello Hello) (storage.DJ, stream.Code, error) {
 	var none storage.DJ
 	if blocked, _ := in.limiter.Blocked(addr); blocked {
 		return none, stream.CodeRateLimited, nil
 	}
-	if in.waiting.Add(1) > waitingChecks {
-		in.waiting.Add(-1)
+	bucket := utils.AddressBucket(addr)
+	if !in.enqueue(bucket) {
 		return none, stream.CodeRateLimited, nil
 	}
-	defer in.waiting.Add(-1)
+	defer in.dequeue(bucket)
+	// Not to be given away while the password is checked.
+	if !in.gate.check(conn, true) {
+		return none, stream.CodeRateLimited, nil
+	}
+	defer in.gate.check(conn, false)
 	select {
 	case in.checks <- struct{}{}:
 		defer func() { <-in.checks }()

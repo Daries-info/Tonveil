@@ -12,6 +12,22 @@ docker compose -f docker-compose.dev.yml run --rm test   # all tests
 scripts/e2e.sh                        # against the running development server
 ```
 
+## Pull requests
+
+`main` only takes changes through pull requests:
+
+```sh
+git switch -c my-change
+git push -u origin my-change
+gh pr create
+gh pr merge           # once the checks are green
+```
+
+The workflow `pull request` checks format, `go vet`, the generated code and the
+documentation tests, runs all tests and installs the image with
+`scripts/try-install.sh`. A change of `docs/**.md` or of the `*.md` files at the
+top only gets the first of these.
+
 ## Build the image from the sources
 
 ```sh

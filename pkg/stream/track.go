@@ -58,6 +58,8 @@ const (
 	StreamStopping
 	// DJTookOver: a DJ is on air, instead of titles or of silence.
 	DJTookOver
+	// DJEnded: the DJ of the last DJTitle is off air.
+	DJEnded
 )
 
 // Event is something the AutoDJ records.

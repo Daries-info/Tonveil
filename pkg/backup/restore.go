@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"filippo.io/age"
 	"github.com/google/uuid"
@@ -24,6 +25,10 @@ import (
 	"github.com/Daries-info/Tonveil/pkg/utils"
 	"github.com/Daries-info/Tonveil/pkg/utils/i18n"
 )
+
+// nameDrift is how far apart the name of a snapshot and the time in its
+// manifest may be; both are taken at the start of a run.
+const nameDrift = 10 * time.Minute
 
 // locationMarker is the file the library keeps in every storage location.
 const locationMarker = ".tonveil-location"
@@ -50,6 +55,9 @@ type RestoreOptions struct {
 	Passphrase func() (string, error)
 	// Force replaces a database that is not empty.
 	Force bool
+	// AllowUnencrypted accepts a snapshot that is not encrypted. Nothing shows
+	// who made one, so anyone who can write to the target could have.
+	AllowUnencrypted bool
 	// Confirm answers a question with yes or no.
 	Confirm func(question string) bool
 	Out     io.Writer
@@ -192,11 +200,14 @@ func (o RestoreOptions) load(ctx context.Context) (*loaded, error) {
 		return fail(refuse(CodeConflict, i18n.ErrBackupNoSnapshot))
 	}
 	s.dumpFile = dumpName
-	if strings.HasSuffix(file, sealedSuffix) {
+	switch {
+	case strings.HasSuffix(file, sealedSuffix):
 		s.dumpFile += sealedSuffix
 		if s.identity, err = o.identity(t, name); err != nil {
 			return fail(err)
 		}
+	case !o.AllowUnencrypted:
+		return fail(refuse(CodeConflict, i18n.ErrBackupUnencrypted, name))
 	}
 	in, err := t.open(path.Join(s.dir, file))
 	if err != nil {
@@ -209,6 +220,13 @@ func (o RestoreOptions) load(ctx context.Context) (*loaded, error) {
 	}
 	if err := json.NewDecoder(r).Decode(&s.manifest); err != nil || s.manifest.Format != formatVersion {
 		return fail(refuse(CodeConflict, i18n.ErrBackupDamaged, file))
+	}
+	// The name decides which snapshot is the newest, but only the manifest is
+	// protected: an old one under a new name would bring old keys back.
+	named, err := time.Parse(timeFormat, name[:len(timeFormat)])
+	if err != nil || named.Sub(s.manifest.Created).Abs() > nameDrift {
+		return fail(refuse(CodeConflict, i18n.ErrBackupRenamed, name,
+			s.manifest.Created.UTC().Format("2006-01-02 15:04 MST")))
 	}
 	o.say(i18n.CLIRestoreSnapshot, name, s.manifest.Created.Format("2006-01-02 15:04 MST"))
 	return s, nil
@@ -318,6 +336,35 @@ func verifyStored(ctx context.Context, t files, name string, want stored) error 
 	return verify(ctx, t, name, want.Size, sum)
 }
 
+// fetchStored copies a file of the target into a temporary one and checks the
+// copy. What was checked is then what gets used, whatever happens on the target
+// in the meantime. The caller removes the file.
+func fetchStored(ctx context.Context, t files, name string, want stored) (*os.File, error) {
+	in, err := t.open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer in.Close()
+	out, err := os.CreateTemp("", "tonveil-restore-*")
+	if err != nil {
+		return nil, err
+	}
+	h := sha256.New()
+	n, err := io.Copy(io.MultiWriter(out, h), ctxReader{ctx, in})
+	if err == nil && (n != want.Size || hex.EncodeToString(h.Sum(nil)) != want.SHA256) {
+		err = errDamaged
+	}
+	if err == nil {
+		_, err = out.Seek(0, io.SeekStart)
+	}
+	if err != nil {
+		_ = out.Close()
+		_ = os.Remove(out.Name())
+		return nil, err
+	}
+	return out, nil
+}
+
 // Restore brings a snapshot back. The database is built beside the current one
 // and only takes its place when everything is done; the current one is kept
 // under another name. No file is ever overwritten.
@@ -331,9 +378,18 @@ func Restore(ctx context.Context, o RestoreOptions) error {
 		return refuse(CodeConflict, i18n.ErrBackupNewer, s.manifest.Schema, latest)
 	}
 	dump := path.Join(s.dir, s.dumpFile)
-	if err := verifyStored(ctx, s.t, dump, s.manifest.Dump); err != nil {
+	local, err := fetchStored(ctx, s.t, dump, s.manifest.Dump)
+	switch {
+	case errors.Is(err, errDamaged), errors.Is(err, fs.ErrNotExist):
 		return refuse(CodeConflict, i18n.ErrBackupDamaged, dump)
+	case err != nil:
+		// E.g. no room for the local copy: the backup may well be fine.
+		return err
 	}
+	defer func() {
+		_ = local.Close()
+		_ = os.Remove(local.Name())
+	}()
 
 	target := o.Database.DBName
 	maintenance := o.Database
@@ -343,6 +399,14 @@ func Restore(ctx context.Context, o RestoreOptions) error {
 		return err
 	}
 	defer func() { _ = admin.Close(context.WithoutCancel(ctx)) }()
+	// The dump is SQL the database runs as this user.
+	var super bool
+	if err := admin.QueryRow(ctx, "SELECT current_setting('is_superuser') = 'on'").Scan(&super); err != nil {
+		return err
+	}
+	if super {
+		o.say(i18n.LogSuperuser)
+	}
 	exists, err := o.free(ctx, admin)
 	if err != nil {
 		return err
@@ -363,12 +427,7 @@ func Restore(ctx context.Context, o RestoreOptions) error {
 		}
 	}()
 
-	in, err := s.t.open(dump)
-	if err != nil {
-		return targetError(err)
-	}
-	defer in.Close()
-	plainDump, err := unseal(ctxReader{ctx, in}, s.identity)
+	plainDump, err := unseal(ctxReader{ctx, local}, s.identity)
 	if err != nil {
 		return refuse(CodeConflict, i18n.ErrBackupDamaged, dump)
 	}
@@ -451,8 +510,10 @@ func (o RestoreOptions) free(ctx context.Context, admin *pgx.Conn) (exists bool,
 		return exists, err
 	}
 	var others int
+	// Sessions have a user, the helpers of the database none. The backend type
+	// would not do: it is hidden for the sessions of other roles.
 	err = admin.QueryRow(ctx,
-		"SELECT count(*) FROM pg_stat_activity WHERE datname = $1 AND backend_type = 'client backend'", name).
+		"SELECT count(*) FROM pg_stat_activity WHERE datname = $1 AND usesysid IS NOT NULL", name).
 		Scan(&others)
 	if err != nil {
 		return true, err

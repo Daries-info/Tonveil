@@ -15,12 +15,60 @@ services:
       POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=trust"
     volumes:
       - db-data:/var/lib/postgresql
+      # For db-setup only.
+      - db-socket:/var/run/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 5s
       retries: 20
     restart: unless-stopped
+
+  # Runs before the server and ends again: gives it a database role that is not
+  # a superuser, and makes that role the owner of the database. From then on the
+  # superuser DB_USER has no password; use it inside the db container:
+  # docker compose exec db psql -U tonveil
+  db-setup:
+    image: postgres:18-alpine
+    network_mode: none
+    user: postgres
+    environment:
+      PGHOST: /var/run/postgresql
+      PGPORT: ${DB_PORT:-5432}
+      # Whatever the database itself sets must not steer the superuser.
+      PGOPTIONS: -c search_path=pg_catalog -c default_transaction_read_only=off -c lock_timeout=30s
+      ADMIN: ${DB_USER:-tonveil}
+      DB: ${DB_NAME:-tonveil}
+      APP_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is missing in .env}
+    volumes:
+      - db-socket:/var/run/postgresql
+    tmpfs:
+      # Otherwise the image makes a volume for data nobody writes here.
+      - /var/lib/postgresql
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        psql -X -q -v ON_ERROR_STOP=1 -U "$$ADMIN" -d postgres \
+          -v admin="$$ADMIN" -v app="$$ADMIN"_app -v db="$$DB" <<'SQL'
+        \getenv password APP_PASSWORD
+        SELECT format('CREATE ROLE %I', :'app')
+          WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'app') \gexec
+        ALTER ROLE :"app" LOGIN CREATEDB NOSUPERUSER NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'password';
+        SELECT format('ALTER DATABASE %I OWNER TO %I', datname, :'app') FROM pg_database
+          WHERE datname = :'db' AND pg_get_userbyid(datdba) <> :'app' \gexec
+        SELECT count(*) > 0 AS present FROM pg_database WHERE datname = :'db' \gset
+        \if :present
+          \connect :"db"
+          SELECT format('ALTER TABLE %s OWNER TO %I', oid::regclass, :'app') FROM pg_class
+            WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p')
+              AND pg_get_userbyid(relowner) <> :'app' \gexec
+          \connect postgres
+        \endif
+        ALTER ROLE :"admin" PASSWORD NULL;
+        SQL
 
   app:
     # A fixed version instead of the newest: TONVEIL_VERSION=0.9.0 in .env.
@@ -56,13 +104,16 @@ services:
       TONVEIL_LANG: ${TONVEIL_LANG:-en}
       DB_PORT: ${DB_PORT:-5432}
       DB_NAME: ${DB_NAME:-tonveil}
-      DB_USER: ${DB_USER:-tonveil}
+      # The role db-setup makes, not the superuser.
+      DB_USER: ${DB_USER:-tonveil}_app
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is missing in .env}
       API_PORT: ${API_PORT:-9443}
       ADMIN_API_KEY: ${ADMIN_API_KEY:-}
     depends_on:
       db:
         condition: service_healthy
+      db-setup:
+        condition: service_completed_successfully
     # "docker compose up -d --wait" returns once the API answers.
     healthcheck:
       test: ["CMD-SHELL", "wget -q --no-check-certificate -O /dev/null https://127.0.0.1:$$API_PORT/api/v1/health"]
@@ -80,4 +131,5 @@ services:
 
 volumes:
   db-data:
+  db-socket:
   cache:
