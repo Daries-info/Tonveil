@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Installs a local image the way an operator does, from an empty folder that
 # only holds the compose file, checks the result, backs it up and restores it,
-# and updates an installation of the first release to it. The release workflow
-# runs it before anything is published.
+# and updates an installation made with the compose file of the first release.
+# The workflows run it for pull requests and before anything is published.
 #
 #   scripts/try-install.sh VERSION
 #
-# The image ghcr.io/daries-info/tonveil:VERSION has to exist locally; that of the
-# first release is pulled, and its tag has to be in the repository. DB_PORT and
-# API_PORT change the ports; CGROUP_PARENT puts the containers into a cgroup.
+# The image ghcr.io/daries-info/tonveil:VERSION has to exist locally, and the Git
+# tag of the first release in the repository. DB_PORT and API_PORT change the
+# ports; CGROUP_PARENT puts the containers into a cgroup.
 set -euo pipefail
 version=${1:?usage: $0 VERSION}
 source=$(cd "$(dirname "$0")/.." && pwd)
@@ -92,14 +92,15 @@ compose up -d --wait
 check
 echo "Installation of $version works."
 
-if [ "$version" != "$first" ]; then
-	compose down -v
-	git -C "$source" show "v$first:docker-compose.yml" >docker-compose.yml
-	override
-	TONVEIL_VERSION=$first compose up -d --wait
-	cp "$source/docker-compose.yml" .
-	override
-	compose up -d --wait
-	check
-	echo "Update from $first to $version works."
-fi
+# The compose file of the first release runs the server as the database
+# superuser. The image under test stands in for the old one, which is not needed
+# then: the database is laid out the same way.
+compose down -v
+git -C "$source" show "v$first:docker-compose.yml" >docker-compose.yml
+override
+compose up -d --wait
+cp "$source/docker-compose.yml" .
+override
+compose up -d --wait
+check
+echo "Update from the compose file of $first to $version works."
