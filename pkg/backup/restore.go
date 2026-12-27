@@ -399,6 +399,14 @@ func Restore(ctx context.Context, o RestoreOptions) error {
 		return err
 	}
 	defer func() { _ = admin.Close(context.WithoutCancel(ctx)) }()
+	// The dump is SQL the database runs as this user.
+	var super bool
+	if err := admin.QueryRow(ctx, "SELECT current_setting('is_superuser') = 'on'").Scan(&super); err != nil {
+		return err
+	}
+	if super {
+		o.say(i18n.LogSuperuser)
+	}
 	exists, err := o.free(ctx, admin)
 	if err != nil {
 		return err
@@ -502,8 +510,10 @@ func (o RestoreOptions) free(ctx context.Context, admin *pgx.Conn) (exists bool,
 		return exists, err
 	}
 	var others int
+	// Sessions have a user, the helpers of the database none. The backend type
+	// would not do: it is hidden for the sessions of other roles.
 	err = admin.QueryRow(ctx,
-		"SELECT count(*) FROM pg_stat_activity WHERE datname = $1 AND backend_type = 'client backend'", name).
+		"SELECT count(*) FROM pg_stat_activity WHERE datname = $1 AND usesysid IS NOT NULL", name).
 		Scan(&others)
 	if err != nil {
 		return true, err

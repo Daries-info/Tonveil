@@ -147,3 +147,10 @@ func affected(tag pgconn.CommandTag, err error) error {
 	}
 	return nil
 }
+
+// IsSuperuser reports whether the database user may do everything, including
+// running programs on the database server.
+func (q Queries) IsSuperuser(ctx context.Context) (super bool, err error) {
+	err = q.db.QueryRow(ctx, "SELECT current_setting('is_superuser') = 'on'").Scan(&super)
+	return super, err
+}

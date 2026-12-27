@@ -117,6 +117,7 @@ const (
 	LogVersion       Key = "log.version"
 	LogStopping      Key = "log.stopping"
 	LogNoAdmin       Key = "log.no_admin"
+	LogSuperuser     Key = "log.superuser"
 	LogSelfSigned    Key = "log.self_signed"
 	LogCertificate   Key = "log.certificate"
 	LogRequest       Key = "log.request"
@@ -546,6 +547,7 @@ var catalog = map[Key]text{
 	LogStarted:       {"API is listening", "API lauscht"},
 	LogVersion:       {"Version of the server", "Version des Servers"},
 	LogStopping:      {"Shutting down", "Wird beendet"},
+	LogSuperuser:     {"The database user is a superuser: whoever gets into the database can then run programs on its server. Use a role without that right, as docker-compose.yml does", "Der Datenbankbenutzer ist Superuser: Wer in die Datenbank gelangt, kann damit Programme auf ihrem Server ausführen. Nimm eine Rolle ohne dieses Recht, wie es docker-compose.yml tut"},
 	LogNoAdmin:       {"No admin key available: set ADMIN_API_KEY or run 'server reset-admin'", "Kein Admin-Schlüssel vorhanden: ADMIN_API_KEY setzen oder 'server reset-admin' ausführen"},
 	LogSelfSigned:    {"Created a self-signed certificate", "Selbstsigniertes Zertifikat erzeugt"},
 	LogCertificate:   {"Server certificate", "Zertifikat des Servers"},

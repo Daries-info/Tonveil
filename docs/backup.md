@@ -163,7 +163,7 @@ $ docker compose up -d
 ```
 
 - The newest snapshot is taken; `-snapshot NAME` takes another one.
-- If the database already holds streams, titles or keys, `-force` is needed. The previous database is kept under another name.
+- If the database already holds streams, titles or keys, `-force` is needed. The previous database is kept under another name; remove it in `docker compose exec db psql -U tonveil -d postgres`.
 - Audio files that are there and fit are kept. No file is overwritten.
 - A title whose file is not in the backup is marked `missing`.
 - If a storage location does not exist, you are asked before it is created; `-yes` answers yes.

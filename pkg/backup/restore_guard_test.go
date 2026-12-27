@@ -4,13 +4,18 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"path"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/Daries-info/Tonveil/pkg/storage"
+	"github.com/Daries-info/Tonveil/pkg/storage/storagetest"
+	"github.com/Daries-info/Tonveil/pkg/utils"
 )
 
 // plant writes a snapshot that is not encrypted, as somebody can who reaches
@@ -101,4 +106,55 @@ func TestRenamedSnapshot(t *testing.T) {
 	}
 	o, _ := f.options()
 	refused(t, Verify(t.Context(), o), CodeConflict)
+}
+
+// The server is no database superuser: a backup and its restore have to work
+// without it, and a session of the superuser still counts as in use.
+func TestRestoreWithoutSuperuser(t *testing.T) {
+	store, cfg := storagetest.NewRestricted(t)
+	f := fixtureOn(t, store, cfg)
+	a := f.title("a", "content a", storage.TypeMusic)
+	f.must()
+	f.run()
+	f.store.Close()
+
+	super, err := utils.LoadConfig(os.Getenv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	super.DBName = cfg.DBName
+	other, err := pgx.Connect(t.Context(), super.DSN())
+	if err != nil {
+		t.Fatal(err)
+	}
+	o, out := f.options(func(o *RestoreOptions) { o.Force = true })
+	refused(t, Restore(t.Context(), o), CodeConflict)
+	if err := other.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	// The database needs a moment to notice that the session ended.
+	for attempt := 1; ; attempt++ {
+		o, out = f.options(func(o *RestoreOptions) { o.Force = true })
+		var busy *Error
+		if err = Restore(t.Context(), o); !errors.As(err, &busy) || attempt == 50 {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if err != nil {
+		t.Fatal(err, out.String())
+	}
+	dropLater(t, cfg, out.String())
+	if strings.Contains(out.String(), "superuser") {
+		t.Error("warned about a superuser:", out.String())
+	}
+	restored, err := storage.Open(t.Context(), cfg.DSN())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(restored.Close)
+	if _, err := restored.GetMedia(t.Context(), a.ID); err != nil {
+		t.Error(err)
+	}
 }

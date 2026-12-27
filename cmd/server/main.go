@@ -172,6 +172,13 @@ func serve(ctx context.Context, store *storage.Store, cfg utils.Config, logger *
 	if err != nil {
 		return err
 	}
+	super, err := store.IsSuperuser(ctx)
+	if err != nil {
+		return err
+	}
+	if super {
+		logger.Warn(cfg.Lang.T(i18n.LogSuperuser))
+	}
 	if cfg.AdminKey == "" {
 		exists, err := store.ActiveAdminExists(ctx)
 		if err != nil {
