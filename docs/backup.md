@@ -145,7 +145,7 @@ docker compose run --rm app restore -list
 docker compose run --rm app restore -verify
 ```
 
-`-list` shows the snapshots. `-verify` asks for the passphrase, decrypts and checks everything, and changes nothing. Do this now and then to know that your backup works.
+`-list` shows the snapshots. `restore` keeps a checked copy of the database dump in the container while it works, so the machine needs that much free space. `-verify` asks for the passphrase, decrypts and checks everything, and changes nothing. Do this now and then to know that your backup works.
 
 ### Restore
 
@@ -169,6 +169,10 @@ $ docker compose up -d
 - If a storage location does not exist, you are asked before it is created; `-yes` answers yes.
 - API keys, DJ passwords and the certificate are those of the snapshot.
 - A snapshot of a newer version of Tonveil is refused: update first.
+- A snapshot that is not encrypted is only used with `-unencrypted`, by `restore` and `-verify` alike. Nothing shows who made it: anyone who can write to the target could have put it there, with their own API keys and commands for the database in it. Without encryption, protect the target as well as the server itself.
+- A snapshot whose folder name does not fit the time it was made is refused, so that an old one cannot be renamed to look like the newest.
+
+What encryption does not do: it keeps others from reading a backup, but it is no signature. Whoever knows the public key of your backup, for example from an older copy of the database, can make a snapshot that `restore` accepts. The copy of the key on the target is taken over unchecked as well. Keep write access to the target limited to the server, and look at the date `restore` prints.
 
 ### Options
 
@@ -179,7 +183,7 @@ $ docker compose up -d
 | `-host-key FP` | Its fingerprint; asked for if left out |
 | `-password-file FILE`, `-key-file FILE` | SFTP login; the password is asked for if left out |
 | `-passphrase-file FILE`, `-emergency-key-file FILE` | To open an encrypted backup |
-| `-list`, `-verify`, `-snapshot NAME`, `-force`, `-yes` | see above |
+| `-list`, `-verify`, `-snapshot NAME`, `-force`, `-yes`, `-unencrypted` | see above |
 
 Restoring from an SFTP server on an empty machine:
 

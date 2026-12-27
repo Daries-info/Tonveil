@@ -15,11 +15,15 @@ func manifestOf(t files, dir string) (name string, complete bool, err error) {
 		return "", false, err
 	}
 	for _, e := range entries {
-		if e.name == manifestName || e.name == manifestName+sealedSuffix {
+		switch e.name {
+		// An unencrypted manifest must not take the place of an encrypted one.
+		case manifestName + sealedSuffix:
 			return e.name, true, nil
+		case manifestName:
+			name, complete = e.name, true
 		}
 	}
-	return "", false, nil
+	return name, complete, nil
 }
 
 // snapshots returns the complete snapshots, the newest first.

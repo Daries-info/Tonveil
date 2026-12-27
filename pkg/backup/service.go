@@ -812,6 +812,12 @@ func describe(t files) ([]Snapshot, error) {
 	for _, name := range names {
 		snapshot := Snapshot{Name: name}
 		snapshot.CreatedAt, _ = time.Parse(timeFormat, name[:min(len(name), len(timeFormat))])
+		// The manifest says what restore will find; the list is not protected.
+		manifest, _, err := manifestOf(t, path.Join(snapshotsDir, name))
+		if err != nil {
+			return nil, err
+		}
+		snapshot.Encrypted = strings.HasSuffix(manifest, sealedSuffix)
 		l, err := listOf(t, name)
 		switch {
 		case errors.Is(err, errList):
@@ -819,7 +825,7 @@ func describe(t files) ([]Snapshot, error) {
 		case err != nil:
 			return nil, err
 		default:
-			snapshot.Files, snapshot.KeyID, snapshot.Encrypted = len(l.objects), l.key, l.key != plainKey
+			snapshot.Files, snapshot.KeyID = len(l.objects), l.key
 		}
 		result = append(result, snapshot)
 	}

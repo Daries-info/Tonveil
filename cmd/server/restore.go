@@ -21,7 +21,7 @@ import (
 type restoreFlags struct {
 	from, snapshot, passphraseFile, emergencyKeyFile string
 	hostKey, passwordFile, keyFile                   string
-	list, verify, force, yes                         bool
+	list, verify, force, yes, unencrypted            bool
 }
 
 func (f *restoreFlags) register(flags *flag.FlagSet) {
@@ -36,6 +36,7 @@ func (f *restoreFlags) register(flags *flag.FlagSet) {
 	flags.BoolVar(&f.verify, "verify", false, "")
 	flags.BoolVar(&f.force, "force", false, "")
 	flags.BoolVar(&f.yes, "yes", false, "")
+	flags.BoolVar(&f.unencrypted, "unencrypted", false, "")
 }
 
 // run restores, verifies or lists. Secrets come from a file or the terminal,
@@ -66,7 +67,8 @@ func (f restoreFlags) run(ctx context.Context, cfg utils.Config, stdout io.Write
 	options := backup.RestoreOptions{
 		Database: cfg, MediaDir: cfg.MediaDir, BackupDir: cfg.BackupDir,
 		Path: f.from, Snapshot: f.snapshot, Force: f.force, Out: stdout, Lang: cfg.Lang,
-		Confirm: func(question string) bool { return f.yes || ask(question) },
+		AllowUnencrypted: f.unencrypted,
+		Confirm:          func(question string) bool { return f.yes || ask(question) },
 		Passphrase: func() (string, error) {
 			if f.passphraseFile != "" {
 				return secretFile(f.passphraseFile)
