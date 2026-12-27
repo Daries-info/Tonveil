@@ -385,18 +385,17 @@ func (s *Stream) checkSlot(now time.Time) {
 	case slot.state == DJGrace && !now.Before(slot.until):
 		s.releaseSlot()
 		s.publishDJ()
-	case slot.session != nil && now.Sub(slot.lastAudio) >= s.noAudioAfter():
+	case slot.session != nil && now.Sub(slot.lastAudio) >= s.noAudioAfter(slot.session):
 		s.kickSlot(CodeNoAudio, 0)
 	case slot.state == DJWaiting && !slot.waitUntil.IsZero() && !now.Before(slot.waitUntil):
 		s.takeover()
 	}
 }
 
-func (s *Stream) noAudioAfter() time.Duration {
-	if grace := time.Duration(s.Config().GraceSeconds) * time.Second; grace > 0 {
-		return grace
-	}
-	return minNoAudio
+// noAudioAfter is how long a DJ may send nothing: the grace period, but never
+// so short that one whose buffer is still filling gets cut off.
+func (s *Stream) noAudioAfter(d *Session) time.Duration {
+	return max(time.Duration(s.Config().GraceSeconds)*time.Second, d.buffer.Target()+minNoAudio)
 }
 
 // releaseSlot frees the DJ place and everything that belonged to it.

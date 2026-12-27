@@ -69,8 +69,9 @@ slowly.
 client counts it down itself. An operator can end the wait at once, and a stream
 can limit it.
 
-A connected DJ who sends no audio for `grace_seconds` (10 s if that is 0) is
-disconnected with `no_audio`. This also applies to a DJ who never sent any.
+A connected DJ who sends no audio for `grace_seconds` is disconnected with
+`no_audio`; if `grace_seconds` is shorter than `buffer_ms` plus 10 seconds, that
+sum counts instead. This also applies to a DJ who never sent any.
 
 Clients ignore message types and fields they do not know.
 

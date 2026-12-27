@@ -662,3 +662,30 @@ func TestDJStates(t *testing.T) {
 		}
 	})
 }
+
+// A short grace period does not cut off a DJ whose buffer is still filling, and
+// one who sends nothing has the buffer and ten seconds.
+func TestShortGrace(t *testing.T) {
+	for _, c := range []struct{ grace, buffer int }{{1, 2000}, {2, 5000}, {0, 2000}} {
+		simulated(fmt.Sprintf("grace %d s, buffer %d ms", c.grace, c.buffer), t, func(t *testing.T) {
+			change := func(st *storage.Stream) { st.GraceSeconds, st.DJBufferMS = c.grace, c.buffer }
+			r := newRig(t, change)
+			session := r.login(anna)
+			r.run(20 * time.Second)
+			r.expect(DJLive, ProgramDJ)
+			r.drop(session, true)
+			r.run(10 * time.Second)
+
+			session = r.login(anna)
+			r.sending[session] = false
+			limit := time.Duration(c.buffer)*time.Millisecond + minNoAudio
+			r.run(limit - time.Second)
+			r.expect(DJLive, ProgramDJ)
+			r.run(2 * time.Second)
+			r.expect(DJNone, ProgramSilence)
+			if session.Code() != CodeNoAudio {
+				t.Errorf("code %s", session.Code())
+			}
+		})
+	}
+}
