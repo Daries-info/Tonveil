@@ -18,30 +18,31 @@ import (
 
 // Error codes are part of the API and never translated.
 const (
-	codeValidation     = "validation_failed"
-	codeUnauthorized   = "unauthorized"
-	codeForbidden      = "forbidden"
-	codeNotFound       = "not_found"
-	codeNotAllowed     = "method_not_allowed"
-	codeTooLarge       = "too_large"
-	codeConflict       = "conflict"
-	codePortInUse      = "port_in_use"
-	codeRangeExhausted = "port_range_exhausted"
-	codeLastAdmin      = "last_admin_key"
-	codeNoDJ           = "no_dj"
-	codeRateLimited    = "rate_limited"
-	codeUnavailable    = "unavailable"
-	codeInternal       = "internal"
-	codeNotWaiting     = "not_waiting"
-	codeNotPlaying     = "not_playing"
-	codeDuplicate      = "duplicate"
-	codeReadOnly       = "read_only"
-	codeNotEmpty       = "not_empty"
-	codeNoLocation     = "location_unavailable"
-	codeLengthRequired = "length_required"
-	codeUnsupported    = "unsupported_format"
-	codeBusy           = "busy"
-	codeNoSpace        = "no_space"
+	codeValidation          = "validation_failed"
+	codeUnauthorized        = "unauthorized"
+	codeForbidden           = "forbidden"
+	codeNotFound            = "not_found"
+	codeNotAllowed          = "method_not_allowed"
+	codeTooLarge            = "too_large"
+	codeConflict            = "conflict"
+	codePortInUse           = "port_in_use"
+	codeRangeExhausted      = "port_range_exhausted"
+	codeLastAdmin           = "last_admin_key"
+	codeNoDJ                = "no_dj"
+	codeRateLimited         = "rate_limited"
+	codeUnavailable         = "unavailable"
+	codeInternal            = "internal"
+	codeNotWaiting          = "not_waiting"
+	codeNotPlaying          = "not_playing"
+	codeDuplicate           = "duplicate"
+	codeReadOnly            = "read_only"
+	codeNotEmpty            = "not_empty"
+	codeLocationUnavailable = "location_unavailable"
+	codeNoLocation          = "no_location"
+	codeLengthRequired      = "length_required"
+	codeUnsupported         = "unsupported_format"
+	codeBusy                = "busy"
+	codeNoSpace             = "no_space"
 )
 
 type apiError struct {
@@ -68,10 +69,11 @@ var libraryErrors = map[library.Code]struct {
 	code   string
 }{
 	library.CodeBadPath:     {http.StatusBadRequest, codeValidation},
-	library.CodeUnavailable: {http.StatusConflict, codeNoLocation},
+	library.CodeUnavailable: {http.StatusConflict, codeLocationUnavailable},
 	library.CodeReadOnly:    {http.StatusConflict, codeReadOnly},
 	library.CodeOverlap:     {http.StatusConflict, codeConflict},
 	library.CodeNoSpace:     {http.StatusInsufficientStorage, codeNoSpace},
+	library.CodeNoLocation:  {http.StatusConflict, codeNoLocation},
 	library.CodeDuplicate:   {http.StatusConflict, codeDuplicate},
 	library.CodeFormat:      {http.StatusUnsupportedMediaType, codeUnsupported},
 	library.CodeTooLarge:    {http.StatusRequestEntityTooLarge, codeTooLarge},
@@ -87,7 +89,7 @@ var backupErrors = map[backup.Code]struct {
 }{
 	backup.CodeInvalid:     {http.StatusBadRequest, codeValidation},
 	backup.CodeConflict:    {http.StatusConflict, codeConflict},
-	backup.CodeUnavailable: {http.StatusConflict, codeNoLocation},
+	backup.CodeUnavailable: {http.StatusConflict, codeLocationUnavailable},
 }
 
 // storageErrors maps the storage errors to status, code and default message.

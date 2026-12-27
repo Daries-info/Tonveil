@@ -70,6 +70,7 @@ See the [DJ guide](dj.md#when-it-does-not-work).
 | `duplicate` | The library has this audio already; `details.media_id` names it |
 | `no_space` | No location has room beyond its `reserve_mb` |
 | `location_unavailable` | The directory is not mounted or not there |
+| `no_location` | No storage location is set up: `tonveil setup` or `tonveil locations add` |
 | `read_only` | The server cannot write: `sudo chown -R 10001:10001 media` |
 | `too_large` | Raise `max_upload_mb` |
 | `unsupported_format` | Not an audio file `ffmpeg` can read |
