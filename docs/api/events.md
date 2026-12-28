@@ -18,7 +18,7 @@ Every message is one JSON object with `type`, `at`, `data` and, for events of a 
 | `library.check` | `location_id`, `state`; when finished `complete`, `missing`, `restored`, `moved`, `foreign`, `errors` | A storage location was checked |
 | `backup.finished` | `snapshot`, `warnings` | A backup succeeded |
 | `backup.failed` | none; see `getBackup` | A backup failed |
-| `error` | `code`: `no_program`, `start_failed`, `encoder_failed`, `playlist_empty`, `playlist_too_small`, and details | Something on a stream needs attention |
+| `error` | `code`: `no_program`, `start_failed`, `encoder_failed`, `playlist_empty`, `playlist_too_small`, and details; `start_failed` has `message`, `error_code` and, for `port_in_use`, `details.port` | Something on a stream needs attention |
 
 Events of the library and of the backup belong to no stream, so restricted keys do not receive them.
 

@@ -483,7 +483,7 @@
     `forbidden` (403), `not_found` (404), `conflict`, `port_in_use`,
     `port_range_exhausted`, `last_admin_key` (409), `method_not_allowed`
     (405), `no_dj`, `not_waiting`, `not_playing`, `duplicate`,
-    `location_unavailable`, `read_only`, `not_empty`
+    `location_unavailable`, `no_location`, `read_only`, `not_empty`
     (409), `length_required` (411), `too_large` (413),
     `unsupported_format` (415), `rate_limited` (429), `internal` (500),
     `unavailable`, `busy` (503), `no_space` (507). Codes are stable,
@@ -493,7 +493,7 @@
     `forbidden` (403), `not_found` (404), `conflict`, `port_in_use`,
     `port_range_exhausted`, `last_admin_key` (409), `method_not_allowed`
     (405), `no_dj`, `not_waiting`, `not_playing`, `duplicate`,
-    `location_unavailable`, `read_only`, `not_empty`
+    `location_unavailable`, `no_location`, `read_only`, `not_empty`
     (409), `length_required` (411), `too_large` (413),
     `unsupported_format` (415), `rate_limited` (429), `internal` (500),
     `unavailable`, `busy` (503), `no_space` (507). Codes bleiben gleich,
@@ -826,3 +826,15 @@
   de: "Titel des AutoDJ, Einschübe und DJ-Sendungen eines Zeitraums."
 - en: "For older entries pass `before` with the `id` of the last one. Secrets are masked."
   de: "Für ältere Einträge `before` mit der `id` des letzten übergeben. Geheimnisse sind maskiert."
+- en: |-
+    Code of `last_error`, one of the error codes of the API, such as
+    `port_in_use` or `internal`
+  de: |-
+    Code zu `last_error`, einer der Fehlercodes der API, etwa
+    `port_in_use` oder `internal`
+- en: |-
+    Values of `last_error`, such as `port` for `port_in_use`
+  de: |-
+    Werte zu `last_error`, etwa `port` bei `port_in_use`
+- en: Version of the server, such as `0.10.0`; `dev` if it was built without one
+  de: Version des Servers, etwa `0.10.0`; `dev`, wenn er ohne Angabe gebaut wurde

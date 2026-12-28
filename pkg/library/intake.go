@@ -104,7 +104,7 @@ func (l *Library) choose(ctx context.Context, wanted *uuid.UUID, size int64) (ta
 	var best target
 	var bestDevice uint64
 	var bestFree int64 = -1
-	reachable := false
+	reachable, busy := false, false
 	var unavailable error
 	drop := func(t target) {
 		if t.root != nil {
@@ -115,7 +115,7 @@ func (l *Library) choose(ctx context.Context, wanted *uuid.UUID, size int64) (ta
 	for _, id := range ids {
 		release, ok := l.use(id)
 		if !ok {
-			unavailable = refuse(CodeBusy, i18n.ErrFolderBusy)
+			busy = true
 			continue
 		}
 		// Read again: it cannot change from here on.
@@ -138,6 +138,7 @@ func (l *Library) choose(ctx context.Context, wanted *uuid.UUID, size int64) (ta
 		if err != nil {
 			_ = root.Close()
 			release()
+			unavailable = refuse(CodeUnavailable, i18n.ErrLocationUnavailable, loc.Name)
 			continue
 		}
 		reachable = true
@@ -154,12 +155,19 @@ func (l *Library) choose(ctx context.Context, wanted *uuid.UUID, size int64) (ta
 	}
 	switch {
 	case best.root != nil:
-	case !reachable && wanted != nil && unavailable != nil:
-		return none, unavailable
-	case !reachable:
-		return none, refuse(CodeNoSpace, i18n.ErrNoLocation)
-	default:
+	case reachable:
 		return none, refuse(CodeNoSpace, i18n.ErrNoSpace)
+	case ctx.Err() != nil:
+		return none, ctx.Err()
+	case busy:
+		// Trying again can help.
+		return none, refuse(CodeBusy, i18n.ErrFolderBusy)
+	case wanted != nil && unavailable != nil:
+		return none, unavailable
+	case unavailable != nil:
+		return none, refuse(CodeUnavailable, i18n.ErrNoLocation)
+	default:
+		return none, refuse(CodeNoLocation, i18n.ErrNoLocationConfigured)
 	}
 	l.mu.Lock()
 	l.reserved[bestDevice] += size

@@ -176,11 +176,12 @@ Answer `201`:
 | --- | --- | --- |
 | 400 | `validation_failed` | `filename` is missing or the transfer broke off |
 | 409 | `duplicate` | The library already has this audio |
-| 409 | `location_unavailable` | No storage location is available |
+| 409 | `location_unavailable` | No storage location is reachable, or the given one is not |
+| 409 | `no_location` | No storage location is configured |
 | 411 | `length_required` | No `Content-Length` |
 | 413 | `too_large` | Larger than `max_upload_mb` |
 | 415 | `unsupported_format` | Not an audio file the server reads |
-| 503 | `busy` | Too many uploads at once; try again |
+| 503 | `busy` | Too many uploads at once, or a storage location is being changed; try again |
 | 507 | `no_space` | No location has room beyond its reserve |
 
 ## getMedia
@@ -361,11 +362,11 @@ Answer `200`:
 | 404 | `not_found` | No such entry |
 | 409 | `conflict` | The title is removed: restore it first |
 | 409 | `duplicate` | Another title has this audio |
-| 409 | `location_unavailable` | No storage location is available |
+| 409 | `location_unavailable` | No storage location is reachable |
 | 411 | `length_required` | No `Content-Length` |
 | 413 | `too_large` | Larger than `max_upload_mb` |
 | 415 | `unsupported_format` | Not an audio file, or it cannot be analysed |
-| 503 | `busy` | Too many uploads at once |
+| 503 | `busy` | Too many uploads at once, or a storage location is being changed |
 | 507 | `no_space` | No room for the new file beside the old one |
 
 ## deleteMedia

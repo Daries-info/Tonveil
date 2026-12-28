@@ -234,6 +234,9 @@ func TestRestrictedKey(t *testing.T) {
 	key, _ := s.newKey(admin, "manager", own)
 
 	me := s.must(200, "GET", "/me", key, nil)
+	if me.str("server_version") != "dev" {
+		t.Errorf("a server without a version says dev: %s", me.raw)
+	}
 	if me.body["all_streams"] != false {
 		t.Errorf("a key with stream_ids must be restricted: %s", me.raw)
 	}

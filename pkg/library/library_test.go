@@ -288,7 +288,7 @@ func TestUploadRefusals(t *testing.T) {
 	ctx := t.Context()
 
 	_, err := f.upload("a.mp3", []byte("x"), nil)
-	refused(t, err, CodeNoSpace) // no location at all
+	refused(t, err, CodeNoLocation)
 
 	l := f.location("music")
 	song := sound(t, ".mp3", 0, 1, 0, 300)
@@ -374,6 +374,28 @@ func TestUploadChoosesByFreeSpace(t *testing.T) {
 	}
 	_, err := f.upload("d.mp3", sound(t, ".mp3", 0, 1, 0, 303), nil)
 	refused(t, err, CodeNoSpace)
+	// A full location is the reason as long as one can be reached.
+	if err := os.Remove(filepath.Join(f.media, "big", marker)); err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.upload("d.mp3", sound(t, ".mp3", 0, 1, 0, 303), nil)
+	refused(t, err, CodeNoSpace)
+}
+
+// A location that is being changed takes no file, but can later.
+func TestUploadWhileLocationClaimed(t *testing.T) {
+	f := newFixture(t)
+	l := f.location("music")
+	release, ok := f.lib.Claim(l.ID)
+	if !ok {
+		t.Fatal("claim")
+	}
+	defer release()
+	song := sound(t, ".mp3", 0, 1, 0, 300)
+	_, err := f.upload("a.mp3", song, nil)
+	refused(t, err, CodeBusy)
+	_, err = f.upload("a.mp3", song, &l.ID)
+	refused(t, err, CodeBusy)
 }
 
 func TestLocationPaths(t *testing.T) {
@@ -515,7 +537,7 @@ func TestUnmountedLocation(t *testing.T) {
 	}
 	refused(t, f.lib.Check(ctx, l), CodeUnavailable)
 	_, err := f.upload("b.mp3", sound(t, ".mp3", 0, 1, 0, 301), nil)
-	refused(t, err, CodeNoSpace)
+	refused(t, err, CodeUnavailable)
 	_, err = f.upload("b.mp3", sound(t, ".mp3", 0, 1, 0, 301), &l.ID)
 	refused(t, err, CodeUnavailable)
 	_, _, err = f.lib.Open(ctx, m)

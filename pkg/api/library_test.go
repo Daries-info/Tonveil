@@ -102,6 +102,10 @@ func TestLocationsAndUpload(t *testing.T) {
 	if len(song) <= maxBody {
 		t.Fatalf("test file too small: %d", len(song))
 	}
+	early := s.upload(admin, "?filename=Early.wav", "audio/wav", bytes.NewReader(song))
+	if early.status != 409 || early.code() != codeNoLocation {
+		t.Errorf("upload without a location: %d %s", early.status, early.raw)
+	}
 
 	s.must(400, "POST", "/storage-locations", admin, map[string]any{"name": "x", "path": "../outside"})
 	s.must(400, "POST", "/storage-locations", admin, map[string]any{"name": "x", "path": "missing"})

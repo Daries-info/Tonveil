@@ -903,11 +903,14 @@ type Identity struct {
 	AllStreams bool `json:"all_streams"`
 
 	// Id Absent for the admin key from .env
-	Id          *openapi_types.UUID  `json:"id,omitempty"`
-	Name        string               `json:"name"`
-	Permissions []string             `json:"permissions"`
-	Role        Role                 `json:"role"`
-	StreamIds   []openapi_types.UUID `json:"stream_ids"`
+	Id          *openapi_types.UUID `json:"id,omitempty"`
+	Name        string              `json:"name"`
+	Permissions []string            `json:"permissions"`
+	Role        Role                `json:"role"`
+
+	// ServerVersion Version of the server, such as `0.10.0`; `dev` if it was built without one
+	ServerVersion string               `json:"server_version"`
+	StreamIds     []openapi_types.UUID `json:"stream_ids"`
 }
 
 // ImportFolder defines model for ImportFolder.
@@ -1545,14 +1548,21 @@ type StreamStatus struct {
 	Enabled bool `json:"enabled"`
 
 	// LastError Why the stream could not be started
-	LastError       *string             `json:"last_error,omitempty"`
-	Listeners       int                 `json:"listeners"`
-	Next            *Track              `json:"next,omitempty"`
-	Program         StreamStatusProgram `json:"program"`
-	RestartRequired bool                `json:"restart_required"`
-	Running         bool                `json:"running"`
-	Title           string              `json:"title"`
-	Track           *Track              `json:"track,omitempty"`
+	LastError *string `json:"last_error,omitempty"`
+
+	// LastErrorCode Code of `last_error`, one of the error codes of the API, such as
+	// `port_in_use` or `internal`
+	LastErrorCode *string `json:"last_error_code,omitempty"`
+
+	// LastErrorDetails Values of `last_error`, such as `port` for `port_in_use`
+	LastErrorDetails *map[string]any     `json:"last_error_details,omitempty"`
+	Listeners        int                 `json:"listeners"`
+	Next             *Track              `json:"next,omitempty"`
+	Program          StreamStatusProgram `json:"program"`
+	RestartRequired  bool                `json:"restart_required"`
+	Running          bool                `json:"running"`
+	Title            string              `json:"title"`
+	Track            *Track              `json:"track,omitempty"`
 
 	// Variants Running encoders
 	Variants *[]struct {

@@ -48,6 +48,7 @@ const (
 	ErrLocationNotEmpty     Key = "err.location_not_empty"
 	ErrCheckRunning         Key = "err.check_running"
 	ErrNoLocation           Key = "err.no_location"
+	ErrNoLocationConfigured Key = "err.no_location_configured"
 	ErrNoSpace              Key = "err.no_space"
 	ErrUploadsBusy          Key = "err.uploads_busy"
 	ErrUploadTooLarge       Key = "err.upload_too_large"
@@ -429,6 +430,7 @@ var catalog = map[Key]text{
 	ErrLocationNotEmpty:     {"The storage location still holds titles; add remove_media=true to remove their entries", "Der Speicherort enthält noch Titel; mit remove_media=true werden deren Einträge entfernt"},
 	ErrCheckRunning:         {"A check of this location is already running", "Dieser Speicherort wird bereits geprüft"},
 	ErrNoLocation:           {"No writable storage location is available", "Kein beschreibbarer Speicherort ist erreichbar"},
+	ErrNoLocationConfigured: {"No storage location is configured", "Es ist kein Speicherort eingerichtet"},
 	ErrNoSpace:              {"No storage location has enough free space", "Kein Speicherort hat genug freien Platz"},
 	ErrUploadsBusy:          {"Too many uploads at the same time, try again", "Zu viele Uploads gleichzeitig, bitte erneut versuchen"},
 	ErrUploadTooLarge:       {"The file is larger than %d MB", "Die Datei ist größer als %d MB"},

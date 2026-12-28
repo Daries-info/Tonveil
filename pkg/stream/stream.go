@@ -71,6 +71,9 @@ type Status struct {
 	Title     string
 	Listeners int
 	LastError string
+	// LastErrorCode and LastErrorDetails are LastError for programs.
+	LastErrorCode    string
+	LastErrorDetails map[string]any
 	// Variants are the running encoders.
 	Variants []VariantStatus
 	// Track is the title on air, Next the prepared one.

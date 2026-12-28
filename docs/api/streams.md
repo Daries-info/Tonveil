@@ -558,7 +558,9 @@ Fields of the answers on this page.
 | `listeners` | integer | Listeners right now |
 | `variants` | array of object | Encoders that are running, each with `format`, `bitrate`, `listeners` |
 | `restart_required` | boolean | A change only takes effect after `restartStream` |
-| `last_error` | string | Why the stream could not be started |
+| `last_error` | string | Why the stream could not be started, in the language of the server |
+| `last_error_code` | string | Code of `last_error`: `port_in_use` or `internal`; more may follow |
+| `last_error_details` | object | For `port_in_use` the `port` that is taken; absent otherwise |
 
 ### Track
 

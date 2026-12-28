@@ -196,7 +196,8 @@ func runStatus(c *cli, _ input) error {
 		}
 		row := map[string]any{"id": id, "name": stream["name"], "listener_port": stream["listener_port"],
 			"dj_port": stream["dj_port"]}
-		for _, field := range []string{"running", "program", "listeners", "title", "restart_required", "last_error"} {
+		for _, field := range []string{"running", "program", "listeners", "title", "restart_required", "last_error",
+			"last_error_code", "last_error_details"} {
 			row[field] = status[field]
 		}
 		if dj, ok := status["dj"].(map[string]any); ok {

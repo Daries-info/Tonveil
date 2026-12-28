@@ -64,7 +64,7 @@ info:
 
 `GET /me` · permission `authenticated` · restricted keys: yes
 
-Which key is being used, with its role, permissions and streams. Good as a first call to check a key.
+Which key is being used, with its role, permissions and streams, and the version of the server. Good as a first call to check a key.
 
 **Example**
 
@@ -81,6 +81,7 @@ Answer `200` (lists shortened):
   "name": "owner",
   "permissions": ["streams:read", "streams:write", "streams:control", "djs:read", "djs:write", "keys:manage"],
   "role": "admin",
+  "server_version": "0.10.0",
   "stream_ids": []
 }
 ```
@@ -99,6 +100,7 @@ Fields of the answers on this page.
 | `permissions` | array of string | What the role may do |
 | `all_streams` | boolean | Whether the key sees every stream |
 | `stream_ids` | array of uuid | Streams of a restricted key |
+| `server_version` | string | Version of the server, such as `0.10.0`; `dev` if it was built without one. Servers up to 0.9.1 do not send it |
 
 ---
 

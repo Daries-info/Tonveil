@@ -15,6 +15,7 @@ const (
 	CodeReadOnly    Code = "read_only"
 	CodeOverlap     Code = "conflict"
 	CodeNoSpace     Code = "no_space"
+	CodeNoLocation  Code = "no_location"
 	CodeDuplicate   Code = "duplicate"
 	CodeFormat      Code = "unsupported_format"
 	CodeTooLarge    Code = "too_large"

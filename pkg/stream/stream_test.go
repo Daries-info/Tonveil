@@ -923,7 +923,8 @@ func TestRestoreAndPortConflicts(t *testing.T) {
 	if !freePort(busy.DJPort) {
 		t.Error("the DJ port stayed open")
 	}
-	if status := h.engine.Status(busy); status.Running || status.LastError == "" {
+	if status := h.engine.Status(busy); status.Running || status.LastError == "" || status.LastErrorCode != "port_in_use" ||
+		status.LastErrorDetails["port"] != busy.ListenerPort {
 		t.Errorf("status: %+v", status)
 	}
 	if err := h.store.SetStreamEnabled(t.Context(), busy.ID, true); err != nil {
@@ -942,7 +943,7 @@ func TestRestoreAndPortConflicts(t *testing.T) {
 	if !h.engine.Status(running).Running || h.engine.Status(stopped).Running {
 		t.Error("only enabled streams are restored")
 	}
-	if status := h.engine.Status(busy); status.Running || status.LastError == "" {
+	if status := h.engine.Status(busy); status.Running || status.LastError == "" || status.LastErrorCode != "port_in_use" {
 		t.Errorf("status of the failed stream: %+v", status)
 	}
 
