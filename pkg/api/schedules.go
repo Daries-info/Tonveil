@@ -181,7 +181,7 @@ func (s *Server) CreateSchedule(c echo.Context, streamID StreamId) error {
 	if err != nil {
 		return err
 	}
-	name, err := notBlank(req.Name)
+	name, err := notBlank("name", req.Name)
 	if err != nil {
 		return err
 	}
@@ -222,7 +222,7 @@ func (s *Server) UpdateSchedule(c echo.Context, streamID StreamId, scheduleID Sc
 	if err != nil {
 		return err
 	}
-	if err := trimOptional(req.Name); err != nil {
+	if err := trimOptional("name", req.Name); err != nil {
 		return err
 	}
 	var updated storage.Schedule
@@ -300,7 +300,7 @@ func (s *Server) CreateInsert(c echo.Context, streamID StreamId) error {
 	if err != nil {
 		return err
 	}
-	name, err := notBlank(req.Name)
+	name, err := notBlank("name", req.Name)
 	if err != nil {
 		return err
 	}
@@ -345,7 +345,7 @@ func (s *Server) UpdateInsert(c echo.Context, streamID StreamId, insertID Insert
 	if err != nil {
 		return err
 	}
-	if err := trimOptional(req.Name); err != nil {
+	if err := trimOptional("name", req.Name); err != nil {
 		return err
 	}
 	var updated storage.Insert

@@ -53,7 +53,7 @@ func listOf[T, U any](values *[]T, convert func(T) U) []U {
 
 func checkTimezone(name string) error {
 	if _, err := time.LoadLocation(name); err != nil || name == "" || name == "Local" {
-		return badRequest(i18n.ErrTimezone, name)
+		return invalidField("timezone", "timezone", i18n.ErrTimezone, name)
 	}
 	return nil
 }
@@ -117,7 +117,7 @@ func (s *Server) CreateStream(c echo.Context) error {
 	if err != nil {
 		return err
 	}
-	name, err := notBlank(req.Name)
+	name, err := notBlank("name", req.Name)
 	if err != nil {
 		return err
 	}
@@ -172,7 +172,7 @@ func (s *Server) UpdateStream(c echo.Context, streamID StreamId) error {
 	if err != nil {
 		return err
 	}
-	if err := trimOptional(req.Name); err != nil {
+	if err := trimOptional("name", req.Name); err != nil {
 		return err
 	}
 	if req.Timezone != nil {

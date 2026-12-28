@@ -145,7 +145,7 @@ Answer `201`:
 | Status | `code` | When |
 | --- | --- | --- |
 | 400 | `validation_failed` | A field is missing, unknown or out of range |
-| 400 | `validation_failed` | Unknown time zone |
+| 400 | `validation_failed` | Unknown time zone, blank name, port outside the range or both ports equal; `details.field` and `details.rule` say which ([rules](README.md#errors)) |
 | 409 | `port_in_use` | A given port is taken; `details.port` names it |
 | 409 | `port_range_exhausted` | No free port in the range |
 | 409 | `conflict` | `base_playlist_id` is unknown or belongs to another stream |
@@ -259,6 +259,7 @@ Answer `200`:
 | Status | `code` | When |
 | --- | --- | --- |
 | 400 | `validation_failed` | A field is missing, unknown or out of range |
+| 400 | `validation_failed` | Unknown time zone, blank name, port outside the range or both ports equal; `details.field` and `details.rule` say which ([rules](README.md#errors)) |
 | 404 | `not_found` | No such stream, or a restricted key without access to it |
 | 409 | `port_in_use` | The new port is taken; `details.port` names it |
 | 409 | `conflict` | The playlist cannot be used by this stream |

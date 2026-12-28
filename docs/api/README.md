@@ -115,6 +115,17 @@ Every error has the same form:
 
 `code` is fixed and meant for programs. `message` is for people and follows `TONVEIL_LANG`. `details` is only there for some errors: `field`, `rule` and `reason` of a validation error, `media_id` of a duplicate or unknown title, `port` for `port_in_use`.
 
+A request that does not match the description names the violated keyword of the schema as `rule`, such as `maxLength`. Some checks come after that and have rules of their own:
+
+| `rule` | `field` | Meaning |
+| --- | --- | --- |
+| `blank` | `name`, or `title` of a title | Only blanks. An empty text is already refused by the schema |
+| `port_range` | `dj_port` or `listener_port` | Outside the configured range; `min` and `max` are its limits |
+| `ports_equal` | `dj_port` or `listener_port` | Both ports are the same; `field` names the changed one, `listener_port` if both changed |
+| `timezone` | `timezone` | Unknown time zone of a stream |
+
+Other checks after the schema answer without `field` and `rule`; show `message` then.
+
 Every operation can answer:
 
 | Status | `code` | Meaning |

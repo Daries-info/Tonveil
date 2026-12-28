@@ -45,6 +45,13 @@ func (r response) code() string {
 	return code
 }
 
+// details of an error answer; nil if it has none.
+func (r response) details() map[string]any {
+	e, _ := r.body["error"].(map[string]any)
+	details, _ := e["details"].(map[string]any)
+	return details
+}
+
 func (r response) str(field string) string {
 	v, _ := r.body[field].(string)
 	return v

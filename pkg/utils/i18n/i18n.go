@@ -57,11 +57,19 @@ type Error struct {
 	Kind error
 	Key  Key
 	Args []any
+	// Details are values for programs; they are never translated.
+	Details map[string]any
 }
 
 // NewError creates a translatable error.
 func NewError(kind error, key Key, args ...any) *Error {
 	return &Error{Kind: kind, Key: key, Args: args}
+}
+
+// With adds values for programs and returns the error.
+func (e *Error) With(details map[string]any) *Error {
+	e.Details = details
+	return e
 }
 
 // Error returns the English message.

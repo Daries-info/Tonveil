@@ -43,4 +43,8 @@ func TestError(t *testing.T) {
 	if got := DE.T(err.Key, err.Args...); got != "Port 8000 ist bereits belegt" {
 		t.Errorf("German = %q", got)
 	}
+	with := err.With(map[string]any{"port": 8000})
+	if with.Details["port"] != 8000 || !errors.Is(with, kind) || with.Error() != "Port 8000 is already in use" {
+		t.Errorf("With: %v %v", with, with.Details)
+	}
 }

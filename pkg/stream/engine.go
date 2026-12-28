@@ -225,7 +225,7 @@ func (e *Engine) listen(st storage.Stream) (dj, listener net.Listener, err error
 	open := func(port int) (net.Listener, error) {
 		l, err := net.Listen("tcp", net.JoinHostPort(e.o.Bind, strconv.Itoa(port)))
 		if err != nil {
-			return nil, i18n.NewError(storage.ErrPortInUse, i18n.ErrPortInUse, port)
+			return nil, i18n.NewError(storage.ErrPortInUse, i18n.ErrPortInUse, port).With(map[string]any{"port": port})
 		}
 		return l, nil
 	}
@@ -248,8 +248,7 @@ func (e *Engine) failed(en *entry, id uuid.UUID, err error) {
 	if errors.As(err, &known) {
 		why.message = e.o.Lang.T(known.Key, known.Args...)
 		if errors.Is(known, storage.ErrPortInUse) {
-			// The port is the only argument of the message.
-			why.code, why.details = "port_in_use", map[string]any{"port": known.Args[0]}
+			why.code, why.details = "port_in_use", known.Details
 		}
 	}
 	en.lastError.Store(why)
