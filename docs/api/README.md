@@ -113,7 +113,7 @@ Every error has the same form:
 }
 ```
 
-`code` is fixed and meant for programs. `message` is for people and follows `TONVEIL_LANG`. `details` is only there for some errors: `field`, `rule` and `reason` of a validation error, `media_id` of a duplicate or unknown title.
+`code` is fixed and meant for programs. `message` is for people and follows `TONVEIL_LANG`. `details` is only there for some errors: `field`, `rule` and `reason` of a validation error, `media_id` of a duplicate or unknown title, `port` for `port_in_use`.
 
 Every operation can answer:
 
