@@ -185,7 +185,7 @@ and the limits per address.
 ## Versions
 
 `TONVEIL_VERSION` in `.env` selects the image: `latest` (the default) is the
-newest one, `0.9` the newest 0.9.x, `0.9.0` exactly that one.
+newest one, `0.9` the newest 0.9.x, `0.9.2` exactly that one.
 
 ```sh
 docker compose exec app tonveil version

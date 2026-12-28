@@ -13,7 +13,7 @@ Tonveil has two kinds of configuration:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `TONVEIL_VERSION` | `latest` | Version of the image, e.g. `0.9.0` |
+| `TONVEIL_VERSION` | `latest` | Version of the image, e.g. `0.9.2` |
 | `TONVEIL_LANG` | `en` | System language, `en` or `de`: API messages, logs, the DJ messages and what players see |
 | `DB_PORT` | `5432` | Port of the database; it only listens on `127.0.0.1` |
 | `DB_NAME` | `tonveil` | Name of the database |
