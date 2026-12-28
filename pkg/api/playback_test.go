@@ -94,8 +94,13 @@ func TestStreamControl(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer blocker.Close()
-	if r := s.do("POST", path+"/start", admin, nil); r.status != 409 || r.code() != codePortInUse {
-		t.Errorf("start on a busy port: %d %s", r.status, r.raw)
+	for _, action := range []string{"/start", "/restart"} {
+		r := s.do("POST", path+action, admin, nil)
+		failure, _ := r.body["error"].(map[string]any)
+		details, _ := failure["details"].(map[string]any)
+		if r.status != 409 || r.code() != codePortInUse || details["port"] != float64(dj) {
+			t.Errorf("%s on a busy port: %d %s", action, r.status, r.raw)
+		}
 	}
 	status = s.must(200, "GET", path+"/status", admin, nil)
 	details, _ := status.body["last_error_details"].(map[string]any)

@@ -80,19 +80,30 @@ func TestPortRules(t *testing.T) {
 		body   map[string]any
 		status int
 		code   string
+		port   any // details.port; nil if the answer has none
 	}{
-		{"taken by a stream", map[string]any{"name": "b", "dj_port": 8011}, 409, codePortInUse},
-		{"taken by another program", map[string]any{"name": "b", "dj_port": 8100}, 409, codePortInUse},
-		{"outside the range", map[string]any{"name": "b", "dj_port": 9100}, 400, codeValidation},
-		{"twice the same", map[string]any{"name": "b", "dj_port": 8020, "listener_port": 8020}, 400, codeValidation},
+		{"taken by a stream", map[string]any{"name": "b", "dj_port": 8011}, 409, codePortInUse, float64(8011)},
+		{"taken by another program", map[string]any{"name": "b", "dj_port": 8100}, 409, codePortInUse, float64(8100)},
+		{"outside the range", map[string]any{"name": "b", "dj_port": 9100}, 400, codeValidation, nil},
+		{"twice the same", map[string]any{"name": "b", "dj_port": 8020, "listener_port": 8020}, 400, codeValidation, nil},
 	}
 	for _, c := range cases {
-		if r := s.do("POST", "/streams", admin, c.body); r.status != c.status || r.code() != c.code {
+		r := s.do("POST", "/streams", admin, c.body)
+		failure, _ := r.body["error"].(map[string]any)
+		details, _ := failure["details"].(map[string]any)
+		if r.status != c.status || r.code() != c.code || details["port"] != c.port {
 			t.Errorf("%s: %d %s", c.name, r.status, r.raw)
 		}
 	}
 	if items := s.must(200, "GET", "/streams", admin, nil).items(); len(items) != 1 {
 		t.Errorf("rejected streams must not be stored: %d", len(items))
+	}
+
+	changed := s.do("PATCH", "/streams/"+first.str("id"), admin, map[string]any{"dj_port": 8100})
+	failure, _ := changed.body["error"].(map[string]any)
+	details, _ := failure["details"].(map[string]any)
+	if changed.status != 409 || details["port"] != float64(8100) {
+		t.Errorf("change to a taken port: %d %s", changed.status, changed.raw)
 	}
 
 	swapped := s.must(200, "PATCH", "/streams/"+first.str("id"), admin,

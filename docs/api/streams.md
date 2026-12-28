@@ -146,7 +146,7 @@ Answer `201`:
 | --- | --- | --- |
 | 400 | `validation_failed` | A field is missing, unknown or out of range |
 | 400 | `validation_failed` | Unknown time zone |
-| 409 | `port_in_use` | A given port is taken |
+| 409 | `port_in_use` | A given port is taken; `details.port` names it |
 | 409 | `port_range_exhausted` | No free port in the range |
 | 409 | `conflict` | `base_playlist_id` is unknown or belongs to another stream |
 
@@ -260,7 +260,7 @@ Answer `200`:
 | --- | --- | --- |
 | 400 | `validation_failed` | A field is missing, unknown or out of range |
 | 404 | `not_found` | No such stream, or a restricted key without access to it |
-| 409 | `port_in_use` | The new port is taken |
+| 409 | `port_in_use` | The new port is taken; `details.port` names it |
 | 409 | `conflict` | The playlist cannot be used by this stream |
 
 ## deleteStream
@@ -316,7 +316,7 @@ Answer `200`:
 | Status | `code` | When |
 | --- | --- | --- |
 | 404 | `not_found` | No such stream, or a restricted key without access to it |
-| 409 | `port_in_use` | Another program holds one of the ports |
+| 409 | `port_in_use` | Another program holds one of the ports; `details.port` names it |
 
 ## stopStream
 
@@ -385,7 +385,7 @@ Answer `200`:
 | Status | `code` | When |
 | --- | --- | --- |
 | 404 | `not_found` | No such stream, or a restricted key without access to it |
-| 409 | `port_in_use` | Another program holds one of the ports |
+| 409 | `port_in_use` | Another program holds one of the ports; `details.port` names it |
 
 ## getStreamStatus
 

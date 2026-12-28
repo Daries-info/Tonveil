@@ -487,7 +487,8 @@
     (409), `length_required` (411), `too_large` (413),
     `unsupported_format` (415), `rate_limited` (429), `internal` (500),
     `unavailable`, `busy` (503), `no_space` (507). Codes are stable,
-    messages follow the system language.
+    messages follow the system language. For `port_in_use`
+    `details.port` is the port that is taken.
   de: |-
     Fehler. Codes: `validation_failed` (400), `unauthorized` (401),
     `forbidden` (403), `not_found` (404), `conflict`, `port_in_use`,
@@ -497,7 +498,8 @@
     (409), `length_required` (411), `too_large` (413),
     `unsupported_format` (415), `rate_limited` (429), `internal` (500),
     `unavailable`, `busy` (503), `no_space` (507). Codes bleiben gleich,
-    Meldungen folgen der Systemsprache.
+    Meldungen folgen der Systemsprache. Bei `port_in_use` ist
+    `details.port` der belegte Port.
 - en: |-
     WebSocket upgrade, authenticated by the `Authorization` header like
     every request. Each message is an `Event` object. Restricted keys only

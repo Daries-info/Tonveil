@@ -140,6 +140,10 @@ func toAPIError(err error) *apiError {
 		var detailed *i18n.Error
 		if errors.As(err, &detailed) {
 			result.key, result.args = detailed.Key, detailed.Args
+			if m.code == codePortInUse && len(detailed.Args) > 0 {
+				// The port is the only argument of the message.
+				result.details = map[string]any{"port": detailed.Args[0]}
+			}
 		}
 		return result
 	}
