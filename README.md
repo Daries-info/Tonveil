@@ -62,8 +62,9 @@ The machine readable description of the API is
 
 ## License
 
-Tonveil is free to use, also commercially. It may not be sold or changed. The
-source code is public to be read; it is not open source, see [LICENSE](LICENSE).
+Tonveil is free to use, also commercially. It may not be sold, and it may only
+be changed to propose a pull request, see [CONTRIBUTING.md](CONTRIBUTING.md). The
+source code is public, but it is not open source, see the file LICENSE.
 
 The image contains software of others under their own licenses, among them
 ffmpeg (GPL). See [where their license texts and source code
