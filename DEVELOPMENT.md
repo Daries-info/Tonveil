@@ -1,7 +1,8 @@
 # Developing and releasing
 
-This file is for the maintainers. The source code is public to be read; the
-[LICENSE](LICENSE) does not allow others to build or change it.
+This file is for the maintainers and for those who prepare a pull request. The
+file LICENSE allows others to change and build the source code only for that
+(section 3).
 
 ## Develop and test
 

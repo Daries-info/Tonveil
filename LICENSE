@@ -4,7 +4,8 @@ Copyright (c) 2026 Daries.info. All rights reserved.
 
 This license covers the source code of Tonveil, the programs made from it, their
 container image, the configuration files and the documentation ("Tonveil").
-Tonveil is not open source: the source code is public so that it can be read.
+Tonveil is not open source: the source code is public so that it can be read
+and so that changes can be proposed to Daries.info.
 
 1. Use. You may download, install and run the programs and the container image
    published by Daries.info free of charge, for private and for commercial
@@ -17,10 +18,26 @@ Tonveil is not open source: the source code is public so that it can be read.
    tonveil, djclient and loadtest, unchanged and free of charge, to your own
    DJs, staff and service providers for use with your installation.
 
-3. Not allowed. Without written permission you may not:
+3. Contributions. You may propose changes to Tonveil as pull requests to
+   https://github.com/Daries-info/Tonveil ("contributions").
+   a) To prepare a contribution, and only for that, you may copy and change the
+      source code, also in a fork on GitHub, and build and test programs and
+      images from it. You may not use what you build for anything else or pass
+      it on.
+   b) You keep the copyright in your contribution. By submitting it you grant
+      Daries.info a non-exclusive, worldwide, perpetual, irrevocable,
+      transferable and royalty-free right to use, copy, change, distribute,
+      publish and sublicense it in any form, also commercially and under other
+      license terms.
+   c) By submitting it you confirm that you are allowed to grant these rights.
+      Name every part which you did not write yourself, with its license.
+   d) There is no claim that a contribution is accepted, used or paid for.
+
+4. Not allowed. Except as sections 2 and 3 allow, without written permission
+   you may not:
    a) sell, rent or otherwise charge for Tonveil itself;
-   b) pass on the programs or the image, except as section 2 allows; others
-      download them from the place Daries.info publishes them;
+   b) pass on the programs or the image; others download them from the place
+      Daries.info publishes them;
    c) change the programs, or make works based on them;
    d) reverse engineer, decompile or disassemble the programs, except as far as
       the law expressly permits it despite this restriction;
@@ -30,7 +47,7 @@ Tonveil is not open source: the source code is public so that it can be read.
       works. Viewing and forking on GitHub, as far as the terms of GitHub grant
       that to every user of a public repository, remains allowed.
 
-4. Other software. The container image contains software of others, such as
+5. Other software. The container image contains software of others, such as
    ffmpeg, PostgreSQL client programs, Alpine Linux and Go modules. Their own
    licenses apply to them and are not limited by this license. In the image the
    license texts of the Go modules are in /usr/share/licenses/tonveil, those of
@@ -39,15 +56,15 @@ Tonveil is not open source: the source code is public so that it can be read.
    The file scripts/dvdcss-stub.c is not covered by this license; it is under
    the license written in it.
 
-5. No warranty. Tonveil is provided "as is", without warranty of any kind,
+6. No warranty. Tonveil is provided "as is", without warranty of any kind,
    express or implied.
 
-6. Liability. As far as the law allows, Daries.info is not liable for any damage
+7. Liability. As far as the law allows, Daries.info is not liable for any damage
    arising from Tonveil or its use. Liability that cannot be excluded by law,
    in particular for intent and gross negligence and for injury to life, body or
    health, is not affected.
 
-7. End. This license ends if you break it. You then have to stop using Tonveil.
+8. End. This license ends if you break it. You then have to stop using Tonveil.
 
-8. Content. You are responsible for what you broadcast, including the rights to
+9. Content. You are responsible for what you broadcast, including the rights to
    the music and the fees for it.

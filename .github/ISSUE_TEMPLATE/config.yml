@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Troubleshooting
+    url: https://github.com/Daries-info/Tonveil/blob/main/docs/troubleshooting.md
+    about: Common problems and their solutions
+  - name: Documentation
+    url: https://github.com/Daries-info/Tonveil#documentation
+    about: Installation, configuration, command line and API reference

@@ -1,0 +1,65 @@
+name: Bug report
+description: Something does not work as described
+labels: ["Bug", "Needs Triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please have a look at [Troubleshooting](https://github.com/Daries-info/Tonveil/blob/main/docs/troubleshooting.md) first.
+
+        **Do not include keys, passwords or `.env`.** This page is public.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "Output of `docker compose exec app tonveil version`"
+      placeholder: "0.9.4"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Installation or update
+        - API
+        - Command line
+        - Music library or AutoDJ
+        - Live DJ
+        - Streams or listeners
+        - Backup or restore
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you did
+      description: The steps, commands or API requests which lead to the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: "For API requests, include the status and the `code` of the answer."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines
+      description: "The lines around the problem, for example from `docker compose logs app`. Remove keys and passwords."
+      render: text
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: "Anything which may matter: Linux distribution, Docker version, network shares, reverse proxy."
