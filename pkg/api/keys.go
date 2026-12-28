@@ -56,7 +56,7 @@ func (s *Server) CreateKey(c echo.Context) error {
 	if err != nil {
 		return err
 	}
-	name, err := notBlank(req.Name)
+	name, err := notBlank("name", req.Name)
 	if err != nil {
 		return err
 	}

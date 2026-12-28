@@ -488,7 +488,9 @@
     `unsupported_format` (415), `rate_limited` (429), `internal` (500),
     `unavailable`, `busy` (503), `no_space` (507). Codes are stable,
     messages follow the system language. For `port_in_use`
-    `details.port` is the port that is taken.
+    `details.port` is the port that is taken. Where one field is
+    refused, `details.field` may name it and `details.rule` what it
+    violates.
   de: |-
     Fehler. Codes: `validation_failed` (400), `unauthorized` (401),
     `forbidden` (403), `not_found` (404), `conflict`, `port_in_use`,
@@ -499,7 +501,9 @@
     `unsupported_format` (415), `rate_limited` (429), `internal` (500),
     `unavailable`, `busy` (503), `no_space` (507). Codes bleiben gleich,
     Meldungen folgen der Systemsprache. Bei `port_in_use` ist
-    `details.port` der belegte Port.
+    `details.port` der belegte Port. Wird ein einzelnes Feld
+    abgelehnt, kann `details.field` es nennen und `details.rule` die
+    verletzte Regel.
 - en: |-
     WebSocket upgrade, authenticated by the `Authorization` header like
     every request. Each message is an `Event` object. Restricted keys only

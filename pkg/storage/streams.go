@@ -155,19 +155,29 @@ func (q Queries) assignPorts(ctx context.Context, streamID uuid.UUID, oldDJ, old
 	own := func(port int) bool { return port == oldDJ || port == oldListener }
 
 	// Check the wanted ports first, so the free choice does not take them.
-	for _, port := range []int{p.DJ, p.Listener} {
+	for _, wish := range []struct {
+		field string
+		port  int
+	}{{"dj_port", p.DJ}, {"listener_port", p.Listener}} {
+		port := wish.port
 		if port == 0 || own(port) {
 			continue
 		}
 		if port < p.RangeMin || port > p.RangeMax {
-			return i18n.NewError(ErrInvalid, i18n.ErrPortOutsideRange, port, p.RangeMin, p.RangeMax)
+			return i18n.NewError(ErrInvalid, i18n.ErrPortOutsideRange, port, p.RangeMin, p.RangeMax).With(
+				map[string]any{"field": wish.field, "rule": "port_range", "min": p.RangeMin, "max": p.RangeMax})
 		}
 		if used[port] || !p.Free(port) {
-			return i18n.NewError(ErrPortInUse, i18n.ErrPortInUse, port)
+			return i18n.NewError(ErrPortInUse, i18n.ErrPortInUse, port).With(map[string]any{"port": port})
 		}
 	}
 	if p.DJ != 0 && p.DJ == p.Listener {
-		return i18n.NewError(ErrInvalid, i18n.ErrPortsEqual)
+		// Name the port that was changed; listener_port if both were.
+		field := "listener_port"
+		if p.Listener == oldListener {
+			field = "dj_port"
+		}
+		return i18n.NewError(ErrInvalid, i18n.ErrPortsEqual).With(map[string]any{"field": field, "rule": "ports_equal"})
 	}
 
 	pick := func(taken int) (int, error) {

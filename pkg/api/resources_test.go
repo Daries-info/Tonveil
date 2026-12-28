@@ -10,6 +10,7 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -76,22 +77,24 @@ func TestPortRules(t *testing.T) {
 		map[string]any{"name": "a", "dj_port": 8010, "listener_port": 8011})
 
 	cases := []struct {
-		name   string
-		body   map[string]any
-		status int
-		code   string
-		port   any // details.port; nil if the answer has none
+		name    string
+		body    map[string]any
+		status  int
+		code    string
+		details map[string]any
 	}{
-		{"taken by a stream", map[string]any{"name": "b", "dj_port": 8011}, 409, codePortInUse, float64(8011)},
-		{"taken by another program", map[string]any{"name": "b", "dj_port": 8100}, 409, codePortInUse, float64(8100)},
-		{"outside the range", map[string]any{"name": "b", "dj_port": 9100}, 400, codeValidation, nil},
-		{"twice the same", map[string]any{"name": "b", "dj_port": 8020, "listener_port": 8020}, 400, codeValidation, nil},
+		{"taken by a stream", map[string]any{"name": "b", "dj_port": 8011}, 409, codePortInUse, map[string]any{"port": 8011.0}},
+		{"taken by another program", map[string]any{"name": "b", "dj_port": 8100}, 409, codePortInUse, map[string]any{"port": 8100.0}},
+		{"outside the range", map[string]any{"name": "b", "dj_port": 9100}, 400, codeValidation,
+			map[string]any{"field": "dj_port", "rule": "port_range", "min": 8000.0, "max": 8999.0}},
+		{"listener outside the range", map[string]any{"name": "b", "listener_port": 9100}, 400, codeValidation,
+			map[string]any{"field": "listener_port", "rule": "port_range", "min": 8000.0, "max": 8999.0}},
+		{"twice the same", map[string]any{"name": "b", "dj_port": 8020, "listener_port": 8020}, 400, codeValidation,
+			map[string]any{"field": "listener_port", "rule": "ports_equal"}},
 	}
 	for _, c := range cases {
 		r := s.do("POST", "/streams", admin, c.body)
-		failure, _ := r.body["error"].(map[string]any)
-		details, _ := failure["details"].(map[string]any)
-		if r.status != c.status || r.code() != c.code || details["port"] != c.port {
+		if r.status != c.status || r.code() != c.code || !reflect.DeepEqual(r.details(), c.details) {
 			t.Errorf("%s: %d %s", c.name, r.status, r.raw)
 		}
 	}
@@ -99,11 +102,25 @@ func TestPortRules(t *testing.T) {
 		t.Errorf("rejected streams must not be stored: %d", len(items))
 	}
 
-	changed := s.do("PATCH", "/streams/"+first.str("id"), admin, map[string]any{"dj_port": 8100})
-	failure, _ := changed.body["error"].(map[string]any)
-	details, _ := failure["details"].(map[string]any)
-	if changed.status != 409 || details["port"] != float64(8100) {
-		t.Errorf("change to a taken port: %d %s", changed.status, changed.raw)
+	changes := []struct {
+		name    string
+		body    map[string]any
+		status  int
+		details map[string]any
+	}{
+		{"to a taken port", map[string]any{"dj_port": 8100}, 409, map[string]any{"port": 8100.0}},
+		{"DJ port to the listener port", map[string]any{"dj_port": 8011}, 400,
+			map[string]any{"field": "dj_port", "rule": "ports_equal"}},
+		{"listener port to the DJ port", map[string]any{"listener_port": 8010}, 400,
+			map[string]any{"field": "listener_port", "rule": "ports_equal"}},
+		{"both to the same", map[string]any{"dj_port": 8020, "listener_port": 8020}, 400,
+			map[string]any{"field": "listener_port", "rule": "ports_equal"}},
+	}
+	for _, c := range changes {
+		r := s.do("PATCH", "/streams/"+first.str("id"), admin, c.body)
+		if r.status != c.status || !reflect.DeepEqual(r.details(), c.details) {
+			t.Errorf("change %s: %d %s", c.name, r.status, r.raw)
+		}
 	}
 
 	swapped := s.must(200, "PATCH", "/streams/"+first.str("id"), admin,
@@ -161,6 +178,22 @@ func TestStreamUpdate(t *testing.T) {
 	} {
 		if r := s.do("PATCH", path, admin, body); r.status != 400 || r.code() != codeValidation {
 			t.Errorf("%s: %d %s", name, r.status, r.raw)
+		}
+	}
+	for _, c := range []struct {
+		method, path string
+		body         map[string]any
+		field, rule  string
+	}{
+		{"PATCH", path, map[string]any{"timezone": "Mars/Olympus"}, "timezone", "timezone"},
+		{"PATCH", path, map[string]any{"name": " "}, "name", "blank"},
+		{"POST", "/keys", map[string]any{"name": " ", "role": "viewer"}, "name", "blank"},
+		{"PATCH", "/media/" + uuid.NewString(), map[string]any{"title": " "}, "title", "blank"},
+	} {
+		r := s.do(c.method, c.path, admin, c.body)
+		want := map[string]any{"field": c.field, "rule": c.rule}
+		if r.status != 400 || !reflect.DeepEqual(r.details(), want) {
+			t.Errorf("%s %s: %d %s", c.method, c.path, r.status, r.raw)
 		}
 	}
 	s.must(404, "PATCH", "/streams/"+uuid.NewString(), admin, map[string]any{"name": "x"})

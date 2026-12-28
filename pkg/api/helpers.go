@@ -25,20 +25,20 @@ func decode[T any](c echo.Context) (T, error) {
 }
 
 // notBlank trims a name and rejects empty ones.
-func notBlank(v string) (string, error) {
+func notBlank(field, v string) (string, error) {
 	v = strings.TrimSpace(v)
 	if v == "" {
-		return "", badRequest(i18n.ErrBlankName)
+		return "", invalidField(field, "blank", i18n.ErrBlankName)
 	}
 	return v, nil
 }
 
 // trimOptional is notBlank for a name that may be absent; it trims in place.
-func trimOptional(p *string) error {
+func trimOptional(field string, p *string) error {
 	if p == nil {
 		return nil
 	}
-	v, err := notBlank(*p)
+	v, err := notBlank(field, *p)
 	if err != nil {
 		return err
 	}

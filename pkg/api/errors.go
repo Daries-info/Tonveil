@@ -63,6 +63,14 @@ func badRequest(key i18n.Key, args ...any) *apiError {
 	return fail(http.StatusBadRequest, codeValidation, key, args...)
 }
 
+// invalidField is badRequest for a check after the schema; field and rule tell
+// programs what failed.
+func invalidField(field, rule string, key i18n.Key, args ...any) *apiError {
+	e := badRequest(key, args...)
+	e.details = map[string]any{"field": field, "rule": rule}
+	return e
+}
+
 // libraryErrors maps the refusals of the library to status and code.
 var libraryErrors = map[library.Code]struct {
 	status int
@@ -140,10 +148,7 @@ func toAPIError(err error) *apiError {
 		var detailed *i18n.Error
 		if errors.As(err, &detailed) {
 			result.key, result.args = detailed.Key, detailed.Args
-			if m.code == codePortInUse && len(detailed.Args) > 0 {
-				// The port is the only argument of the message.
-				result.details = map[string]any{"port": detailed.Args[0]}
-			}
+			result.details = detailed.Details
 		}
 		return result
 	}

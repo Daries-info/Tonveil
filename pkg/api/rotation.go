@@ -52,7 +52,7 @@ func (s *Server) CreateCategory(c echo.Context) error {
 	if err != nil {
 		return err
 	}
-	name, err := notBlank(req.Name)
+	name, err := notBlank("name", req.Name)
 	if err != nil {
 		return err
 	}
@@ -76,7 +76,7 @@ func (s *Server) UpdateCategory(c echo.Context, categoryID CategoryId) error {
 	if err != nil {
 		return err
 	}
-	name, err := notBlank(req.Name)
+	name, err := notBlank("name", req.Name)
 	if err != nil {
 		return err
 	}

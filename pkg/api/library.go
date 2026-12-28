@@ -95,7 +95,7 @@ func (s *Server) CreateLocation(c echo.Context) error {
 	if err != nil {
 		return err
 	}
-	name, err := notBlank(req.Name)
+	name, err := notBlank("name", req.Name)
 	if err != nil {
 		return err
 	}
@@ -156,7 +156,7 @@ func (s *Server) UpdateLocation(c echo.Context, locationID LocationId) error {
 	if err != nil {
 		return err
 	}
-	if err := trimOptional(req.Name); err != nil {
+	if err := trimOptional("name", req.Name); err != nil {
 		return err
 	}
 	s.configMu.Lock()
@@ -504,7 +504,7 @@ func (s *Server) UpdateMedia(c echo.Context, mediaID MediaId) error {
 	if err != nil {
 		return err
 	}
-	if err := trimOptional(req.Title); err != nil {
+	if err := trimOptional("title", req.Title); err != nil {
 		return err
 	}
 	ctx := c.Request().Context()

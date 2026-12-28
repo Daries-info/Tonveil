@@ -47,7 +47,7 @@ func (s *Server) CreateImportFolder(c echo.Context) error {
 	if err != nil {
 		return err
 	}
-	name, err := notBlank(req.Name)
+	name, err := notBlank("name", req.Name)
 	if err != nil {
 		return err
 	}
@@ -93,7 +93,7 @@ func (s *Server) UpdateImportFolder(c echo.Context, folderID FolderId) error {
 	if err != nil {
 		return err
 	}
-	if err := trimOptional(req.Name); err != nil {
+	if err := trimOptional("name", req.Name); err != nil {
 		return err
 	}
 	s.configMu.Lock()
