@@ -326,6 +326,55 @@ func TestMediaAndRotation(t *testing.T) {
 	s.must(404, "PUT", "/media/"+uuid.NewString()+"/rotation", admin, map[string]any{"segments": []map[string]any{}})
 }
 
+// Every title names the level its plan has today.
+func TestRotationLevelOfTitles(t *testing.T) {
+	s := startServer(t)
+	admin := s.admin()
+	a, b := s.newTitle("A", "a"), s.newTitle("B", "b")
+	day := func(n int) string { return time.Now().UTC().AddDate(0, 0, n).Format(time.DateOnly) }
+	// plan gives a title one level for days, from the day start days from now.
+	plan := func(id string, start, days int, level string) {
+		s.must(200, "PUT", "/media/"+id+"/rotation", admin, map[string]any{
+			"start_date": day(start), "segments": []map[string]any{{"days": days, "level": level}},
+		})
+	}
+	expect := func(when, wantA, wantB string) {
+		t.Helper()
+		got := map[string]any{}
+		for _, item := range s.must(200, "GET", "/media", admin, nil).items() {
+			got[item["id"].(string)] = item["rotation_level"]
+		}
+		for id, want := range map[string]string{a: wantA, b: wantB} {
+			one := s.must(200, "GET", "/media/"+id, admin, nil).str("rotation_level")
+			today := s.must(200, "GET", "/media/"+id+"/rotation", admin, nil).str("level")
+			if got[id] != want || one != want || today != want {
+				t.Errorf("%s: list %v, title %s, plan %s; want %s", when, got[id], one, today, want)
+			}
+		}
+	}
+
+	expect("without a plan", "low", "low")
+	plan(a, 1, 1, "high")    // from tomorrow
+	plan(b, -3, 3, "medium") // until yesterday
+	expect("around today", "low", "low")
+	plan(a, -1, 3, "medium")
+	plan(b, 0, 1, "high")
+	expect("today", "medium", "high")
+
+	_, item := s.newPlaylist(admin, "list", nil, b)
+	list := s.must(200, "GET", "/playlists", admin, nil).items()
+	for _, p := range list {
+		if p["name"] != "list" {
+			continue
+		}
+		entries := s.must(200, "GET", "/playlists/"+p["id"].(string), admin, nil).body["items"].([]any)
+		media := entries[0].(map[string]any)["media"].(map[string]any)
+		if entries[0].(map[string]any)["id"] != item || media["rotation_level"] != "high" {
+			t.Errorf("entry of a playlist: %v", entries[0])
+		}
+	}
+}
+
 func TestSettingsOfStageC(t *testing.T) {
 	s := startServer(t)
 	admin := s.admin()

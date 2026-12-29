@@ -37,7 +37,7 @@ type fakeTrack struct {
 func (t *fakeTrack) Info() TrackInfo {
 	name := fmt.Sprintf("title %d", t.number)
 	return TrackInfo{
-		Seq: uint64(t.number), Title: name, Display: name, Duration: audio.Duration(t.total), Blend: !t.noBlend,
+		PlaybackID: titleID(t.number), Title: name, Display: name, Duration: audio.Duration(t.total), Blend: !t.noBlend,
 	}
 }
 
@@ -52,6 +52,9 @@ func (t *fakeTrack) Read(out []float32) (int, bool) {
 
 func (t *fakeTrack) Left() (int, bool) { return t.left, t.finalAt == 0 || t.left <= t.finalAt }
 func (t *fakeTrack) Close()            { t.closed = true }
+
+// titleID is the playback identifier of the title with this number.
+func titleID(number int) uuid.UUID { return uuid.UUID{15: byte(number)} }
 
 type fakeFeeder struct {
 	tracks []*fakeTrack
@@ -320,7 +323,7 @@ func TestNoMomentBetweenTitles(t *testing.T) {
 		if !ended() {
 			t.Fatal("the title did not end")
 		}
-		if !r.s.Skip() {
+		if r.s.Skip(nil) != nil {
 			t.Error("no title to skip")
 		}
 		r.login(anna)
@@ -405,7 +408,7 @@ func TestDJStates(t *testing.T) {
 		r.run(time.Second)
 		r.login(anna)
 		r.run(time.Second)
-		if !r.s.OnAir() {
+		if r.s.OnAir(nil) != nil {
 			t.Fatal("no waiting DJ")
 		}
 		r.run(1100 * time.Millisecond)
@@ -413,7 +416,7 @@ func TestDJStates(t *testing.T) {
 		if r.gap(0) || !r.closed(0) {
 			t.Errorf("on air: %s", r.segments(0))
 		}
-		if r.s.OnAir() {
+		if r.s.OnAir(nil) == nil {
 			t.Error("a DJ on air is not waiting")
 		}
 	})
@@ -436,7 +439,7 @@ func TestDJStates(t *testing.T) {
 		r.run(time.Second)
 		r.login(anna)
 		r.run(time.Second)
-		if !r.s.Skip() {
+		if r.s.Skip(nil) != nil {
 			t.Fatal("no title")
 		}
 		r.run(400 * time.Millisecond)
@@ -450,7 +453,7 @@ func TestDJStates(t *testing.T) {
 		r := newRig(t)
 		r.add(time.Minute, time.Minute)
 		r.run(time.Second)
-		r.s.Skip()
+		r.s.Skip(nil)
 		r.run(400 * time.Millisecond)
 		r.expect(DJNone, ProgramAutoDJ)
 		if r.taken() != 2 || r.gap(0) {
@@ -524,7 +527,7 @@ func TestDJStates(t *testing.T) {
 			t.Errorf("on air: %s", r.segments(start))
 		}
 		r.refused(bert, CodeSlotReserved)
-		if r.s.OnAir() {
+		if r.s.OnAir(nil) == nil {
 			t.Error("nobody is connected")
 		}
 

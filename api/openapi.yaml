@@ -374,6 +374,16 @@ paths:
               additionalProperties: false
               properties:
                 block_seconds: { type: integer, minimum: 0, maximum: 86400, default: 60 }
+                dj_id:
+                  type: string
+                  format: uuid
+                  description: DJ who is meant; `409 changed` if another one holds the place
+                dj_state:
+                  type: string
+                  enum: [live, waiting, stalled, grace]
+                  description: >
+                    State the DJ had. Only counts whether the DJ waits:
+                    `409 changed` if a waiting DJ went on air meanwhile.
       responses:
         "204": { description: Disconnected }
         default: { $ref: "#/components/responses/Error" }
@@ -1194,6 +1204,18 @@ paths:
       description: "Only titles of the AutoDJ can be skipped; while a DJ is on air there is nothing to skip (`409 not_playing`)."
       x-permission: streams:control
       x-stream-scoped: true
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                playback_id:
+                  type: string
+                  format: uuid
+                  description: Title that is meant, as in the status; `409 changed` if another one plays
       responses:
         "204": { description: Skipping }
         default: { $ref: "#/components/responses/Error" }
@@ -1206,6 +1228,18 @@ paths:
       summary: Put the waiting DJ on air now
       x-permission: streams:control
       x-stream-scoped: true
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                dj_id:
+                  type: string
+                  format: uuid
+                  description: DJ who is meant; `409 changed` if another one holds the place
       responses:
         "204": { description: The title fades out }
         default: { $ref: "#/components/responses/Error" }
@@ -1367,6 +1401,12 @@ paths:
         - { name: from, in: query, description: Default is 24 hours before to, schema: { type: string, format: date-time } }
         - { name: to, in: query, description: Default is now, schema: { type: string, format: date-time } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 5000, default: 500 } }
+        - name: exclude_media_type
+          in: query
+          description: Media types to leave out, separated by commas. Entries without a type are always listed.
+          style: form
+          explode: false
+          schema: { type: array, items: { $ref: "#/components/schemas/MediaType" } }
       responses:
         "200":
           description: Entries
@@ -1657,7 +1697,7 @@ components:
         Error. Codes: `validation_failed` (400), `unauthorized` (401),
         `forbidden` (403), `not_found` (404), `conflict`, `port_in_use`,
         `port_range_exhausted`, `last_admin_key` (409), `method_not_allowed`
-        (405), `no_dj`, `not_waiting`, `not_playing`, `duplicate`,
+        (405), `no_dj`, `not_waiting`, `not_playing`, `changed`, `duplicate`,
         `location_unavailable`, `no_location`, `read_only`, `not_empty`
         (409), `length_required` (411), `too_large` (413),
         `unsupported_format` (415), `rate_limited` (429), `internal` (500),
@@ -2448,7 +2488,7 @@ components:
       type: object
       required: [id, location_id, path, size, type, state, title, artist, album, genre, year, duration_ms,
         start_cut_ms, end_cut_ms, audio_start_ms, audio_end_ms, loudness_lufs, peak_db, error, category_ids,
-        created_at, updated_at, original_name, missing_fields]
+        created_at, updated_at, original_name, missing_fields, rotation_level]
       properties:
         id: { type: string, format: uuid }
         location_id: { type: string, format: uuid }
@@ -2477,6 +2517,9 @@ components:
         category_ids:
           type: array
           items: { type: string, format: uuid }
+        rotation_level:
+          allOf: [{ $ref: "#/components/schemas/RotationLevel" }]
+          description: Level of the rotation plan today (UTC); only music follows it
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
 
@@ -2707,8 +2750,12 @@ components:
 
     Track:
       type: object
-      required: [media_id, artist, title, duration_ms, source, schedule_id, insert_id]
+      required: [playback_id, media_id, artist, title, duration_ms, source, schedule_id, insert_id]
       properties:
+        playback_id:
+          type: string
+          format: uuid
+          description: This start of the title; the same title gets a new one each time
         media_id: { type: string, format: uuid }
         artist: { type: string }
         title: { type: string }
@@ -2906,10 +2953,15 @@ components:
 
     HistoryEntry:
       type: object
-      required: [id, media_id, source, artist, title, dj_name, started_at, played_ms]
+      required: [id, media_id, media_type, source, artist, title, dj_name, started_at, played_ms]
       properties:
         id: { type: integer, format: int64 }
         media_id: { type: string, format: uuid, nullable: true }
+        media_type:
+          type: string
+          enum: [music, jingle, ad, other]
+          nullable: true
+          description: Type of the title when it was on air; null for DJ programs
         source: { type: string, enum: [autodj, insert, dj] }
         artist: { type: string }
         title: { type: string }

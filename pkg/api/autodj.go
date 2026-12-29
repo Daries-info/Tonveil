@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"time"
 
@@ -8,12 +9,25 @@ import (
 	"github.com/labstack/echo/v4"
 
 	"github.com/Daries-info/Tonveil/pkg/storage"
+	"github.com/Daries-info/Tonveil/pkg/stream"
 	"github.com/Daries-info/Tonveil/pkg/utils/i18n"
 )
 
 // streamExists answers 404 for unknown streams.
 func (s *Server) streamExists(c echo.Context, id uuid.UUID) error {
 	_, err := s.store.GetStream(c.Request().Context(), id)
+	return err
+}
+
+// actionError answers what a stream said to a control action: code and key tell
+// that there was nothing to act on.
+func actionError(err error, code string, key i18n.Key) error {
+	switch {
+	case errors.Is(err, stream.ErrChanged):
+		return fail(http.StatusConflict, codeChanged, i18n.ErrChanged)
+	case errors.Is(err, stream.ErrNothing):
+		return fail(http.StatusConflict, code, key)
+	}
 	return err
 }
 
@@ -27,11 +41,15 @@ func (s *Server) recordAction(c echo.Context, action string, streamID uuid.UUID)
 }
 
 func (s *Server) SkipTrack(c echo.Context, streamID StreamId) error {
+	req, err := decodeOptional[SkipTrackJSONRequestBody](c)
+	if err != nil {
+		return err
+	}
 	if err := s.streamExists(c, streamID); err != nil {
 		return err
 	}
-	if !s.runtime.Skip(streamID) {
-		return fail(http.StatusConflict, codeNotPlaying, i18n.ErrNotPlaying)
+	if err := s.runtime.Skip(streamID, req.PlaybackId); err != nil {
+		return actionError(err, codeNotPlaying, i18n.ErrNotPlaying)
 	}
 	if err := s.recordAction(c, "autodj.skip", streamID); err != nil {
 		return err
@@ -40,11 +58,15 @@ func (s *Server) SkipTrack(c echo.Context, streamID StreamId) error {
 }
 
 func (s *Server) PutDjOnAir(c echo.Context, streamID StreamId) error {
+	req, err := decodeOptional[PutDjOnAirJSONRequestBody](c)
+	if err != nil {
+		return err
+	}
 	if err := s.streamExists(c, streamID); err != nil {
 		return err
 	}
-	if !s.runtime.OnAir(streamID) {
-		return fail(http.StatusConflict, codeNotWaiting, i18n.ErrNotWaiting)
+	if err := s.runtime.OnAir(streamID, req.DjId); err != nil {
+		return actionError(err, codeNotWaiting, i18n.ErrNotWaiting)
 	}
 	if err := s.recordAction(c, "dj.on_air", streamID); err != nil {
 		return err
@@ -59,7 +81,11 @@ func (s *Server) GetHistory(c echo.Context, streamID StreamId, params GetHistory
 	// Without a given end, a title that starts right now is included too.
 	to := valueOr(params.To, time.Now().Add(time.Second))
 	from := valueOr(params.From, to.Add(-24*time.Hour))
-	entries, err := s.store.History(c.Request().Context(), streamID, from, to, valueOr(params.Limit, 500))
+	var exclude []string
+	for _, t := range valueOr(params.ExcludeMediaType, nil) {
+		exclude = append(exclude, string(t))
+	}
+	entries, err := s.store.History(c.Request().Context(), streamID, from, to, valueOr(params.Limit, 500), exclude...)
 	if err != nil {
 		return err
 	}
@@ -68,6 +94,7 @@ func (s *Server) GetHistory(c echo.Context, streamID StreamId, params GetHistory
 		items = append(items, HistoryEntry{
 			Id:        e.ID,
 			MediaId:   nullableOf(e.MediaID),
+			MediaType: nullableOf((*HistoryEntryMediaType)(e.MediaType)),
 			Source:    HistoryEntrySource(e.Source),
 			Artist:    e.Artist,
 			Title:     e.Title,

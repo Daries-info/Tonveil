@@ -371,8 +371,8 @@ func TestShortTitlesAreAllLogged(t *testing.T) {
 	f.useBase(f.list("base", false, f.titles(time.Second, "a")))
 	fd := f.feeder()
 	first, second := f.take(fd), f.take(fd)
-	if first.meta.info.Seq == second.meta.info.Seq {
-		t.Fatal("two starts with one number")
+	if first.meta.info.PlaybackID == second.meta.info.PlaybackID {
+		t.Fatal("two starts with one identifier")
 	}
 	for _, p := range []*prepared{first, second} {
 		f.report(fd, stream.TrackStarted, p, 0)
@@ -386,15 +386,15 @@ func TestShortTitlesAreAllLogged(t *testing.T) {
 
 // The maximum wait ends a title whose programme is over, and only that one.
 func TestMaximumWait(t *testing.T) {
-	setup := func(t *testing.T) (*fixture, *driven, *[]uint64) {
+	setup := func(t *testing.T) (*fixture, *driven, *[]uuid.UUID) {
 		f := newFixture(t)
 		f.stream.MaxWaitSeconds = num(60)
 		f.useBase(f.list("base", false, f.titles(30*time.Minute, "x", "y")))
 		fd := f.feeder()
 		fd.at = monday(9, 50)
-		cuts := &[]uint64{}
-		fd.cutTitle = func(seq uint64) bool {
-			*cuts = append(*cuts, seq)
+		cuts := &[]uuid.UUID{}
+		fd.cutTitle = func(playback uuid.UUID) bool {
+			*cuts = append(*cuts, playback)
 			return true
 		}
 		return f, fd, cuts
@@ -418,7 +418,7 @@ func TestMaximumWait(t *testing.T) {
 		changed(fd)
 		at(f, fd, 10, 1)
 		at(f, fd, 10, 2)
-		if !slices.Equal(*cuts, []uint64{p.meta.info.Seq}) {
+		if !slices.Equal(*cuts, []uuid.UUID{p.meta.info.PlaybackID}) {
 			t.Errorf("cuts %v", *cuts)
 		}
 	})

@@ -155,6 +155,30 @@ func (e EventType) Valid() bool {
 	}
 }
 
+// Defines values for HistoryEntryMediaType.
+const (
+	HistoryEntryMediaTypeAd     HistoryEntryMediaType = "ad"
+	HistoryEntryMediaTypeJingle HistoryEntryMediaType = "jingle"
+	HistoryEntryMediaTypeMusic  HistoryEntryMediaType = "music"
+	HistoryEntryMediaTypeOther  HistoryEntryMediaType = "other"
+)
+
+// Valid indicates whether the value is a known member of the HistoryEntryMediaType enum.
+func (e HistoryEntryMediaType) Valid() bool {
+	switch e {
+	case HistoryEntryMediaTypeAd:
+		return true
+	case HistoryEntryMediaTypeJingle:
+		return true
+	case HistoryEntryMediaTypeMusic:
+		return true
+	case HistoryEntryMediaTypeOther:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HistoryEntrySource.
 const (
 	HistoryEntrySourceAutodj HistoryEntrySource = "autodj"
@@ -530,6 +554,30 @@ func (e GetHealth200JSONResponseBodyStatus) Valid() bool {
 	}
 }
 
+// Defines values for DisconnectDjJSONBodyDjState.
+const (
+	DisconnectDjJSONBodyDjStateGrace   DisconnectDjJSONBodyDjState = "grace"
+	DisconnectDjJSONBodyDjStateLive    DisconnectDjJSONBodyDjState = "live"
+	DisconnectDjJSONBodyDjStateStalled DisconnectDjJSONBodyDjState = "stalled"
+	DisconnectDjJSONBodyDjStateWaiting DisconnectDjJSONBodyDjState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the DisconnectDjJSONBodyDjState enum.
+func (e DisconnectDjJSONBodyDjState) Valid() bool {
+	switch e {
+	case DisconnectDjJSONBodyDjStateGrace:
+		return true
+	case DisconnectDjJSONBodyDjStateLive:
+		return true
+	case DisconnectDjJSONBodyDjStateStalled:
+		return true
+	case DisconnectDjJSONBodyDjStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetStatisticsParamsInterval.
 const (
 	Day   GetStatisticsParamsInterval = "day"
@@ -885,15 +933,21 @@ type GeoipSet struct {
 
 // HistoryEntry defines model for HistoryEntry.
 type HistoryEntry struct {
-	Artist    string                                `json:"artist"`
-	DjName    string                                `json:"dj_name"`
-	Id        int64                                 `json:"id"`
-	MediaId   nullable.Nullable[openapi_types.UUID] `json:"media_id"`
-	PlayedMs  int                                   `json:"played_ms"`
-	Source    HistoryEntrySource                    `json:"source"`
-	StartedAt time.Time                             `json:"started_at"`
-	Title     string                                `json:"title"`
+	Artist  string                                `json:"artist"`
+	DjName  string                                `json:"dj_name"`
+	Id      int64                                 `json:"id"`
+	MediaId nullable.Nullable[openapi_types.UUID] `json:"media_id"`
+
+	// MediaType Type of the title when it was on air; null for DJ programs
+	MediaType nullable.Nullable[HistoryEntryMediaType] `json:"media_type"`
+	PlayedMs  int                                      `json:"played_ms"`
+	Source    HistoryEntrySource                       `json:"source"`
+	StartedAt time.Time                                `json:"started_at"`
+	Title     string                                   `json:"title"`
 }
+
+// HistoryEntryMediaType Type of the title when it was on air; null for DJ programs
+type HistoryEntryMediaType string
 
 // HistoryEntrySource defines model for HistoryEntry.Source.
 type HistoryEntrySource string
@@ -1112,13 +1166,16 @@ type Media struct {
 	OriginalName string                     `json:"original_name"`
 	Path         string                     `json:"path"`
 	PeakDb       nullable.Nullable[float64] `json:"peak_db"`
-	Size         int64                      `json:"size"`
-	StartCutMs   nullable.Nullable[int]     `json:"start_cut_ms"`
-	State        MediaState                 `json:"state"`
-	Title        string                     `json:"title"`
-	Type         MediaType                  `json:"type"`
-	UpdatedAt    time.Time                  `json:"updated_at"`
-	Year         nullable.Nullable[int]     `json:"year"`
+
+	// RotationLevel Level of the rotation plan today (UTC); only music follows it
+	RotationLevel RotationLevel          `json:"rotation_level"`
+	Size          int64                  `json:"size"`
+	StartCutMs    nullable.Nullable[int] `json:"start_cut_ms"`
+	State         MediaState             `json:"state"`
+	Title         string                 `json:"title"`
+	Type          MediaType              `json:"type"`
+	UpdatedAt     time.Time              `json:"updated_at"`
+	Year          nullable.Nullable[int] `json:"year"`
 }
 
 // MediaMissingFields defines model for Media.MissingFields.
@@ -1640,6 +1697,9 @@ type Track struct {
 	InsertId nullable.Nullable[openapi_types.UUID] `json:"insert_id"`
 	MediaId  openapi_types.UUID                    `json:"media_id"`
 
+	// PlaybackId This start of the title; the same title gets a new one each time
+	PlaybackId openapi_types.UUID `json:"playback_id"`
+
 	// PositionMs Only for the running title
 	PositionMs *int64 `json:"position_ms,omitempty"`
 
@@ -1757,9 +1817,30 @@ type DeleteLocationParams struct {
 	RemoveMedia *bool `form:"remove_media,omitempty" json:"remove_media,omitempty"`
 }
 
+// SkipTrackJSONBody defines body for SkipTrack for application/json ContentType.
+type SkipTrackJSONBody struct {
+	// PlaybackId Title that is meant, as in the status; `409 changed` if another one plays
+	PlaybackId *openapi_types.UUID `json:"playback_id,omitempty"`
+}
+
 // DisconnectDjJSONBody defines body for DisconnectDj for application/json ContentType.
 type DisconnectDjJSONBody struct {
 	BlockSeconds *int `json:"block_seconds,omitempty"`
+
+	// DjId DJ who is meant; `409 changed` if another one holds the place
+	DjId *openapi_types.UUID `json:"dj_id,omitempty"`
+
+	// DjState State the DJ had. Only counts whether the DJ waits: `409 changed` if a waiting DJ went on air meanwhile.
+	DjState *DisconnectDjJSONBodyDjState `json:"dj_state,omitempty"`
+}
+
+// DisconnectDjJSONBodyDjState defines model for DisconnectDjJSONBody.DjState.
+type DisconnectDjJSONBodyDjState string
+
+// PutDjOnAirJSONBody defines body for PutDjOnAir for application/json ContentType.
+type PutDjOnAirJSONBody struct {
+	// DjId DJ who is meant; `409 changed` if another one holds the place
+	DjId *openapi_types.UUID `json:"dj_id,omitempty"`
 }
 
 // GetHistoryParams defines parameters for GetHistory.
@@ -1770,6 +1851,9 @@ type GetHistoryParams struct {
 	// To Default is now
 	To    *time.Time `form:"to,omitempty" json:"to,omitempty"`
 	Limit *int       `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// ExcludeMediaType Media types to leave out, separated by commas. Entries without a type are always listed.
+	ExcludeMediaType *[]MediaType `form:"exclude_media_type,omitempty" json:"exclude_media_type,omitempty"`
 }
 
 // GetStatisticsParams defines parameters for GetStatistics.
@@ -1868,8 +1952,14 @@ type CreateStreamJSONRequestBody = StreamCreate
 // UpdateStreamJSONRequestBody defines body for UpdateStream for application/json ContentType.
 type UpdateStreamJSONRequestBody = StreamUpdate
 
+// SkipTrackJSONRequestBody defines body for SkipTrack for application/json ContentType.
+type SkipTrackJSONRequestBody SkipTrackJSONBody
+
 // DisconnectDjJSONRequestBody defines body for DisconnectDj for application/json ContentType.
 type DisconnectDjJSONRequestBody DisconnectDjJSONBody
+
+// PutDjOnAirJSONRequestBody defines body for PutDjOnAir for application/json ContentType.
+type PutDjOnAirJSONRequestBody PutDjOnAirJSONBody
 
 // CreateInsertJSONRequestBody defines body for CreateInsert for application/json ContentType.
 type CreateInsertJSONRequestBody = InsertCreate
@@ -3225,6 +3315,13 @@ func (w *ServerInterfaceWrapper) GetHistory(ctx echo.Context) error {
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", ctx.QueryParams(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter limit: %s", err))
+	}
+
+	// ------------- Optional query parameter "exclude_media_type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "exclude_media_type", ctx.QueryParams(), &params.ExcludeMediaType, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter exclude_media_type: %s", err))
 	}
 
 	// Invoke the callback with all the unmarshaled arguments

@@ -34,6 +34,7 @@ const (
 	codeInternal            = "internal"
 	codeNotWaiting          = "not_waiting"
 	codeNotPlaying          = "not_playing"
+	codeChanged             = "changed"
 	codeDuplicate           = "duplicate"
 	codeReadOnly            = "read_only"
 	codeNotEmpty            = "not_empty"

@@ -174,3 +174,51 @@ func TestUpgradeWithData(t *testing.T) {
 		t.Errorf("after the upgrade: %q, want %q", got, want)
 	}
 }
+
+// The history of an older install gets the type its titles have now; entries
+// of DJs and of titles that are gone stay without one.
+func TestUpgradeHistoryMediaType(t *testing.T) {
+	store, cfg := storagetest.New(t)
+	ctx := t.Context()
+	st := newStream(t, store)
+	pool, err := pgxpool.New(ctx, cfg.DSN())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	db := stdlib.OpenDBFromPool(pool)
+	defer db.Close()
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, os.DirFS("migrations"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(ctx, 7); err != nil {
+		t.Fatal(err)
+	}
+	location, jingle := uuid.New(), uuid.New()
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("INSERT INTO storage_locations (id, name, path) VALUES ($1, 'music', 'music')", location)
+	exec(`INSERT INTO media (id, location_id, path, size, modified_at, checksum, type, state, title, format)
+		VALUES ($1, $2, 'j', 1, now(), 'j', 'jingle', 'ready', 'j', 'mp3')`, jingle, location)
+	for _, id := range []any{jingle, uuid.New(), nil} {
+		exec(`INSERT INTO play_log (stream_id, media_id, source, title, started_at)
+			VALUES ($1, $2, 'autodj', 't', now())`, st.ID, id)
+	}
+
+	if _, err := provider.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var got string
+	err = pool.QueryRow(ctx, "SELECT string_agg(coalesce(media_type, '-'), ' ' ORDER BY id) FROM play_log").Scan(&got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "jingle - -"; got != want {
+		t.Errorf("after the upgrade: %q, want %q", got, want)
+	}
+}

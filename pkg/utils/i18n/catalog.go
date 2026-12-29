@@ -75,6 +75,7 @@ const (
 	ErrUnknownMedia         Key = "err.unknown_media"
 	ErrNotPlaying           Key = "err.not_playing"
 	ErrNotWaiting           Key = "err.not_waiting"
+	ErrChanged              Key = "err.changed"
 )
 
 // Messages to DJs, listeners and in events
@@ -457,6 +458,8 @@ var catalog = map[Key]text{
 	ErrTooManyRules:         {"A stream can have %d of them at most", "Ein Stream kann davon höchstens %d haben"},
 	ErrNotPlaying:           {"The AutoDJ is not playing a title on this stream", "Der AutoDJ spielt auf diesem Stream gerade keinen Titel"},
 	ErrNotWaiting:           {"No DJ is waiting on this stream", "Auf diesem Stream wartet kein DJ"},
+	ErrChanged: {"Something else is on this stream than expected",
+		"Auf diesem Stream ist inzwischen etwas anderes als erwartet"},
 
 	LogLibraryFailed: {"library operation failed", "Vorgang in der Bibliothek fehlgeschlagen"},
 	LogMediaFailed:   {"title cannot be used", "Titel kann nicht verwendet werden"},

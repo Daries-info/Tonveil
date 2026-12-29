@@ -22,12 +22,25 @@ Times of schedules and inserts are local times of the stream (`timezone`).
 
 `POST /streams/{streamId}/autodj/skip` · permission `streams:control` (admin, manager, operator) · restricted keys: only their own streams
 
-Fades out the running title of the AutoDJ and starts the next one.
+Fades out the running title of the AutoDJ and starts the next one. A skipped
+title does not come back, also when a DJ takes over while it fades out.
+
+**Body** (JSON, may be left out)
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `playback_id` | uuid |  | Title that is meant, `track.playback_id` of the status; nothing happens if another one plays |
+
+Without `playback_id` the title that plays when the request arrives is skipped.
+Servers up to version 0.9.4 ignore the body and skip in any case; a program that
+relies on it checks `server_version` of [getMe](system.md#getme).
 
 **Example**
 
 ```sh
-curl --cacert server.pem -H @auth.txt -X POST "$API/streams/f30ec67b-9ac4-493e-af59-a88d2f3b4e51/autodj/skip"
+curl --cacert server.pem -H @auth.txt -H 'Content-Type: application/json' \
+  -d '{"playback_id":"7d4c1f0e-2b6a-4a19-9f0c-5f8a3f0f2c11"}' \
+  "$API/streams/f30ec67b-9ac4-493e-af59-a88d2f3b4e51/autodj/skip"
 ```
 
 Answer: `204` without a body.
@@ -38,6 +51,7 @@ Answer: `204` without a body.
 | --- | --- | --- |
 | 404 | `not_found` | No such stream, or a restricted key without access to it |
 | 409 | `not_playing` | The AutoDJ is not playing a title |
+| 409 | `changed` | The title that plays is not the one of `playback_id` |
 
 ## putDjOnAir
 
@@ -45,10 +59,20 @@ Answer: `204` without a body.
 
 A DJ who connects waits until the running title ends. This puts the waiting DJ on air now.
 
+**Body** (JSON, may be left out)
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `dj_id` | uuid |  | DJ who is meant, `dj.id` of the status; nothing happens if another one holds the place |
+
+Servers up to version 0.9.4 ignore the body.
+
 **Example**
 
 ```sh
-curl --cacert server.pem -H @auth.txt -X POST "$API/streams/f30ec67b-9ac4-493e-af59-a88d2f3b4e51/dj/on-air"
+curl --cacert server.pem -H @auth.txt -H 'Content-Type: application/json' \
+  -d '{"dj_id":"fd6b8e0b-9fbb-4c1a-b601-2b971e1b1e83"}' \
+  "$API/streams/f30ec67b-9ac4-493e-af59-a88d2f3b4e51/dj/on-air"
 ```
 
 Answer: `204` without a body.
@@ -58,7 +82,8 @@ Answer: `204` without a body.
 | Status | `code` | When |
 | --- | --- | --- |
 | 404 | `not_found` | No such stream, or a restricted key without access to it |
-| 409 | `not_waiting` | No DJ is waiting |
+| 409 | `not_waiting` | No DJ is waiting; also when the DJ of `dj_id` is already on air |
+| 409 | `changed` | Another DJ than the one of `dj_id` holds the place |
 
 ## listSchedules
 
@@ -464,11 +489,17 @@ What was on air: titles of the AutoDJ, inserts and DJ programs, newest first. Us
 | `from` | time |  | Start of the period; 24 hours before `to` if left out |
 | `to` | time |  | End of the period; now if left out |
 | `limit` | integer (1–5000, default 500) |  | Most entries |
+| `exclude_media_type` | list of `music`, `jingle`, `ad`, `other` |  | Media types to leave out, separated by commas, such as `jingle,ad` |
+
+`limit` counts the entries that are listed. Entries without a media type, such
+as DJ programs, are never left out. For music and DJ programs only, pass
+`exclude_media_type=jingle,ad,other`. Servers up to version 0.9.4 ignore the
+parameter and do not name a `media_type`.
 
 **Example**
 
 ```sh
-curl --cacert server.pem -H @auth.txt "$API/streams/f30ec67b-9ac4-493e-af59-a88d2f3b4e51/history?limit=3"
+curl --cacert server.pem -H @auth.txt "$API/streams/f30ec67b-9ac4-493e-af59-a88d2f3b4e51/history?limit=3&exclude_media_type=jingle,ad"
 ```
 
 Answer `200` (lists shortened):
@@ -481,6 +512,7 @@ Answer `200` (lists shortened):
       "dj_name": "",
       "id": 4,
       "media_id": "50dd7064-483b-4839-89b1-3cb9345e08d1",
+      "media_type": "music",
       "played_ms": 70160,
       "source": "autodj",
       "started_at": "2026-12-26T10:08:37.910498Z",
@@ -491,6 +523,7 @@ Answer `200` (lists shortened):
       "dj_name": "Anna K.",
       "id": 3,
       "media_id": null,
+      "media_type": null,
       "played_ms": 4020,
       "source": "dj",
       "started_at": "2026-12-26T10:08:33.890498Z",
@@ -557,7 +590,8 @@ Fields of the answers on this page.
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `id` | integer | Identifier |
-| `media_id` | uuid or `null` | Title of the library; `null` for DJ programs and deleted titles |
+| `media_id` | uuid or `null` | Title of the library; `null` for DJ programs. The ID stays when the title is deleted for good |
+| `media_type` | `music` \| `jingle` \| `ad` \| `other` or `null` | Type the title had when it was on air; `null` for DJ programs and for older entries of titles that were already gone |
 | `source` | `autodj` \| `insert` \| `dj` | `autodj`, `insert` or `dj` |
 | `artist` | string | Artist |
 | `title` | string | Title |

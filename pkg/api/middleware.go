@@ -203,6 +203,12 @@ func (s *Server) validateRequest(next echo.HandlerFunc) echo.HandlerFunc {
 		if err != nil {
 			return echo.ErrNotFound
 		}
+		// A body that may be left out is left out, whatever the client says
+		// its type would be.
+		if body := route.Operation.RequestBody; !upload && req.ContentLength == 0 &&
+			body != nil && !body.Value.Required {
+			req.Header.Del("Content-Type")
+		}
 		checked := req
 		if upload {
 			// The validator reads every body into memory, even one it is told
