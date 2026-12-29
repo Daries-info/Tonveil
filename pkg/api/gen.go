@@ -155,6 +155,30 @@ func (e EventType) Valid() bool {
 	}
 }
 
+// Defines values for HistoryEntryMediaType.
+const (
+	HistoryEntryMediaTypeAd     HistoryEntryMediaType = "ad"
+	HistoryEntryMediaTypeJingle HistoryEntryMediaType = "jingle"
+	HistoryEntryMediaTypeMusic  HistoryEntryMediaType = "music"
+	HistoryEntryMediaTypeOther  HistoryEntryMediaType = "other"
+)
+
+// Valid indicates whether the value is a known member of the HistoryEntryMediaType enum.
+func (e HistoryEntryMediaType) Valid() bool {
+	switch e {
+	case HistoryEntryMediaTypeAd:
+		return true
+	case HistoryEntryMediaTypeJingle:
+		return true
+	case HistoryEntryMediaTypeMusic:
+		return true
+	case HistoryEntryMediaTypeOther:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HistoryEntrySource.
 const (
 	HistoryEntrySourceAutodj HistoryEntrySource = "autodj"
@@ -885,15 +909,21 @@ type GeoipSet struct {
 
 // HistoryEntry defines model for HistoryEntry.
 type HistoryEntry struct {
-	Artist    string                                `json:"artist"`
-	DjName    string                                `json:"dj_name"`
-	Id        int64                                 `json:"id"`
-	MediaId   nullable.Nullable[openapi_types.UUID] `json:"media_id"`
-	PlayedMs  int                                   `json:"played_ms"`
-	Source    HistoryEntrySource                    `json:"source"`
-	StartedAt time.Time                             `json:"started_at"`
-	Title     string                                `json:"title"`
+	Artist  string                                `json:"artist"`
+	DjName  string                                `json:"dj_name"`
+	Id      int64                                 `json:"id"`
+	MediaId nullable.Nullable[openapi_types.UUID] `json:"media_id"`
+
+	// MediaType Type of the title when it was on air; null for DJ programs
+	MediaType nullable.Nullable[HistoryEntryMediaType] `json:"media_type"`
+	PlayedMs  int                                      `json:"played_ms"`
+	Source    HistoryEntrySource                       `json:"source"`
+	StartedAt time.Time                                `json:"started_at"`
+	Title     string                                   `json:"title"`
 }
+
+// HistoryEntryMediaType Type of the title when it was on air; null for DJ programs
+type HistoryEntryMediaType string
 
 // HistoryEntrySource defines model for HistoryEntry.Source.
 type HistoryEntrySource string
@@ -1770,6 +1800,9 @@ type GetHistoryParams struct {
 	// To Default is now
 	To    *time.Time `form:"to,omitempty" json:"to,omitempty"`
 	Limit *int       `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// ExcludeMediaType Media types to leave out, separated by commas. Entries without a type are always listed.
+	ExcludeMediaType *[]MediaType `form:"exclude_media_type,omitempty" json:"exclude_media_type,omitempty"`
 }
 
 // GetStatisticsParams defines parameters for GetStatistics.
@@ -3225,6 +3258,13 @@ func (w *ServerInterfaceWrapper) GetHistory(ctx echo.Context) error {
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", ctx.QueryParams(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter limit: %s", err))
+	}
+
+	// ------------- Optional query parameter "exclude_media_type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "exclude_media_type", ctx.QueryParams(), &params.ExcludeMediaType, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter exclude_media_type: %s", err))
 	}
 
 	// Invoke the callback with all the unmarshaled arguments

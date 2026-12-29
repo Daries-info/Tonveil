@@ -464,11 +464,16 @@ What was on air: titles of the AutoDJ, inserts and DJ programs, newest first. Us
 | `from` | time |  | Start of the period; 24 hours before `to` if left out |
 | `to` | time |  | End of the period; now if left out |
 | `limit` | integer (1–5000, default 500) |  | Most entries |
+| `exclude_media_type` | list of `music`, `jingle`, `ad`, `other` |  | Media types to leave out, separated by commas, such as `jingle,ad` |
+
+`limit` counts the entries that are listed. Entries without a media type, such
+as DJ programs, are never left out. For music and DJ programs only, pass
+`exclude_media_type=jingle,ad,other`.
 
 **Example**
 
 ```sh
-curl --cacert server.pem -H @auth.txt "$API/streams/f30ec67b-9ac4-493e-af59-a88d2f3b4e51/history?limit=3"
+curl --cacert server.pem -H @auth.txt "$API/streams/f30ec67b-9ac4-493e-af59-a88d2f3b4e51/history?limit=3&exclude_media_type=jingle,ad"
 ```
 
 Answer `200` (lists shortened):
@@ -481,6 +486,7 @@ Answer `200` (lists shortened):
       "dj_name": "",
       "id": 4,
       "media_id": "50dd7064-483b-4839-89b1-3cb9345e08d1",
+      "media_type": "music",
       "played_ms": 70160,
       "source": "autodj",
       "started_at": "2026-12-26T10:08:37.910498Z",
@@ -491,6 +497,7 @@ Answer `200` (lists shortened):
       "dj_name": "Anna K.",
       "id": 3,
       "media_id": null,
+      "media_type": null,
       "played_ms": 4020,
       "source": "dj",
       "started_at": "2026-12-26T10:08:33.890498Z",
@@ -557,7 +564,8 @@ Fields of the answers on this page.
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `id` | integer | Identifier |
-| `media_id` | uuid or `null` | Title of the library; `null` for DJ programs and deleted titles |
+| `media_id` | uuid or `null` | Title of the library; `null` for DJ programs. The ID stays when the title is deleted for good |
+| `media_type` | `music` \| `jingle` \| `ad` \| `other` or `null` | Type the title had when it was on air; `null` for DJ programs and for older entries of titles that were already gone |
 | `source` | `autodj` \| `insert` \| `dj` | `autodj`, `insert` or `dj` |
 | `artist` | string | Artist |
 | `title` | string | Title |

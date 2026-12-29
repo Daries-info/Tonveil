@@ -672,3 +672,38 @@ func TestDJEntryEndsWithTheDJ(t *testing.T) {
 		t.Errorf("log: %+v", entries)
 	}
 }
+
+// The history keeps the type a title had when it was on air.
+func TestHistoryKeepsTheMediaType(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	song, jingle := f.title("song", time.Minute), f.title("jingle", time.Minute)
+	jingle.Type = storage.TypeJingle
+	if err := f.store.UpdateMedia(ctx, jingle); err != nil {
+		t.Fatal(err)
+	}
+	f.base(false, song, jingle)
+	fd := f.feeder()
+	f.play(fd)
+	f.play(fd)
+	fd.record(ctx, stream.Event{Kind: stream.DJTitle, Title: "live", DJName: "Anna", At: fd.at})
+
+	song.Type = storage.TypeOther
+	if err := f.store.UpdateMedia(ctx, song); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.store.DeleteMedia(ctx, jingle.ID); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range f.log() {
+		kind := "-"
+		if e.MediaType != nil {
+			kind = *e.MediaType
+		}
+		got = append(got, kind)
+	}
+	if want := []string{"music", "jingle", "-"}; !slices.Equal(got, want) {
+		t.Errorf("types: %v, want %v", got, want)
+	}
+}

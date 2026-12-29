@@ -148,8 +148,9 @@ type file struct {
 type taken struct {
 	info   stream.TrackInfo
 	artist string
-	music  bool
-	source string
+	// mediaType is the type of the title, such as storage.TypeMusic.
+	mediaType string
+	source    string
 	// list is the playlist the title was chosen from.
 	list uuid.UUID
 	// at is the place in a playlist that plays in order.
@@ -909,7 +910,7 @@ func (f *feeder) draw(ctx context.Context, settings storage.Settings, config sto
 	// The titles on air count already, although they may not be recorded yet.
 	// A jingle in between does not let the song before it play again.
 	before := last
-	if f.lastMusic != nil && (last == nil || !last.music) {
+	if f.lastMusic != nil && (last == nil || last.mediaType != storage.TypeMusic) {
 		before = f.lastMusic
 	}
 	if last != nil {
@@ -1026,7 +1027,7 @@ func (f *feeder) open(ctx context.Context, settings storage.Settings, m storage.
 	}
 	meta.info, meta.artist, meta.cut, meta.offset = info, m.Artist, start, position-start
 	meta.checksum = m.Checksum
-	meta.music = m.Type == storage.TypeMusic
+	meta.mediaType = m.Type
 	part := cut{skip: audio.Frames(skip), length: audio.Frames(end - position)}
 	return &prepared{track: newTrack(info, gain, decoder, part, release), meta: meta, since: f.now()}, nil
 }
@@ -1058,7 +1059,7 @@ func (f *feeder) account(ctx context.Context, meta *taken) {
 		return
 	}
 	meta.accounted = true
-	if meta.music {
+	if meta.mediaType == storage.TypeMusic {
 		f.lastMusic = meta
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), dbTimeout)
@@ -1078,7 +1079,7 @@ func (f *feeder) account(ctx context.Context, meta *taken) {
 	if meta.at != nil {
 		f.savePlace(ctx, meta)
 	}
-	if meta.music {
+	if meta.mediaType == storage.TypeMusic {
 		f.countSong(ctx, meta.takenAt)
 	}
 }
@@ -1203,7 +1204,7 @@ func (f *feeder) started(ctx context.Context, e stream.Event, meta *taken) error
 		return nil // continues after a restart
 	}
 	id, err := f.s.o.Store.AddLog(ctx, storage.LogEntry{
-		StreamID: f.id, MediaID: &meta.info.MediaID, Source: meta.source,
+		StreamID: f.id, MediaID: &meta.info.MediaID, MediaType: &meta.mediaType, Source: meta.source,
 		Artist: meta.info.Artist, Title: meta.info.Title, StartedAt: e.At,
 	})
 	if err != nil {

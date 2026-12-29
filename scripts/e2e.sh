@@ -356,6 +356,15 @@ call GET "/streams/$stream/history" 200
 grep -q '"source":"insert"' "$body" || fail "no insert in the history: $(cat "$body")"
 echo "ok   the history has the insert"
 
+grep -q '"media_type":"jingle"' "$body" || fail "no jingle in the history: $(cat "$body")"
+call GET "/streams/$stream/history?exclude_media_type=jingle,ad" 200
+python3 -I -c '
+import json, sys
+types = {e["media_type"] for e in json.load(open(sys.argv[1]))["items"]}
+assert types == {"music", None}, types' "$body" || fail "history without jingles: $(cat "$body")"
+echo "ok   the history without the jingles"
+
+
 # Written once a minute.
 for _ in $(seq 1 90); do
 	call GET "/streams/$stream/statistics?interval=day" 200 >/dev/null

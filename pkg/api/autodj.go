@@ -59,7 +59,11 @@ func (s *Server) GetHistory(c echo.Context, streamID StreamId, params GetHistory
 	// Without a given end, a title that starts right now is included too.
 	to := valueOr(params.To, time.Now().Add(time.Second))
 	from := valueOr(params.From, to.Add(-24*time.Hour))
-	entries, err := s.store.History(c.Request().Context(), streamID, from, to, valueOr(params.Limit, 500))
+	var exclude []string
+	for _, t := range valueOr(params.ExcludeMediaType, nil) {
+		exclude = append(exclude, string(t))
+	}
+	entries, err := s.store.History(c.Request().Context(), streamID, from, to, valueOr(params.Limit, 500), exclude...)
 	if err != nil {
 		return err
 	}
@@ -68,6 +72,7 @@ func (s *Server) GetHistory(c echo.Context, streamID StreamId, params GetHistory
 		items = append(items, HistoryEntry{
 			Id:        e.ID,
 			MediaId:   nullableOf(e.MediaID),
+			MediaType: nullableOf((*HistoryEntryMediaType)(e.MediaType)),
 			Source:    HistoryEntrySource(e.Source),
 			Artist:    e.Artist,
 			Title:     e.Title,

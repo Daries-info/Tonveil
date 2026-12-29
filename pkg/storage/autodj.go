@@ -108,12 +108,14 @@ func (q Queries) SavePosition(ctx context.Context, stream, playlist uuid.UUID, p
 	return mapError(err)
 }
 
-// LogEntry is one entry of the play log. Artist and title are copies, so later
-// changes of a title do not alter the history.
+// LogEntry is one entry of the play log. Artist, title and media type are
+// copies, so later changes of a title do not alter the history.
 type LogEntry struct {
-	ID        int64
-	StreamID  uuid.UUID
-	MediaID   *uuid.UUID
+	ID       int64
+	StreamID uuid.UUID
+	MediaID  *uuid.UUID
+	// MediaType is the type of the title; nil for DJ programs.
+	MediaType *string
 	Source    string
 	Artist    string
 	Title     string
@@ -134,9 +136,9 @@ const (
 func (q Queries) AddLog(ctx context.Context, e LogEntry) (int64, error) {
 	var id int64
 	err := q.db.QueryRow(ctx,
-		`INSERT INTO play_log (stream_id, media_id, source, artist, title, dj_name, started_at, played_ms)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-		e.StreamID, e.MediaID, e.Source, e.Artist, e.Title, e.DJName, e.StartedAt, e.PlayedMS).Scan(&id)
+		`INSERT INTO play_log (stream_id, media_id, media_type, source, artist, title, dj_name, started_at, played_ms)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+		e.StreamID, e.MediaID, e.MediaType, e.Source, e.Artist, e.Title, e.DJName, e.StartedAt, e.PlayedMS).Scan(&id)
 	return id, mapError(err)
 }
 
@@ -147,14 +149,18 @@ func (q Queries) SetPlayed(ctx context.Context, id int64, playedMS int) error {
 }
 
 // History returns the entries of a stream, newest first, with from <= start < to.
-func (q Queries) History(ctx context.Context, stream uuid.UUID, from, to time.Time, limit int) ([]LogEntry, error) {
+// Entries of the excluded media types are left out; those without a type stay.
+func (q Queries) History(ctx context.Context, stream uuid.UUID, from, to time.Time, limit int,
+	exclude ...string) ([]LogEntry, error) {
 	return collect(ctx, q, func(row pgx.Row) (LogEntry, error) {
 		var e LogEntry
-		err := row.Scan(&e.ID, &e.StreamID, &e.MediaID, &e.Source, &e.Artist, &e.Title, &e.DJName, &e.StartedAt, &e.PlayedMS)
+		err := row.Scan(&e.ID, &e.StreamID, &e.MediaID, &e.MediaType, &e.Source, &e.Artist, &e.Title, &e.DJName,
+			&e.StartedAt, &e.PlayedMS)
 		return e, mapError(err)
-	}, `SELECT id, stream_id, media_id, source, artist, title, dj_name, started_at, played_ms FROM play_log
+	}, `SELECT id, stream_id, media_id, media_type, source, artist, title, dj_name, started_at, played_ms FROM play_log
 		WHERE stream_id = $1 AND started_at >= $2 AND started_at < $3
-		ORDER BY started_at DESC, id DESC LIMIT $4`, stream, from, to, limit)
+		AND (media_type IS NULL OR media_type <> ALL(coalesce($5::text[], '{}')))
+		ORDER BY started_at DESC, id DESC LIMIT $4`, stream, from, to, limit, exclude)
 }
 
 // PruneHistory deletes entries older than before.

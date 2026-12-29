@@ -828,6 +828,10 @@
   de: "Das Konto kann erst auf einen Stream senden, wenn es dort mit `PUT /streams/{streamId}/djs/{djId}` erlaubt wurde."
 - en: "Only titles of the AutoDJ can be skipped; while a DJ is on air there is nothing to skip (`409 not_playing`)."
   de: "Überspringen lassen sich nur Titel des AutoDJ; während ein DJ sendet, gibt es nichts zu überspringen (`409 not_playing`)."
+- en: Media types to leave out, separated by commas. Entries without a type are always listed.
+  de: Medientypen, die weggelassen werden, durch Kommas getrennt. Einträge ohne Typ werden immer aufgeführt.
+- en: Type of the title when it was on air; null for DJ programs
+  de: Typ des Titels, als er lief; null bei DJ-Sendungen
 - en: "Titles of the AutoDJ, inserts and DJ programs of a period."
   de: "Titel des AutoDJ, Einschübe und DJ-Sendungen eines Zeitraums."
 - en: "For older entries pass `before` with the `id` of the last one. Secrets are masked."

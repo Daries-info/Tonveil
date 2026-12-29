@@ -1367,6 +1367,12 @@ paths:
         - { name: from, in: query, description: Default is 24 hours before to, schema: { type: string, format: date-time } }
         - { name: to, in: query, description: Default is now, schema: { type: string, format: date-time } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 5000, default: 500 } }
+        - name: exclude_media_type
+          in: query
+          description: Media types to leave out, separated by commas. Entries without a type are always listed.
+          style: form
+          explode: false
+          schema: { type: array, items: { $ref: "#/components/schemas/MediaType" } }
       responses:
         "200":
           description: Entries
@@ -2906,10 +2912,15 @@ components:
 
     HistoryEntry:
       type: object
-      required: [id, media_id, source, artist, title, dj_name, started_at, played_ms]
+      required: [id, media_id, media_type, source, artist, title, dj_name, started_at, played_ms]
       properties:
         id: { type: integer, format: int64 }
         media_id: { type: string, format: uuid, nullable: true }
+        media_type:
+          type: string
+          enum: [music, jingle, ad, other]
+          nullable: true
+          description: Type of the title when it was on air; null for DJ programs
         source: { type: string, enum: [autodj, insert, dj] }
         artist: { type: string }
         title: { type: string }
