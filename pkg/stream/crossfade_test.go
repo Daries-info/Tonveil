@@ -145,7 +145,7 @@ func TestCrossfade(t *testing.T) {
 		r := newRig(t, blending(3000))
 		r.add(long, long, long)
 		r.run(6 * time.Second)
-		r.s.Skip()
+		r.s.Skip(nil)
 		r.run(time.Second)
 		r.level(6600*time.Millisecond, 0.3)
 		if !r.closed(0) || !r.closed(1) || r.gap(0) {
@@ -209,13 +209,13 @@ func TestCut(t *testing.T) {
 		r := newRig(t)
 		r.add(time.Minute, time.Minute)
 		r.run(time.Second)
-		if r.s.Cut(2) {
+		if r.s.Cut(titleID(2)) {
 			t.Error("cut a title that is not on air")
 		}
-		if !r.s.Cut(1) {
+		if !r.s.Cut(titleID(1)) {
 			t.Fatal("not cut")
 		}
-		if r.s.Cut(1) {
+		if r.s.Cut(titleID(1)) {
 			t.Error("cut twice")
 		}
 		r.run(1200 * time.Millisecond)

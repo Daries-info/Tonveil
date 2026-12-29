@@ -315,9 +315,7 @@ func (d *Session) Leave(signedOff bool) {
 			s.releaseSlot()
 		} else {
 			s.slot.state, s.slot.session, s.slot.until = DJGrace, nil, time.Now().Add(grace)
-			if s.fade.after == fadeTakeover {
-				s.fade = fade{}
-			}
+			s.cancelTakeover()
 		}
 		s.publishDJ()
 	})

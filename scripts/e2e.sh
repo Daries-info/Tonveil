@@ -283,6 +283,16 @@ wait_for title "E2E - First"
 	grep -a "StreamTitle='E2E - First';" >/dev/null || fail "the title of the AutoDJ is not in the stream"
 echo "ok   the listener sees the title of the AutoDJ"
 
+# An action that names something else than what is there does nothing.
+nobody="00000000-0000-0000-0000-000000000000"
+call GET "/streams/$stream/status" 200
+playback="$(field track.playback_id)"
+call POST "/streams/$stream/autodj/skip" 409 "{\"playback_id\":\"$nobody\"}"
+expect error.code changed
+sleep 1
+call GET "/streams/$stream/status" 200
+expect track.playback_id "$playback"
+
 # A DJ waits for the end of the title and hands back to the AutoDJ. The pipe
 # fails if djclient fails or shows no countdown.
 $tools /tmp/djclient -url "wss://$host:$dj_port/live" -user "e2e-$$" -fingerprint "$fingerprint" \
@@ -290,6 +300,12 @@ $tools /tmp/djclient -url "wss://$host:$dj_port/live" -user "e2e-$$" -fingerprin
 sender=$!
 wait_for dj.state waiting
 expect program autodj
+call POST "/streams/$stream/dj/on-air" 409 "{\"dj_id\":\"$nobody\"}"
+expect error.code changed
+call POST "/streams/$stream/dj/disconnect" 409 "{\"dj_id\":\"$nobody\"}"
+expect error.code changed
+call POST "/streams/$stream/dj/disconnect" 409 "{\"dj_id\":\"$dj\",\"dj_state\":\"live\"}"
+expect error.code changed
 wait_for dj.state live
 expect program dj
 wait "$sender" || fail "djclient, or it showed no countdown"
@@ -297,7 +313,8 @@ echo "ok   djclient counted down, sent and signed off"
 wait_for program autodj
 expect track.title Second
 
-call POST "/streams/$stream/autodj/skip" 204
+playback="$(field track.playback_id)"
+call POST "/streams/$stream/autodj/skip" 204 "{\"playback_id\":\"$playback\"}"
 sleep 2
 call GET "/streams/$stream/history" 200
 python3 -I -c '

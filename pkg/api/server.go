@@ -52,11 +52,13 @@ type Runtime interface {
 	Reconcile(ctx context.Context, id uuid.UUID)
 	// ReconcileDJs applies committed changes of accounts and permissions.
 	ReconcileDJs(ctx context.Context)
-	Disconnect(id uuid.UUID, block time.Duration) bool
-	// Skip ends the title on air; false if the AutoDJ plays none.
-	Skip(id uuid.UUID) bool
-	// OnAir puts the waiting DJ on air; false if none waits.
-	OnAir(id uuid.UUID) bool
+	// Disconnect removes the DJ, Skip ends the title on air and OnAir puts
+	// the waiting DJ on air. The pointers say whom or what the caller means,
+	// nil for whatever there is. They return stream.ErrNothing or
+	// stream.ErrChanged if nothing was done.
+	Disconnect(id uuid.UUID, dj *uuid.UUID, state *stream.DJState, block time.Duration) error
+	Skip(id uuid.UUID, playback *uuid.UUID) error
+	OnAir(id uuid.UUID, dj *uuid.UUID) error
 }
 
 // AutoDJ is told when something changed it depends on; autodj.Service
@@ -100,11 +102,11 @@ func (idleRuntime) RestartRequired(storage.Stream) bool  { return false }
 func (idleRuntime) HoldsPort(uuid.UUID, int) bool        { return false }
 func (idleRuntime) Reconcile(context.Context, uuid.UUID) {}
 func (idleRuntime) ReconcileDJs(context.Context)         {}
-func (idleRuntime) Disconnect(uuid.UUID, time.Duration) bool {
-	return false
+func (idleRuntime) Disconnect(uuid.UUID, *uuid.UUID, *stream.DJState, time.Duration) error {
+	return stream.ErrNothing
 }
-func (idleRuntime) Skip(uuid.UUID) bool  { return false }
-func (idleRuntime) OnAir(uuid.UUID) bool { return false }
+func (idleRuntime) Skip(uuid.UUID, *uuid.UUID) error  { return stream.ErrNothing }
+func (idleRuntime) OnAir(uuid.UUID, *uuid.UUID) error { return stream.ErrNothing }
 
 // Options configure a Server.
 type Options struct {

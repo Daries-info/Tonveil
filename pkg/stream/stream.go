@@ -2,6 +2,7 @@ package stream
 
 import (
 	"context"
+	"errors"
 	"math"
 	"net"
 	"sync"
@@ -38,6 +39,14 @@ const (
 	DJStalled DJState = "stalled"
 	// DJGrace lost the connection; the place is reserved.
 	DJGrace DJState = "grace"
+)
+
+// Errors of the control actions.
+var (
+	// ErrNothing says that there is nothing the action could apply to.
+	ErrNothing = errors.New("nothing to act on")
+	// ErrChanged says that there is something else than the caller expected.
+	ErrChanged = errors.New("not what was expected")
 )
 
 // DJStatus describes who holds the DJ place.
@@ -167,6 +176,8 @@ type onAir struct {
 	info     TrackInfo
 	played   int64 // frames
 	reported time.Time
+	// skipped says that the title must not go on, whatever interrupts its end.
+	skipped bool
 }
 
 func (o *onAir) position() time.Duration { return audio.Duration(int(o.played)) }
@@ -407,7 +418,17 @@ func (s *Stream) noAudioAfter(d *Session) time.Duration {
 func (s *Stream) releaseSlot() {
 	s.slot = nil
 	s.dropPaused()
-	if s.fade.after == fadeTakeover {
+	s.cancelTakeover()
+}
+
+// cancelTakeover stops the end of the title for a DJ who is gone. A title that
+// was skipped meanwhile goes on fading out.
+func (s *Stream) cancelTakeover() {
+	switch {
+	case s.fade.after != fadeTakeover:
+	case s.cur != nil && s.cur.skipped:
+		s.fade.after = fadeSkip
+	default:
 		s.fade = fade{}
 	}
 }
@@ -470,7 +491,7 @@ func (s *Stream) playTracks(block []float32, offset int, dj []float32, djFrames 
 		action := s.fade.after
 		s.fade = fade{}
 		if action == fadeTakeover && s.slot != nil && s.slot.session != nil {
-			if s.slot.state == DJStalled || s.slot.state == DJGrace {
+			if (s.slot.state == DJStalled || s.slot.state == DJGrace) && !cur.skipped {
 				s.dropTail()
 				s.paused, s.cur = cur, nil
 			} else {
@@ -819,27 +840,33 @@ func (s *Stream) Done() <-chan struct{} { return s.ctx.Done() }
 // Context ends when the stream stops.
 func (s *Stream) Context() context.Context { return s.ctx }
 
-// Skip fades out the title on air; false if none plays.
-func (s *Stream) Skip() bool {
-	skipped := false
+// Skip fades out the title on air. playback, unless nil, is the title the
+// caller means. It returns ErrNothing if none plays, ErrChanged if another one
+// does.
+func (s *Stream) Skip(playback *uuid.UUID) error {
+	err := ErrNothing // stays if the stream ends before
 	s.call(func() {
-		if s.cur == nil || s.stopping {
-			return
-		}
-		skipped = true
-		if s.fade.left == 0 {
-			s.fade = fade{left: skipFade, total: skipFade, after: fadeSkip}
+		switch {
+		case s.cur == nil || s.stopping:
+		case playback != nil && *playback != s.cur.info.PlaybackID:
+			err = ErrChanged
+		default:
+			err = nil
+			s.cur.skipped = true
+			if s.fade.left == 0 {
+				s.fade = fade{left: skipFade, total: skipFade, after: fadeSkip}
+			}
 		}
 	})
-	return skipped
+	return err
 }
 
-// Cut fades the title with this number out and goes on with the next one; false
-// if it is not on air any more.
-func (s *Stream) Cut(seq uint64) bool {
+// Cut fades this start of a title out and goes on with the next one; false if
+// it is not on air any more.
+func (s *Stream) Cut(playback uuid.UUID) bool {
 	cut := false
 	s.call(func() {
-		if s.stopping || s.cur == nil || s.cur.info.Seq != seq || s.fade.left != 0 {
+		if s.stopping || s.cur == nil || s.cur.info.PlaybackID != playback || s.fade.left != 0 {
 			return
 		}
 		cut = true
@@ -848,15 +875,39 @@ func (s *Stream) Cut(seq uint64) bool {
 	return cut
 }
 
-// OnAir puts a waiting or stalled DJ on air at once; false if there is none.
-func (s *Stream) OnAir() bool {
-	found := false
+// OnAir puts a waiting or stalled DJ on air at once. dj, unless nil, is the DJ
+// the caller means. It returns ErrNothing if none waits, ErrChanged if another
+// DJ holds the place.
+func (s *Stream) OnAir(dj *uuid.UUID) error {
+	err := ErrNothing
 	s.call(func() {
-		if s.slot == nil || s.slot.session == nil || s.slot.state == DJLive || s.stopping {
-			return
+		switch {
+		case s.slot == nil || s.stopping:
+		case dj != nil && *dj != s.slot.dj.ID:
+			err = ErrChanged
+		case s.slot.session != nil && s.slot.state != DJLive:
+			err = nil
+			s.takeover()
 		}
-		found = true
-		s.takeover()
 	})
-	return found
+	return err
+}
+
+// Disconnect removes the DJ, including a reserved place, and keeps that DJ out
+// for the given time. dj and state, unless nil, are whom the caller means; of
+// the state only counts whether the DJ still waits to go on air. It returns
+// ErrNothing without a DJ, ErrChanged if it is not the one meant.
+func (s *Stream) Disconnect(dj *uuid.UUID, state *DJState, block time.Duration) error {
+	err := ErrNothing
+	s.call(func() {
+		switch {
+		case s.slot == nil:
+		case dj != nil && *dj != s.slot.dj.ID,
+			state != nil && (*state == DJWaiting) != (s.slot.state == DJWaiting):
+			err = ErrChanged
+		case s.kickSlot(CodeBlocked, block):
+			err = nil
+		}
+	})
+	return err
 }

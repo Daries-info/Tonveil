@@ -475,17 +475,17 @@ func TestLoginRules(t *testing.T) {
 
 	// Disconnected by the API: kept out, unless the block is zero.
 	anna := dial(t, st, "anna", password, "pcm").mustBeOnAir()
-	if !h.engine.Disconnect(st.ID, time.Minute) {
-		t.Fatal("nothing to disconnect")
+	if err := h.engine.Disconnect(st.ID, nil, nil, time.Minute); err != nil {
+		t.Fatal(err)
 	}
 	anna.expectError(stream.CodeBlocked)
 	dial(t, st, "anna", password, "pcm").mustBeRefused(stream.CodeBlocked)
 	ben = dial(t, st, "ben", password, "pcm").mustBeOnAir()
-	h.engine.Disconnect(st.ID, 0)
+	h.engine.Disconnect(st.ID, nil, nil, 0)
 	ben.expectError(stream.CodeBlocked)
 	dial(t, st, "ben", password, "pcm").mustBeOnAir()
-	h.engine.Disconnect(st.ID, 0)
-	if h.engine.Disconnect(st.ID, 0) {
+	h.engine.Disconnect(st.ID, nil, nil, 0)
+	if h.engine.Disconnect(st.ID, nil, nil, 0) != stream.ErrNothing {
 		t.Error("there was nobody left")
 	}
 }

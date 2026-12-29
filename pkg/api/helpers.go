@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"reflect"
 	"strings"
 	"time"
@@ -19,6 +21,15 @@ import (
 func decode[T any](c echo.Context) (T, error) {
 	var v T
 	if err := json.NewDecoder(c.Request().Body).Decode(&v); err != nil {
+		return v, badRequest(i18n.ErrValidation)
+	}
+	return v, nil
+}
+
+// decodeOptional is decode for a body that may be left out.
+func decodeOptional[T any](c echo.Context) (T, error) {
+	var v T
+	if err := json.NewDecoder(c.Request().Body).Decode(&v); err != nil && !errors.Is(err, io.EOF) {
 		return v, badRequest(i18n.ErrValidation)
 	}
 	return v, nil

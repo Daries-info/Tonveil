@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -58,8 +57,6 @@ type Options struct {
 // Service is the AutoDJ of all streams; it implements stream.AutoDJ.
 type Service struct {
 	o Options
-	// seq numbers the opened titles.
-	seq atomic.Uint64
 
 	mu      sync.Mutex
 	feeders map[uuid.UUID]*feeder
@@ -125,7 +122,7 @@ func (s *Service) newFeeder(id uuid.UUID) *feeder {
 		wake:       make(chan struct{}, 1),
 		quit:       make(chan struct{}),
 		done:       make(chan struct{}),
-		metas:      map[uint64]*taken{},
+		metas:      map[uuid.UUID]*taken{},
 		failed:     map[file]time.Time{},
 		positions:  map[uuid.UUID]*storage.PlaylistPosition{},
 		ran:        map[uuid.UUID]bool{},
@@ -134,7 +131,7 @@ func (s *Service) newFeeder(id uuid.UUID) *feeder {
 		empty:      map[uuid.UUID]bool{},
 		random:     rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())),
 		now:        time.Now,
-		cutTitle:   func(uint64) bool { return false },
+		cutTitle:   func(uuid.UUID) bool { return false },
 	}
 }
 
@@ -217,7 +214,7 @@ type feeder struct {
 	last  *taken
 	takes int
 	// metas are the handed over titles that have not ended.
-	metas map[uint64]*taken
+	metas map[uuid.UUID]*taken
 	// djSeen says that a DJ was on air since the last title was taken.
 	djSeen bool
 
@@ -250,7 +247,7 @@ type feeder struct {
 	headSince    time.Time
 	headBase     uuid.UUID
 	rulesChanged bool
-	cutSeq       uint64
+	cutID        uuid.UUID
 
 	// failedWant is what nothing could be found for, at failedAt.
 	failedWant string
@@ -267,7 +264,7 @@ type feeder struct {
 
 	// now and cutTitle are replaced by tests.
 	now      func() time.Time
-	cutTitle func(seq uint64) bool
+	cutTitle func(playback uuid.UUID) bool
 }
 
 func (f *feeder) invalidate() {
@@ -294,7 +291,7 @@ func (f *feeder) Take(accept func(stream.TrackInfo) bool) stream.Track {
 	f.next, f.last = nil, p.meta
 	f.takes++
 	p.meta.takenAt, p.meta.afterDJ, f.djSeen = f.now(), f.djSeen, false
-	f.metas[p.meta.info.Seq] = p.meta
+	f.metas[p.meta.info.PlaybackID] = p.meta
 	select {
 	case f.wake <- struct{}{}:
 	default:
@@ -492,7 +489,7 @@ func (f *feeder) expectedStart(now time.Time, config storage.Stream, on *taken) 
 // waited long enough and its title can follow.
 func (f *feeder) cutWhenDue(config storage.Stream, now time.Time, on *taken, next *prepared) {
 	wait := config.MaxWaitSeconds
-	if wait == nil || next == nil || !config.AutoDJEnabled || !f.switching(on) || f.cutSeq == on.info.Seq ||
+	if wait == nil || next == nil || !config.AutoDJEnabled || !f.switching(on) || f.cutID == on.info.PlaybackID ||
 		now.Before(f.headSince.Add(time.Duration(*wait)*time.Second)) {
 		return
 	}
@@ -503,8 +500,8 @@ func (f *feeder) cutWhenDue(config storage.Stream, now time.Time, on *taken, nex
 	if info.InsertID == uuid.Nil && (info.ScheduleID != f.head.schedule || next.meta.list != f.head.playlist) {
 		return
 	}
-	if f.cutTitle(on.info.Seq) {
-		f.cutSeq = on.info.Seq
+	if f.cutTitle(on.info.PlaybackID) {
+		f.cutID = on.info.PlaybackID
 	}
 }
 
@@ -550,7 +547,7 @@ func (f *feeder) prepare(ctx context.Context, config storage.Stream) {
 	next, last, takes, djSeen := f.next, f.last, f.takes, f.djSeen
 	// The title handed over last, as long as it has not ended.
 	var on *taken
-	if last != nil && f.metas[last.info.Seq] != nil {
+	if last != nil && f.metas[last.info.PlaybackID] != nil {
 		on = last
 	}
 	f.mu.Unlock()
@@ -1014,7 +1011,7 @@ func (f *feeder) open(ctx context.Context, settings storage.Settings, m storage.
 		gain = gainFor(settings.LoudnessTargetLUFS, m.LoudnessLUFS, m.PeakDB)
 	}
 	info := stream.TrackInfo{
-		Seq: f.s.seq.Add(1), MediaID: m.ID, Artist: m.Artist, Title: m.Title,
+		PlaybackID: uuid.New(), MediaID: m.ID, Artist: m.Artist, Title: m.Title,
 		Duration: end - start, Offset: position - start,
 		Blend:  m.Type != storage.TypeJingle && m.Type != storage.TypeAd,
 		Source: meta.source, ScheduleID: meta.info.ScheduleID, InsertID: meta.info.InsertID,
@@ -1115,9 +1112,9 @@ func (f *feeder) record(ctx context.Context, e stream.Event) {
 	defer cancel()
 	store := f.s.o.Store
 	f.mu.Lock()
-	meta := f.metas[e.Track.Seq]
+	meta := f.metas[e.Track.PlaybackID]
 	if e.Kind == stream.TrackEnded {
-		delete(f.metas, e.Track.Seq)
+		delete(f.metas, e.Track.PlaybackID)
 	}
 	f.mu.Unlock()
 	var err error
@@ -1190,7 +1187,7 @@ func (f *feeder) started(ctx context.Context, e stream.Event, meta *taken) error
 	meta.started = e.At
 	defer f.account(ctx, meta)
 	data := map[string]any{
-		"media_id": e.Track.MediaID, "artist": e.Track.Artist, "title": e.Track.Title,
+		"playback_id": e.Track.PlaybackID, "media_id": e.Track.MediaID, "artist": e.Track.Artist, "title": e.Track.Title,
 		"duration_ms": e.Track.Duration.Milliseconds(), "source": meta.source,
 	}
 	if id := meta.info.ScheduleID; id != uuid.Nil {

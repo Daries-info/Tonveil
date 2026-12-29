@@ -141,7 +141,7 @@ Every operation can answer:
 
 After `auth_failure_limit` wrong keys within `auth_failure_window_seconds` an address is blocked for a while. Requests with a valid key from the database still go through, so one broken client does not lock out the others behind the same address.
 
-The other codes are listed with the operations: `conflict`, `duplicate`, `port_in_use`, `port_range_exhausted`, `last_admin_key`, `not_empty`, `read_only`, `location_unavailable`, `no_location`, `no_dj`, `not_waiting`, `not_playing` (409), `length_required` (411), `unsupported_format` (415), `unavailable`, `busy` (503), `no_space` (507).
+The other codes are listed with the operations: `conflict`, `duplicate`, `port_in_use`, `port_range_exhausted`, `last_admin_key`, `not_empty`, `read_only`, `location_unavailable`, `no_location`, `no_dj`, `not_waiting`, `not_playing`, `changed` (409), `length_required` (411), `unsupported_format` (415), `unavailable`, `busy` (503), `no_space` (507).
 
 ## All operations
 

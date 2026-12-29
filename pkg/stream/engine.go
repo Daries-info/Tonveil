@@ -390,28 +390,28 @@ func (e *Engine) Status(st storage.Stream) Status {
 	return status
 }
 
-// Skip fades out the title a stream plays; false if none plays.
-func (e *Engine) Skip(id uuid.UUID) bool {
-	s := e.running(id)
-	return s != nil && s.Skip()
-}
-
-// OnAir puts the waiting DJ of a stream on air at once.
-func (e *Engine) OnAir(id uuid.UUID) bool {
-	s := e.running(id)
-	return s != nil && s.OnAir()
-}
-
-// Disconnect removes the DJ of a stream, including a reserved place, and keeps
-// that DJ out for the given time. It reports whether there was one.
-func (e *Engine) Disconnect(id uuid.UUID, block time.Duration) bool {
-	s := e.running(id)
-	if s == nil {
-		return false
+// Skip is Stream.Skip for a running stream.
+func (e *Engine) Skip(id uuid.UUID, playback *uuid.UUID) error {
+	if s := e.running(id); s != nil {
+		return s.Skip(playback)
 	}
-	found := false
-	s.call(func() { found = s.kickSlot(CodeBlocked, block) })
-	return found
+	return ErrNothing
+}
+
+// OnAir is Stream.OnAir for a running stream.
+func (e *Engine) OnAir(id uuid.UUID, dj *uuid.UUID) error {
+	if s := e.running(id); s != nil {
+		return s.OnAir(dj)
+	}
+	return ErrNothing
+}
+
+// Disconnect is Stream.Disconnect for a running stream.
+func (e *Engine) Disconnect(id uuid.UUID, dj *uuid.UUID, state *DJState, block time.Duration) error {
+	if s := e.running(id); s != nil {
+		return s.Disconnect(dj, state, block)
+	}
+	return ErrNothing
 }
 
 func (e *Engine) block(stream, dj uuid.UUID, d time.Duration) {

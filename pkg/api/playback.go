@@ -78,7 +78,7 @@ func optionalID(id uuid.UUID) nullable.Nullable[uuid.UUID] {
 
 func toTrack(t stream.TrackInfo) *Track {
 	return &Track{
-		MediaId: t.MediaID, Artist: t.Artist, Title: t.Title, DurationMs: t.Duration.Milliseconds(),
+		PlaybackId: t.PlaybackID, MediaId: t.MediaID, Artist: t.Artist, Title: t.Title, DurationMs: t.Duration.Milliseconds(),
 		Source: TrackSource(t.Source), ScheduleId: optionalID(t.ScheduleID), InsertId: optionalID(t.InsertID),
 	}
 }
@@ -165,25 +165,23 @@ func (s *Server) RestartStream(c echo.Context, streamID StreamId) error {
 
 func (s *Server) DisconnectDj(c echo.Context, streamID StreamId) error {
 	ctx := c.Request().Context()
+	req, err := decodeOptional[DisconnectDjJSONRequestBody](c)
+	if err != nil {
+		return err
+	}
 	block := defaultBlock
-	if c.Request().ContentLength != 0 {
-		req, err := decode[DisconnectDjJSONRequestBody](c)
-		if err != nil {
-			return err
-		}
-		if req.BlockSeconds != nil {
-			block = time.Duration(*req.BlockSeconds) * time.Second
-		}
+	if req.BlockSeconds != nil {
+		block = time.Duration(*req.BlockSeconds) * time.Second
 	}
 	if _, err := s.store.GetStream(ctx, streamID); err != nil {
 		return err
 	}
-	if !s.runtime.Disconnect(streamID, block) {
-		return fail(http.StatusConflict, codeNoDJ, i18n.ErrNoDJ)
+	if err := s.runtime.Disconnect(streamID, req.DjId, (*stream.DJState)(req.DjState), block); err != nil {
+		return actionError(err, codeNoDJ, i18n.ErrNoDJ)
 	}
 	commit, cancel := committing(c)
 	defer cancel()
-	err := s.store.InTx(commit, func(q storage.Queries) error {
+	err = s.store.InTx(commit, func(q storage.Queries) error {
 		return audit(commit, q, c, "dj.disconnect", "stream", streamID.String(),
 			map[string]any{"block_seconds": int(block.Seconds())})
 	})

@@ -416,6 +416,7 @@ Answer `200`:
     "duration_ms": 95000,
     "insert_id": null,
     "media_id": "3bde58b9-6a8f-4727-b747-9128147aeee1",
+    "playback_id": "0b0c6f5e-93d4-4c0e-8a7e-1f7f0a9d3c52",
     "schedule_id": null,
     "source": "autodj",
     "title": "Low Tide"
@@ -429,6 +430,7 @@ Answer `200`:
     "duration_ms": 89500,
     "insert_id": null,
     "media_id": "358dade1-590a-494f-baf5-8831b07c6ac2",
+    "playback_id": "7d4c1f0e-2b6a-4a19-9f0c-5f8a3f0f2c11",
     "position_ms": 4980,
     "schedule_id": null,
     "source": "autodj",
@@ -466,6 +468,7 @@ Answer `200`:
     "duration_ms": 90000,
     "insert_id": null,
     "media_id": "50dd7064-483b-4839-89b1-3cb9345e08d1",
+    "playback_id": "c2a9e8b4-5d17-4f62-b3a0-8e41d6c7a905",
     "schedule_id": null,
     "source": "autodj",
     "title": "Daylight"
@@ -501,6 +504,11 @@ Disconnects the DJ of a stream, on air or waiting. The DJ cannot come back to th
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `block_seconds` | integer (0–86400, default 60) |  | How long this DJ is kept out, 60 if left out |
+| `dj_id` | uuid |  | DJ who is meant, `dj.id` of the status |
+| `dj_state` | `live`, `waiting`, `stalled`, `grace` |  | State the DJ had. Only counts whether the DJ waits: a waiting DJ who went on air meanwhile is not cut off, a live one who is now `stalled` or in `grace` is |
+
+Without `dj_id` and `dj_state` whoever holds the place is disconnected. Servers
+up to version 0.9.4 refuse the two fields with `validation_failed`.
 
 **Example**
 
@@ -516,6 +524,7 @@ Answer: `204` without a body.
 | --- | --- | --- |
 | 404 | `not_found` | No such stream, or a restricted key without access to it |
 | 409 | `no_dj` | No DJ is connected |
+| 409 | `changed` | Not the DJ of `dj_id`, or waiting where `dj_state` says on air or the other way round |
 
 ## Objects
 
@@ -567,6 +576,7 @@ Fields of the answers on this page.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
+| `playback_id` | uuid | This start of the title, for [skipTrack](program.md#skiptrack). The same title gets a new one each time |
 | `media_id` | uuid | Title of the library |
 | `artist` | string | Artist |
 | `title` | string | Title |
@@ -575,6 +585,10 @@ Fields of the answers on this page.
 | `source` | `autodj` \| `insert` | Chosen by the AutoDJ (`autodj`) or by an insert (`insert`) |
 | `schedule_id` | uuid or `null` | Schedule that chose the title |
 | `insert_id` | uuid or `null` | Insert that chose the title |
+
+A title that continues after a DJ lost the connection keeps its `playback_id`,
+one that continues after a restart gets a new one. The one of `next` may change
+until the title starts.
 
 ---
 

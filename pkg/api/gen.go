@@ -554,6 +554,30 @@ func (e GetHealth200JSONResponseBodyStatus) Valid() bool {
 	}
 }
 
+// Defines values for DisconnectDjJSONBodyDjState.
+const (
+	DisconnectDjJSONBodyDjStateGrace   DisconnectDjJSONBodyDjState = "grace"
+	DisconnectDjJSONBodyDjStateLive    DisconnectDjJSONBodyDjState = "live"
+	DisconnectDjJSONBodyDjStateStalled DisconnectDjJSONBodyDjState = "stalled"
+	DisconnectDjJSONBodyDjStateWaiting DisconnectDjJSONBodyDjState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the DisconnectDjJSONBodyDjState enum.
+func (e DisconnectDjJSONBodyDjState) Valid() bool {
+	switch e {
+	case DisconnectDjJSONBodyDjStateGrace:
+		return true
+	case DisconnectDjJSONBodyDjStateLive:
+		return true
+	case DisconnectDjJSONBodyDjStateStalled:
+		return true
+	case DisconnectDjJSONBodyDjStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetStatisticsParamsInterval.
 const (
 	Day   GetStatisticsParamsInterval = "day"
@@ -1670,6 +1694,9 @@ type Track struct {
 	InsertId nullable.Nullable[openapi_types.UUID] `json:"insert_id"`
 	MediaId  openapi_types.UUID                    `json:"media_id"`
 
+	// PlaybackId This start of the title; the same title gets a new one each time
+	PlaybackId openapi_types.UUID `json:"playback_id"`
+
 	// PositionMs Only for the running title
 	PositionMs *int64 `json:"position_ms,omitempty"`
 
@@ -1787,9 +1814,30 @@ type DeleteLocationParams struct {
 	RemoveMedia *bool `form:"remove_media,omitempty" json:"remove_media,omitempty"`
 }
 
+// SkipTrackJSONBody defines body for SkipTrack for application/json ContentType.
+type SkipTrackJSONBody struct {
+	// PlaybackId Title that is meant, as in the status; `409 changed` if another one plays
+	PlaybackId *openapi_types.UUID `json:"playback_id,omitempty"`
+}
+
 // DisconnectDjJSONBody defines body for DisconnectDj for application/json ContentType.
 type DisconnectDjJSONBody struct {
 	BlockSeconds *int `json:"block_seconds,omitempty"`
+
+	// DjId DJ who is meant; `409 changed` if another one holds the place
+	DjId *openapi_types.UUID `json:"dj_id,omitempty"`
+
+	// DjState State the DJ had. Only counts whether the DJ waits: `409 changed` if a waiting DJ went on air meanwhile.
+	DjState *DisconnectDjJSONBodyDjState `json:"dj_state,omitempty"`
+}
+
+// DisconnectDjJSONBodyDjState defines model for DisconnectDjJSONBody.DjState.
+type DisconnectDjJSONBodyDjState string
+
+// PutDjOnAirJSONBody defines body for PutDjOnAir for application/json ContentType.
+type PutDjOnAirJSONBody struct {
+	// DjId DJ who is meant; `409 changed` if another one holds the place
+	DjId *openapi_types.UUID `json:"dj_id,omitempty"`
 }
 
 // GetHistoryParams defines parameters for GetHistory.
@@ -1901,8 +1949,14 @@ type CreateStreamJSONRequestBody = StreamCreate
 // UpdateStreamJSONRequestBody defines body for UpdateStream for application/json ContentType.
 type UpdateStreamJSONRequestBody = StreamUpdate
 
+// SkipTrackJSONRequestBody defines body for SkipTrack for application/json ContentType.
+type SkipTrackJSONRequestBody SkipTrackJSONBody
+
 // DisconnectDjJSONRequestBody defines body for DisconnectDj for application/json ContentType.
 type DisconnectDjJSONRequestBody DisconnectDjJSONBody
+
+// PutDjOnAirJSONRequestBody defines body for PutDjOnAir for application/json ContentType.
+type PutDjOnAirJSONRequestBody PutDjOnAirJSONBody
 
 // CreateInsertJSONRequestBody defines body for CreateInsert for application/json ContentType.
 type CreateInsertJSONRequestBody = InsertCreate

@@ -8,11 +8,12 @@ import (
 
 // TrackInfo describes a title of the library.
 type TrackInfo struct {
-	// Seq tells the starts of titles apart; the same title may play twice.
-	Seq     uint64
-	MediaID uuid.UUID
-	Artist  string
-	Title   string
+	// PlaybackID tells the starts of titles apart; the same title may play
+	// twice. Clients name it to act on exactly this one.
+	PlaybackID uuid.UUID
+	MediaID    uuid.UUID
+	Artist     string
+	Title      string
 	// Display is what listeners see; empty means the name of the stream.
 	Display string
 	// Duration is the playing time after all cuts.
