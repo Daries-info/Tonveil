@@ -1166,13 +1166,16 @@ type Media struct {
 	OriginalName string                     `json:"original_name"`
 	Path         string                     `json:"path"`
 	PeakDb       nullable.Nullable[float64] `json:"peak_db"`
-	Size         int64                      `json:"size"`
-	StartCutMs   nullable.Nullable[int]     `json:"start_cut_ms"`
-	State        MediaState                 `json:"state"`
-	Title        string                     `json:"title"`
-	Type         MediaType                  `json:"type"`
-	UpdatedAt    time.Time                  `json:"updated_at"`
-	Year         nullable.Nullable[int]     `json:"year"`
+
+	// RotationLevel Level of the rotation plan today (UTC); only music follows it
+	RotationLevel RotationLevel          `json:"rotation_level"`
+	Size          int64                  `json:"size"`
+	StartCutMs    nullable.Nullable[int] `json:"start_cut_ms"`
+	State         MediaState             `json:"state"`
+	Title         string                 `json:"title"`
+	Type          MediaType              `json:"type"`
+	UpdatedAt     time.Time              `json:"updated_at"`
+	Year          nullable.Nullable[int] `json:"year"`
 }
 
 // MediaMissingFields defines model for Media.MissingFields.

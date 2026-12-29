@@ -2488,7 +2488,7 @@ components:
       type: object
       required: [id, location_id, path, size, type, state, title, artist, album, genre, year, duration_ms,
         start_cut_ms, end_cut_ms, audio_start_ms, audio_end_ms, loudness_lufs, peak_db, error, category_ids,
-        created_at, updated_at, original_name, missing_fields]
+        created_at, updated_at, original_name, missing_fields, rotation_level]
       properties:
         id: { type: string, format: uuid }
         location_id: { type: string, format: uuid }
@@ -2517,6 +2517,9 @@ components:
         category_ids:
           type: array
           items: { type: string, format: uuid }
+        rotation_level:
+          allOf: [{ $ref: "#/components/schemas/RotationLevel" }]
+          description: Level of the rotation plan today (UTC); only music follows it
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
 

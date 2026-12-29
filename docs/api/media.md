@@ -70,6 +70,7 @@ Answer `200`:
       "original_name": "North - Daylight.wav",
       "path": "50dd7064-483b-4839-89b1-3cb9345e08d1.wav",
       "peak_db": -11.199999809265137,
+      "rotation_level": "low",
       "size": 7938044,
       "start_cut_ms": null,
       "state": "ready",
@@ -96,6 +97,7 @@ Answer `200`:
       "original_name": "The Waves - Blue Hour.wav",
       "path": "358dade1-590a-494f-baf5-8831b07c6ac2.wav",
       "peak_db": -11.199999809265137,
+      "rotation_level": "low",
       "size": 7938044,
       "start_cut_ms": null,
       "state": "ready",
@@ -160,6 +162,7 @@ Answer `201`:
   "original_name": "Bakery - Spot.wav",
   "path": "2f07c0c2-67db-46d7-8e0b-2e54af5640b7.wav",
   "peak_db": null,
+  "rotation_level": "low",
   "size": 705644,
   "start_cut_ms": null,
   "state": "pending",
@@ -217,6 +220,7 @@ Answer `200`:
   "original_name": "The Waves - Blue Hour.wav",
   "path": "358dade1-590a-494f-baf5-8831b07c6ac2.wav",
   "peak_db": -11.199999809265137,
+  "rotation_level": "low",
   "size": 7938044,
   "start_cut_ms": null,
   "state": "ready",
@@ -282,6 +286,7 @@ Answer `200`:
   "original_name": "The Waves - Blue Hour.wav",
   "path": "358dade1-590a-494f-baf5-8831b07c6ac2.wav",
   "peak_db": -11.199999809265137,
+  "rotation_level": "low",
   "size": 7938044,
   "start_cut_ms": 500,
   "state": "ready",
@@ -345,6 +350,7 @@ Answer `200`:
   "original_name": "The Waves - Low Tide (remaster).wav",
   "path": "3bde58b9-6a8f-4727-b747-9128147aeee1~1.wav",
   "peak_db": -11.199999809265137,
+  "rotation_level": "low",
   "size": 8379044,
   "start_cut_ms": null,
   "state": "ready",
@@ -431,6 +437,7 @@ Answer `200`:
   "original_name": "Bakery - Spot.wav",
   "path": "2f07c0c2-67db-46d7-8e0b-2e54af5640b7.wav",
   "peak_db": -11.199999809265137,
+  "rotation_level": "low",
   "size": 705644,
   "start_cut_ms": null,
   "state": "ready",
@@ -453,6 +460,11 @@ Answer `200`:
 `GET /media/{mediaId}/rotation` · permission `media:read` (admin, manager, operator, viewer) · restricted keys: yes
 
 The level of today (UTC) and the coming days that are not `low`.
+
+Every title names the level of today as `rotation_level`, so a list needs no
+request per title. The AutoDJ takes the day in the time zone of the stream:
+around midnight it may already, or still, follow the plan of the neighbouring
+day. A level that changes with the day does not change `updated_at` of a title.
 
 **Example**
 
@@ -813,6 +825,7 @@ Fields of the answers on this page.
 | `audio_end_ms` | integer or `null` | Where sound ends |
 | `loudness_lufs` | number or `null` | Measured loudness, used to even out titles |
 | `peak_db` | number or `null` | Highest peak of the file |
+| `rotation_level` | `low` \| `medium` \| `high` | Level of the rotation plan today (UTC), `low` without one, see [getRotation](#getrotation). Only music follows it |
 | `error` | string | Why the analysis failed |
 | `category_ids` | array of uuid | Categories |
 | `created_at` | time | When it was created |

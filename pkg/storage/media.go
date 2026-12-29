@@ -72,8 +72,10 @@ type Media struct {
 	PeakDB       *float64    `json:"peak_db"`
 	Error        string      `json:"error"`
 	CategoryIDs  []uuid.UUID `json:"category_ids"`
-	CreatedAt    time.Time   `json:"-"`
-	UpdatedAt    time.Time   `json:"-"`
+	// RotationLevel is the level of the plan today (UTC). It is only read.
+	RotationLevel string    `json:"-"`
+	CreatedAt     time.Time `json:"-"`
+	UpdatedAt     time.Time `json:"-"`
 }
 
 // StateFor is the state of a title whose file is in place: pending until it
@@ -164,7 +166,11 @@ const selectMedia = `SELECT m.id, m.location_id, m.path, m.size, m.modified_at, 
 	m.title, m.artist, m.album, m.genre, m.year, m.audio_hash, m.original_name, m.format, m.duration_ms, m.start_cut_ms, m.end_cut_ms,
 	m.audio_start_ms, m.audio_end_ms, m.loudness_lufs, m.peak_db, m.error,
 	ARRAY(SELECT c.category_id FROM media_categories c WHERE c.media_id = m.id ORDER BY c.category_id),
-	m.created_at, m.updated_at
+	m.created_at, m.updated_at,
+	-- LIMIT: ranges never overlap, but every query of titles would fail if they did
+	coalesce((SELECT r.level FROM rotation_plan r WHERE r.media_id = m.id
+		AND (now() AT TIME ZONE 'UTC')::date BETWEEN r.from_day AND r.to_day
+		ORDER BY r.from_day DESC LIMIT 1), 'low')
 	FROM media m`
 
 func scanMedia(row pgx.Row) (Media, error) {
@@ -172,7 +178,7 @@ func scanMedia(row pgx.Row) (Media, error) {
 	err := row.Scan(&m.ID, &m.LocationID, &m.Path, &m.Size, &m.ModifiedAt, &m.Checksum, &m.Type, &m.State,
 		&m.Title, &m.Artist, &m.Album, &m.Genre, &m.Year, &m.AudioHash, &m.OriginalName, &m.Format, &m.DurationMS, &m.StartCutMS, &m.EndCutMS,
 		&m.AudioStartMS, &m.AudioEndMS, &m.LoudnessLUFS, &m.PeakDB, &m.Error, &m.CategoryIDs,
-		&m.CreatedAt, &m.UpdatedAt)
+		&m.CreatedAt, &m.UpdatedAt, &m.RotationLevel)
 	return m, mapError(err)
 }
 

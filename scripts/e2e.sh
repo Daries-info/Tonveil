@@ -381,6 +381,11 @@ types = {e["media_type"] for e in json.load(open(sys.argv[1]))["items"]}
 assert types == {"music", None}, types' "$body" || fail "history without jingles: $(cat "$body")"
 echo "ok   the history without the jingles"
 
+call GET "/media/${titles[0]}" 200
+expect rotation_level low
+call PUT "/media/${titles[0]}/rotation" 200 '{"segments":[{"days":2,"level":"high"}]}'
+call GET "/media/${titles[0]}" 200
+expect rotation_level high
 
 # Written once a minute.
 for _ in $(seq 1 90); do

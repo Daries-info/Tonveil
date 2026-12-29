@@ -311,6 +311,7 @@ func toMedia(m storage.Media) Media {
 		PeakDb:        nullableOf(m.PeakDB),
 		Error:         m.Error,
 		CategoryIds:   categories,
+		RotationLevel: RotationLevel(m.RotationLevel),
 		CreatedAt:     m.CreatedAt.UTC(),
 		UpdatedAt:     m.UpdatedAt.UTC(),
 	}

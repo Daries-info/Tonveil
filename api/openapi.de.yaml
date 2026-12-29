@@ -844,6 +844,8 @@
   de: Gemeinter Titel, wie im Status; `409 changed`, wenn ein anderer läuft
 - en: This start of the title; the same title gets a new one each time
   de: Dieser Start des Titels; derselbe Titel bekommt jedes Mal eine neue
+- en: Level of the rotation plan today (UTC); only music follows it
+  de: Stufe des Rotationsplans heute (UTC); nur Musik richtet sich danach
 - en: "Titles of the AutoDJ, inserts and DJ programs of a period."
   de: "Titel des AutoDJ, Einschübe und DJ-Sendungen eines Zeitraums."
 - en: "For older entries pass `before` with the `id` of the last one. Secrets are masked."
