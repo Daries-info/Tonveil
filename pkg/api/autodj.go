@@ -32,12 +32,17 @@ func actionError(err error, code string, key i18n.Key) error {
 }
 
 // recordAction writes the change log entry of an action that already happened.
-func (s *Server) recordAction(c echo.Context, action string, streamID uuid.UUID) error {
+// A failure is only logged: the caller must not take the action for failed.
+func (s *Server) recordAction(c echo.Context, action, resourceType, resourceID string, changes map[string]any) {
 	ctx, cancel := committing(c)
 	defer cancel()
-	return s.store.InTx(ctx, func(q storage.Queries) error {
-		return audit(ctx, q, c, action, "stream", streamID.String(), nil)
+	err := s.store.InTx(ctx, func(q storage.Queries) error {
+		return audit(ctx, q, c, action, resourceType, resourceID, changes)
 	})
+	if err != nil {
+		s.log.Error(s.lang.T(i18n.LogAuditFailed), "action", action, "resource_type", resourceType,
+			"resource_id", resourceID, "key", identityOf(c).Name, "changes", changes, "error", err)
+	}
 }
 
 func (s *Server) SkipTrack(c echo.Context, streamID StreamId) error {
@@ -51,9 +56,7 @@ func (s *Server) SkipTrack(c echo.Context, streamID StreamId) error {
 	if err := s.runtime.Skip(streamID, req.PlaybackId); err != nil {
 		return actionError(err, codeNotPlaying, i18n.ErrNotPlaying)
 	}
-	if err := s.recordAction(c, "autodj.skip", streamID); err != nil {
-		return err
-	}
+	s.recordAction(c, "autodj.skip", "stream", streamID.String(), nil)
 	return c.NoContent(http.StatusNoContent)
 }
 
@@ -68,9 +71,7 @@ func (s *Server) PutDjOnAir(c echo.Context, streamID StreamId) error {
 	if err := s.runtime.OnAir(streamID, req.DjId); err != nil {
 		return actionError(err, codeNotWaiting, i18n.ErrNotWaiting)
 	}
-	if err := s.recordAction(c, "dj.on_air", streamID); err != nil {
-		return err
-	}
+	s.recordAction(c, "dj.on_air", "stream", streamID.String(), nil)
 	return c.NoContent(http.StatusNoContent)
 }
 

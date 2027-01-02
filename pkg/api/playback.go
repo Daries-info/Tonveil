@@ -179,14 +179,7 @@ func (s *Server) DisconnectDj(c echo.Context, streamID StreamId) error {
 	if err := s.runtime.Disconnect(streamID, req.DjId, (*stream.DJState)(req.DjState), block); err != nil {
 		return actionError(err, codeNoDJ, i18n.ErrNoDJ)
 	}
-	commit, cancel := committing(c)
-	defer cancel()
-	err = s.store.InTx(commit, func(q storage.Queries) error {
-		return audit(commit, q, c, "dj.disconnect", "stream", streamID.String(),
-			map[string]any{"block_seconds": int(block.Seconds())})
-	})
-	if err != nil {
-		return err
-	}
+	s.recordAction(c, "dj.disconnect", "stream", streamID.String(),
+		map[string]any{"block_seconds": int(block.Seconds())})
 	return c.NoContent(http.StatusNoContent)
 }

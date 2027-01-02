@@ -115,11 +115,7 @@ func (s *Server) RunBackup(c echo.Context) error {
 	if err := s.backup.Run(ctx); err != nil {
 		return err
 	}
-	if err := s.store.InTx(ctx, func(q storage.Queries) error {
-		return audit(ctx, q, c, "backup.run", "backup", "", map[string]any{})
-	}); err != nil {
-		return err
-	}
+	s.recordAction(c, "backup.run", "backup", "", map[string]any{})
 	return c.NoContent(http.StatusAccepted)
 }
 

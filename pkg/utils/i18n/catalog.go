@@ -124,6 +124,7 @@ const (
 	LogCertificate   Key = "log.certificate"
 	LogRequest       Key = "log.request"
 	LogRequestFailed Key = "log.request_failed"
+	LogAuditFailed   Key = "log.audit_failed"
 	LogFailed        Key = "log.failed"
 	LogStreamStarted Key = "log.stream_started"
 	LogStreamStopped Key = "log.stream_stopped"
@@ -558,6 +559,7 @@ var catalog = map[Key]text{
 	LogCertificate:   {"Server certificate", "Zertifikat des Servers"},
 	LogRequest:       {"Request", "Anfrage"},
 	LogRequestFailed: {"Request failed", "Anfrage fehlgeschlagen"},
+	LogAuditFailed:   {"Action was carried out but not recorded in the change log", "Aktion wurde ausgeführt, aber nicht im Änderungsprotokoll erfasst"},
 	LogFailed:        {"Stopped with an error", "Mit Fehler beendet"},
 
 	CLIUsage: {
