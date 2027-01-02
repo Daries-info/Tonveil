@@ -305,10 +305,44 @@ func (s *Server) ReplacePlaylistItems(c echo.Context, playlistID PlaylistId) err
 	if err != nil {
 		return err
 	}
-	err = s.changeItems(c, playlistID, req.MediaIds, "playlist.replace",
-		func(ctx context.Context, q storage.Queries) error {
-			return q.ReplaceItems(ctx, playlistID, req.MediaIds)
-		})
+	if (req.MediaIds == nil) == (req.ItemIds == nil) {
+		return badRequest(i18n.ErrItemsOneOf)
+	}
+	if req.ItemIds != nil {
+		// The schema compares the texts, which may differ for one ID.
+		seen := map[uuid.UUID]bool{}
+		for _, id := range *req.ItemIds {
+			if seen[id] {
+				return invalidField("item_ids", "uniqueItems", i18n.ErrValidationField, "item_ids", "uniqueItems")
+			}
+			seen[id] = true
+		}
+	}
+	err = s.changePlaylist(c, playlistID, func(ctx context.Context, q storage.Queries, old storage.Playlist) error {
+		if old.Kind != storage.KindTracks {
+			return badRequest(i18n.ErrPlaylistKind)
+		}
+		// First, as the titles of an outdated list may be gone.
+		if req.UpdatedAt != nil && !req.UpdatedAt.Equal(old.UpdatedAt) {
+			return fail(http.StatusConflict, codeConflict, i18n.ErrPlaylistChanged)
+		}
+		details := map[string]any{}
+		if req.ItemIds != nil {
+			if err := q.ReorderItems(ctx, playlistID, *req.ItemIds); err != nil {
+				return err
+			}
+			details["item_ids"] = *req.ItemIds
+		} else {
+			if _, err := usableMedia(ctx, q, *req.MediaIds); err != nil {
+				return err
+			}
+			if err := q.ReplaceItems(ctx, playlistID, *req.MediaIds); err != nil {
+				return err
+			}
+			details["media_ids"] = *req.MediaIds
+		}
+		return audit(ctx, q, c, "playlist.replace", "playlist", playlistID.String(), details)
+	})
 	if err != nil {
 		return err
 	}

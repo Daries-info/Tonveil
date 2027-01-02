@@ -1344,7 +1344,12 @@ type PlaylistInsert struct {
 
 // PlaylistItems defines model for PlaylistItems.
 type PlaylistItems struct {
-	MediaIds []openapi_types.UUID `json:"media_ids"`
+	// ItemIds Every entry of the playlist once, in the new order
+	ItemIds  *[]openapi_types.UUID `json:"item_ids,omitempty"`
+	MediaIds *[]openapi_types.UUID `json:"media_ids,omitempty"`
+
+	// UpdatedAt `updated_at` of the playlist as last read; `409 conflict` if it has changed since
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 }
 
 // PlaylistKind defines model for PlaylistKind.

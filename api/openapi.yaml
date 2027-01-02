@@ -1197,6 +1197,7 @@ paths:
       operationId: replacePlaylistItems
       tags: [playlists]
       summary: Replace all entries
+      description: "Send `media_ids` for a new list of titles, or `item_ids` to only change the order of the entries."
       x-permission: playlists:write
       requestBody:
         required: true
@@ -2790,12 +2791,21 @@ components:
     PlaylistItems:
       type: object
       additionalProperties: false
-      required: [media_ids]
       properties:
         media_ids:
           type: array
           maxItems: 2000
           items: { type: string, format: uuid }
+        item_ids:
+          type: array
+          maxItems: 3000
+          uniqueItems: true
+          description: Every entry of the playlist once, in the new order
+          items: { type: string, format: uuid }
+        updated_at:
+          type: string
+          format: date-time
+          description: "`updated_at` of the playlist as last read; `409 conflict` if it has changed since"
 
     PlaylistInsert:
       type: object

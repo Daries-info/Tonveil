@@ -347,6 +347,74 @@ func TestSortedTitles(t *testing.T) {
 	s.must(400, "GET", "/media?order=up", admin, nil)
 }
 
+// Reordering keeps the entries and refuses an outdated state.
+func TestReorderPlaylist(t *testing.T) {
+	s := startServer(t)
+	admin := s.admin()
+	a, b := s.newTitle("A", "a"), s.newTitle("B", "b")
+	list, _ := s.newPlaylist(admin, "list", nil, a, b, a)
+	path := "/playlists/" + list
+	entries := func(r response) (ids []string, order string) {
+		for _, entry := range r.body["items"].([]any) {
+			e := entry.(map[string]any)
+			ids = append(ids, e["id"].(string))
+			order += e["media"].(map[string]any)["title"].(string)
+		}
+		return ids, order
+	}
+	read := s.must(200, "GET", path, admin, nil)
+	ids, _ := entries(read)
+	state := read.str("updated_at")
+	turned := []string{ids[2], ids[0], ids[1]}
+
+	r := s.must(200, "PUT", path+"/items", admin, map[string]any{"item_ids": turned, "updated_at": state})
+	if got, order := entries(r); !slices.Equal(got, turned) || order != "aab" {
+		t.Errorf("reorder: %s %v", order, got)
+	}
+	// The first state is outdated now.
+	for _, body := range []map[string]any{
+		{"item_ids": ids, "updated_at": state},
+		{"media_ids": []string{b}, "updated_at": state},
+		{"item_ids": ids[:2]},
+		{"item_ids": []string{ids[0], ids[1], uuid.NewString()}},
+		{"item_ids": append(slices.Clone(ids), uuid.NewString())},
+	} {
+		if r := s.do("PUT", path+"/items", admin, body); r.status != 409 || r.code() != codeConflict {
+			t.Errorf("%v: %d %s", body, r.status, r.raw)
+		}
+	}
+	for name, body := range map[string]map[string]any{
+		"both":         {"item_ids": ids, "media_ids": []string{a}},
+		"neither":      {"updated_at": state},
+		"twice":        {"item_ids": []string{ids[0], ids[0], ids[1]}},
+		"twice, upper": {"item_ids": []string{ids[0], strings.ToUpper(ids[0]), ids[1]}},
+	} {
+		if r := s.do("PUT", path+"/items", admin, body); r.status != 400 || r.code() != codeValidation {
+			t.Errorf("%s: %d %s", name, r.status, r.raw)
+		}
+	}
+	if got, _ := entries(s.must(200, "GET", path, admin, nil)); !slices.Equal(got, turned) {
+		t.Errorf("a refused change was stored: %v", got)
+	}
+	// A title in the bin is gone from the list, which an old list does not know.
+	state = s.must(200, "GET", path, admin, nil).str("updated_at")
+	s.must(204, "DELETE", "/media/"+b, admin, nil)
+	s.must(409, "PUT", path+"/items", admin, map[string]any{"item_ids": turned})
+	s.must(400, "PUT", path+"/items", admin, map[string]any{"media_ids": []string{a, b}, "updated_at": state})
+	rest, _ := entries(s.must(200, "GET", path, admin, nil))
+	s.must(200, "PUT", path+"/items", admin, map[string]any{"item_ids": []string{rest[1], rest[0]}})
+	s.must(200, "PUT", path+"/items", admin, map[string]any{"media_ids": []string{}})
+	s.must(200, "PUT", path+"/items", admin, map[string]any{"item_ids": []string{}})
+
+	// A restricted key reorders only playlists of its streams.
+	own, other := s.newStream(admin, "own").str("id"), s.newStream(admin, "other").str("id")
+	key, _ := s.newKey(admin, "manager", own)
+	mine, item := s.newPlaylist(admin, "mine", own, a)
+	s.must(200, "PUT", "/playlists/"+mine+"/items", key, map[string]any{"item_ids": []string{item}})
+	foreign, item := s.newPlaylist(admin, "foreign", other, a)
+	s.must(404, "PUT", "/playlists/"+foreign+"/items", key, map[string]any{"item_ids": []string{item}})
+}
+
 func TestMediaAndRotation(t *testing.T) {
 	s := startServer(t)
 	admin := s.admin()

@@ -289,13 +289,19 @@ Answer: `204` without a body.
 
 `PUT /playlists/{playlistId}/items` · permission `playlists:write` (admin, manager) · restricted keys: yes, only playlists of their streams
 
-Sets the whole list anew; also used to reorder it.
+Sets the whole list anew with `media_ids`, or only changes the order with `item_ids`. Send exactly one of the two.
+
+With `item_ids` the entries keep their `id`, and the AutoDJ continues after the entry it played last, at its new place. While a schedule without `repeat` is running, reordering can make titles of that run play twice or not at all. A list of more than 3000 entries cannot be reordered.
+
+With `updated_at` the change only happens if the playlist is still as read. Send the text back exactly as the server gave it: a JavaScript `Date` loses digits. Removing an entry and `updatePlaylist` change `updated_at` too, so read the playlist again after them. Removing a title from the library takes it out of playlists without changing `updated_at`: an old list of `item_ids` is then refused with `409`, and `media_ids` which still name that title with `400`.
 
 **Body** (JSON)
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `media_ids` | array of uuid | yes | Titles in their new order; a title may appear more than once |
+| `media_ids` | array of uuid |  | Titles in their new order; a title may appear more than once |
+| `item_ids` | array of uuid |  | `id` of every entry once, in the new order |
+| `updated_at` | time |  | `updated_at` of the playlist as last read |
 
 **Example**
 
@@ -388,8 +394,9 @@ Answer `200`:
 
 | Status | `code` | When |
 | --- | --- | --- |
-| 400 | `validation_failed` | A playlist of kind `categories`, or an unknown title |
-| 404 | `not_found` | No such entry |
+| 400 | `validation_failed` | A playlist of kind `categories`, an unknown title, both or none of `media_ids` and `item_ids`, or an entry named twice |
+| 404 | `not_found` | No such playlist |
+| 409 | `conflict` | `updated_at` is outdated, or `item_ids` does not name exactly the entries of the playlist |
 
 ## addPlaylistItems
 
