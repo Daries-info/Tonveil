@@ -895,7 +895,8 @@ func (s *Stream) OnAir(dj *uuid.UUID) error {
 
 // Disconnect removes the DJ, including a reserved place, and keeps that DJ out
 // for the given time. dj and state, unless nil, are whom the caller means; of
-// the state only counts whether the DJ still waits to go on air. It returns
+// the state counts whether the DJ waits to go on air, and whether one seen as
+// stalled or gone is on air again. It returns
 // ErrNothing without a DJ, ErrChanged if it is not the one meant.
 func (s *Stream) Disconnect(dj *uuid.UUID, state *DJState, block time.Duration) error {
 	err := ErrNothing
@@ -903,7 +904,8 @@ func (s *Stream) Disconnect(dj *uuid.UUID, state *DJState, block time.Duration) 
 		switch {
 		case s.slot == nil:
 		case dj != nil && *dj != s.slot.dj.ID,
-			state != nil && (*state == DJWaiting) != (s.slot.state == DJWaiting):
+			state != nil && (*state == DJWaiting) != (s.slot.state == DJWaiting),
+			state != nil && (*state == DJStalled || *state == DJGrace) && s.slot.state == DJLive:
 			err = ErrChanged
 		case s.kickSlot(CodeBlocked, block):
 			err = nil

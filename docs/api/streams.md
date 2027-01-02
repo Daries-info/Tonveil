@@ -505,7 +505,7 @@ Disconnects the DJ of a stream, on air or waiting. The DJ cannot come back to th
 | --- | --- | --- | --- |
 | `block_seconds` | integer (0–86400, default 60) |  | How long this DJ is kept out, 60 if left out |
 | `dj_id` | uuid |  | DJ who is meant, `dj.id` of the status |
-| `dj_state` | `live`, `waiting`, `stalled`, `grace` |  | State the DJ had. Only counts whether the DJ waits: a waiting DJ who went on air meanwhile is not cut off, a live one who is now `stalled` or in `grace` is |
+| `dj_state` | `live`, `waiting`, `stalled`, `grace` |  | State the DJ had. A waiting DJ who went on air meanwhile is not cut off, nor is one seen as `stalled` or `grace` who is `live` again. A `live` one who is now `stalled` or in `grace` is |
 
 Without `dj_id` and `dj_state` whoever holds the place is disconnected. Servers
 up to version 0.9.4 refuse the two fields with `validation_failed`.
@@ -524,7 +524,7 @@ Answer: `204` without a body.
 | --- | --- | --- |
 | 404 | `not_found` | No such stream, or a restricted key without access to it |
 | 409 | `no_dj` | No DJ is connected |
-| 409 | `changed` | Not the DJ of `dj_id`, or waiting where `dj_state` says on air or the other way round |
+| 409 | `changed` | Not the DJ of `dj_id`, waiting where `dj_state` says on air or the other way round, or `live` again after `stalled` or `grace` |
 
 ## Objects
 

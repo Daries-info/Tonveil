@@ -382,8 +382,9 @@ paths:
                   type: string
                   enum: [live, waiting, stalled, grace]
                   description: >
-                    State the DJ had. Only counts whether the DJ waits:
-                    `409 changed` if a waiting DJ went on air meanwhile.
+                    State the DJ had. `409 changed` if a waiting DJ went on air
+                    meanwhile, or if a DJ seen as `stalled` or `grace` is
+                    `live` again.
       responses:
         "204": { description: Disconnected }
         default: { $ref: "#/components/responses/Error" }

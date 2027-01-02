@@ -835,11 +835,13 @@
 - en: DJ who is meant; `409 changed` if another one holds the place
   de: Gemeinter DJ; `409 changed`, wenn ein anderer den Platz hält
 - en: >
-    State the DJ had. Only counts whether the DJ waits:
-    `409 changed` if a waiting DJ went on air meanwhile.
+    State the DJ had. `409 changed` if a waiting DJ went on air
+    meanwhile, or if a DJ seen as `stalled` or `grace` is
+    `live` again.
   de: >
-    Zustand, den der DJ hatte. Es zählt nur, ob der DJ wartet:
-    `409 changed`, wenn ein wartender DJ inzwischen auf Sendung ging.
+    Zustand, den der DJ hatte. `409 changed`, wenn ein wartender DJ
+    inzwischen auf Sendung ging oder ein als `stalled` oder `grace`
+    gesehener DJ wieder `live` ist.
 - en: Title that is meant, as in the status; `409 changed` if another one plays
   de: Gemeinter Titel, wie im Status; `409 changed`, wenn ein anderer läuft
 - en: This start of the title; the same title gets a new one each time
