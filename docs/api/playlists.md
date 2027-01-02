@@ -2,7 +2,7 @@
 
 A playlist is either a list of titles (`tracks`) or all titles of some categories (`categories`). It is shared by all streams or belongs to one.
 
-The **default playlist** holds the default category. It plays on every stream that has the AutoDJ on and no base playlist of its own, so new music is on air without further setup. It cannot be deleted.
+The **default playlist** holds the default category. It plays on every stream that has the AutoDJ on and no base playlist of its own, so new music is on air without further setup. A title uploaded with `category_ids` which leave out the default category is only part of it if it also holds one of those categories. It cannot be deleted.
 
 | Operation | Request | Permission | Purpose |
 | --- | --- | --- | --- |

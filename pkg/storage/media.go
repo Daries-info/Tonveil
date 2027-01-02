@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -190,8 +191,42 @@ type MediaFilter struct {
 	CategoryID *uuid.UUID
 	// NoArtist selects titles without an artist.
 	NoArtist bool
-	Limit    int
-	Offset   int
+	// Sort is one of the Sort constants; anything else sorts by artist.
+	Sort   string
+	Desc   bool
+	Limit  int
+	Offset int
+}
+
+// Orders of a title list.
+const (
+	SortArtist   = "artist"
+	SortTitle    = "title"
+	SortCreated  = "created_at"
+	SortDuration = "duration"
+)
+
+// mediaOrders are the sort keys of each order; the ID follows as the last one,
+// so that pages do not overlap.
+var mediaOrders = map[string][]string{
+	SortArtist:   {"lower(m.artist)", "lower(m.title)"},
+	SortTitle:    {"lower(m.title)", "lower(m.artist)"},
+	SortCreated:  {"m.created_at"},
+	SortDuration: {"m.duration_ms"},
+}
+
+func (f MediaFilter) orderBy() string {
+	keys, ok := mediaOrders[f.Sort]
+	if !ok {
+		keys = mediaOrders[SortArtist]
+	}
+	keys = append(slices.Clone(keys), "m.id")
+	if f.Desc {
+		for i := range keys {
+			keys[i] += " DESC"
+		}
+	}
+	return " ORDER BY " + strings.Join(keys, ", ")
 }
 
 // SearchMedia returns a page of titles and how many match. Without a state
@@ -229,7 +264,7 @@ func (q Queries) SearchMedia(ctx context.Context, f MediaFilter) ([]Media, int, 
 	}
 	args = append(args, f.Limit, f.Offset)
 	items, err := collect(ctx, q, scanMedia, selectMedia+condition+
-		" ORDER BY lower(m.artist), lower(m.title), m.id LIMIT $"+strconv.Itoa(len(args)-1)+
+		f.orderBy()+" LIMIT $"+strconv.Itoa(len(args)-1)+
 		" OFFSET $"+strconv.Itoa(len(args)), args...)
 	return items, total, err
 }

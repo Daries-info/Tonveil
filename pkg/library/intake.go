@@ -235,6 +235,8 @@ type entry struct {
 	original   string
 	mediaType  string
 	categories []uuid.UUID
+	// onlyCategories keeps new music out of the default category.
+	onlyCategories bool
 	// commit runs inside the transaction that stores the title.
 	commit func(ctx context.Context, q storage.Queries, m storage.Media) error
 }
@@ -321,8 +323,8 @@ func (l *Library) place(ctx context.Context, t target, s staged, e entry) (stora
 			if err := q.SetMediaCategories(commitCtx, stored.ID, e.categories); err != nil {
 				return err
 			}
-			// New music is always in the default category, too.
-			if m.Type == storage.TypeMusic {
+			// New music is in the default category, too.
+			if m.Type == storage.TypeMusic && !e.onlyCategories {
 				if err := q.AddToDefaultCategory(commitCtx, stored.ID); err != nil {
 					return err
 				}

@@ -115,6 +115,16 @@ func (q Queries) lock(ctx context.Context, id int64) error {
 	return err
 }
 
+// unknownReferences are the request fields behind the foreign keys a caller can
+// get wrong: an entry which was never there or has just been deleted.
+var unknownReferences = map[string]string{
+	"api_key_streams_stream_id_fkey":            "stream_ids",
+	"import_folder_categories_category_id_fkey": "category_ids",
+	"media_categories_category_id_fkey":         "category_ids",
+	"playlist_categories_category_id_fkey":      "category_ids",
+	"playlists_stream_id_fkey":                  "stream_id",
+}
+
 // mapError translates database errors into the errors of this package.
 func mapError(err error) error {
 	if err == nil {
@@ -130,7 +140,13 @@ func mapError(err error) error {
 			return i18n.NewError(ErrInvalid, i18n.ErrValidation)
 		case "23505":
 			return ErrConflict
-		case "23503", "23514":
+		case "23503":
+			if field, ok := unknownReferences[pgErr.ConstraintName]; ok {
+				return i18n.NewError(ErrInvalid, i18n.ErrUnknownReference, field).With(
+					map[string]any{"field": field, "rule": "unknown"})
+			}
+			fallthrough
+		case "23514":
 			return i18n.NewError(ErrInvalid, i18n.ErrInvalidConstraint, pgErr.ConstraintName)
 		}
 	}

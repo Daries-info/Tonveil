@@ -1,9 +1,11 @@
 package storage_test
 
 import (
+	"errors"
 	"os"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -28,6 +30,34 @@ func newStream(t *testing.T, store *storage.Store) storage.Stream {
 		t.Fatal(err)
 	}
 	return st
+}
+
+// A category deleted between the check and the assignment is not found; an
+// unknown title stays an invalid value.
+func TestAssignToMissingCategory(t *testing.T) {
+	store, _ := storagetest.New(t)
+	ctx := t.Context()
+	location, err := store.CreateLocation(ctx, storage.Location{ID: uuid.New(), Name: "a", Path: "a"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	title, err := store.InsertMedia(ctx, storage.Media{
+		LocationID: location.ID, Path: "a.mp3", ModifiedAt: time.Now(), Checksum: []byte("a"),
+		Type: storage.TypeMusic, State: storage.StateReady, Format: "mp3",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AddToCategory(ctx, uuid.New(), []uuid.UUID{title.ID}); !errors.Is(err, storage.ErrNotFound) {
+		t.Errorf("unknown category: %v", err)
+	}
+	category, err := store.CreateCategory(ctx, "Rock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AddToCategory(ctx, category.ID, []uuid.UUID{uuid.New()}); !errors.Is(err, storage.ErrInvalid) {
+		t.Errorf("unknown title: %v", err)
+	}
 }
 
 // A schedule and an insert hold their playlist, but not against the deletion of

@@ -1,7 +1,11 @@
 package api
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -240,6 +244,107 @@ func TestPlaylistRules(t *testing.T) {
 		t.Errorf("an unanalysed title waits after restoring: %s", r.raw)
 	}
 	s.must(409, "POST", "/media/"+a+"/restore", admin, nil)
+}
+
+// An unknown category or stream names the field, not the database.
+func TestUnknownReferences(t *testing.T) {
+	s, media := libraryServer(t)
+	admin := s.admin()
+	for _, dir := range []string{"in", "other"} {
+		if err := os.Mkdir(filepath.Join(media, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	playlist := "/playlists/" + s.must(201, "POST", "/playlists", admin,
+		map[string]any{"name": "list", "kind": "categories"}).str("id")
+	folder := "/import-folders/" + s.must(201, "POST", "/import-folders", admin,
+		map[string]any{"name": "in", "path": "in"}).str("id")
+	title := "/media/" + s.newTitle("A", "a")
+	unknown := []string{uuid.NewString()}
+
+	for _, c := range []struct {
+		method, path, field string
+		body                map[string]any
+	}{
+		{"POST", "/playlists", "category_ids", map[string]any{"name": "x", "kind": "categories", "category_ids": unknown}},
+		{"POST", "/playlists", "stream_id", map[string]any{"name": "x", "kind": "tracks", "stream_id": unknown[0]}},
+		{"PATCH", playlist, "category_ids", map[string]any{"category_ids": unknown}},
+		{"PATCH", playlist, "stream_id", map[string]any{"stream_id": unknown[0]}},
+		{"PATCH", title, "category_ids", map[string]any{"category_ids": unknown}},
+		{"POST", "/import-folders", "category_ids",
+			map[string]any{"name": "x", "path": "other", "category_ids": unknown}},
+		{"PATCH", folder, "category_ids", map[string]any{"category_ids": unknown}},
+		{"POST", "/keys", "stream_ids", map[string]any{"name": "x", "role": "viewer", "stream_ids": unknown}},
+	} {
+		r := s.do(c.method, c.path, admin, c.body)
+		failed, _ := r.body["error"].(map[string]any)
+		details, _ := failed["details"].(map[string]any)
+		message, _ := failed["message"].(string)
+		if r.status != 400 || r.code() != codeValidation || details["field"] != c.field ||
+			details["rule"] != "unknown" || strings.Contains(message, "fkey") {
+			t.Errorf("%s %s: %d %s", c.method, c.path, r.status, r.raw)
+		}
+	}
+}
+
+// Every order can be reversed and paged through without gaps.
+func TestSortedTitles(t *testing.T) {
+	s := startServer(t)
+	admin := s.admin()
+	ctx := t.Context()
+	location, err := s.store.CreateLocation(ctx, storage.Location{ID: uuid.New(), Name: "test", Path: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// In the order of their creation.
+	for _, m := range []storage.Media{
+		{Artist: "b", Title: "x", DurationMS: 3000},
+		{Artist: "a", Title: "z", DurationMS: 1000},
+		{Artist: "c", Title: "y", DurationMS: 1000},
+		{Artist: "a", Title: "w", DurationMS: 2000},
+	} {
+		m.LocationID, m.Path, m.Checksum = location.ID, m.Title+".mp3", []byte(m.Title)
+		m.ModifiedAt, m.Type, m.State, m.Format = time.Now(), storage.TypeMusic, storage.StateReady, "mp3"
+		if _, err := s.store.InsertMedia(ctx, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	titles := func(query string) (all string) {
+		for _, m := range s.must(200, "GET", "/media?"+query, admin, nil).items() {
+			all += m["title"].(string)
+		}
+		return all
+	}
+	reversed := func(text string) string {
+		r := []byte(text)
+		slices.Reverse(r)
+		return string(r)
+	}
+	for query, want := range map[string]string{
+		"": "wzxy", "sort=artist": "wzxy", "sort=title": "wxyz", "sort=created_at": "xzyw",
+		// The two of equal length come in the order of their IDs.
+		"sort=duration": "",
+	} {
+		asc := titles(query)
+		if want != "" && asc != want {
+			t.Errorf("%q: %s, want %s", query, asc, want)
+		}
+		if want == "" && asc != "zywx" && asc != "yzwx" {
+			t.Errorf("%q: %s", query, asc)
+		}
+		if desc := titles(query + "&order=desc"); desc != reversed(asc) {
+			t.Errorf("%q descending: %s after %s", query, desc, asc)
+		}
+		paged := ""
+		for offset := range 4 {
+			paged += titles(query + "&limit=1&offset=" + strconv.Itoa(offset))
+		}
+		if paged != asc {
+			t.Errorf("%q in pages: %s, want %s", query, paged, asc)
+		}
+	}
+	s.must(400, "GET", "/media?sort=size", admin, nil)
+	s.must(400, "GET", "/media?order=up", admin, nil)
 }
 
 func TestMediaAndRotation(t *testing.T) {

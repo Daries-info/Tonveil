@@ -29,6 +29,8 @@ The library. A title is one audio file with its data. New titles are analysed in
 
 Searches the library. `total` counts all matches; page through them with `limit` and `offset`.
 
+Titles are sorted by artist and then title; `sort=title` is the other way round. `sort=created_at&order=desc` lists the newest first. `sort=duration` uses `duration_ms`, which can be 0 for a title that was not analysed yet.
+
 **Query parameters**
 
 | Field | Type | Required | Meaning |
@@ -38,6 +40,8 @@ Searches the library. `total` counts all matches; page through them with `limit`
 | `state` | `pending` \| `ready` \| `needs_info` \| `failed` \| `missing` \| `removed` |  | Only this state; without it removed titles are left out |
 | `category_id` | uuid |  | Only titles of this category |
 | `without_artist` | boolean |  | Only titles without an artist |
+| `sort` | `artist` \| `title` \| `created_at` \| `duration` |  | What the titles are sorted by, `artist` if left out |
+| `order` | `asc` \| `desc` |  | Direction, `asc` if left out |
 | `limit` | integer (1–500, default 100) |  | Titles per page |
 | `offset` | integer (0–, default 0) |  | Titles to skip |
 
@@ -124,6 +128,9 @@ Rules:
 - `Content-Type` is `application/octet-stream` or `audio/…`, and `Content-Length` is required (`curl -T` sends it).
 - Files up to `max_upload_mb`.
 - The same audio is stored once: it is refused as `duplicate` even with other tags. `details.media_id` names the existing title. If the file of that title is gone, the upload restores it.
+- With `category_ids` the title goes into exactly these categories. Without it, new music goes into the default category. A restored title keeps its categories.
+- Music outside the default category plays through the default playlist only if that playlist also holds one of its categories. Otherwise it needs another playlist with the title or one of its categories.
+- Changing the type of a title to `music` later, without `category_ids`, adds the default category.
 
 **Query parameters**
 
@@ -132,6 +139,7 @@ Rules:
 | `filename` | string (max 255 chars) | yes | Name of the file with its extension |
 | `type` | `music` \| `jingle` \| `ad` \| `other` |  | Type of the title, `music` if left out |
 | `location_id` | uuid |  | Storage location; the one with the most free space if left out |
+| `category_ids` | up to 100 uuids, separated by commas |  | Categories of the title, instead of the default category |
 
 **Example**
 
@@ -177,7 +185,7 @@ Answer `201`:
 
 | Status | `code` | When |
 | --- | --- | --- |
-| 400 | `validation_failed` | `filename` is missing or the transfer broke off |
+| 400 | `validation_failed` | `filename` is missing, the transfer broke off, or `category_ids` is malformed or names an unknown category (`details.field`) |
 | 409 | `duplicate` | The library already has this audio |
 | 409 | `location_unavailable` | No storage location is reachable, or the given one is not |
 | 409 | `no_location` | No storage location is configured |
@@ -663,7 +671,7 @@ Answer `200`:
 
 `POST /categories` · permission `media:write` (admin, manager) · restricted keys: no
 
-Creates a category. Titles can be in several. New music goes into the default category by itself.
+Creates a category. Titles can be in several. New music goes into the default category by itself, unless an upload names other categories.
 
 **Body** (JSON)
 

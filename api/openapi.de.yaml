@@ -215,12 +215,18 @@
   de: Titel suchen
 - en: Without it removed titles are left out
   de: Ohne Angabe fehlen gelöschte Titel
+- en: "What the titles are sorted by. `duration` is `duration_ms`, which can be 0 before the analysis."
+  de: "Wonach die Titel sortiert werden. `duration` ist `duration_ms`, das vor der Analyse 0 sein kann."
+- en: Direction of the sorting
+  de: Richtung der Sortierung
 - en: One page of titles
   de: Eine Seite mit Titeln
 - en: Upload a title; the body is the file
   de: Titel hochladen; der Body ist die Datei
 - en: Name of the file with its extension
   de: Dateiname mit Endung
+- en: Categories of the title, separated by commas. New music then goes into these only, not into the default category.
+  de: Kategorien des Titels, durch Komma getrennt. Neue Musik kommt dann nur in diese, nicht in die Default-Kategorie.
 - en: Stored
   de: Gespeichert
 - en: Set the rotation plan of many titles
