@@ -816,6 +816,16 @@ paths:
         - { name: type, in: query, schema: { $ref: "#/components/schemas/MediaType" } }
         - { name: state, in: query, description: Without it removed titles are left out, schema: { $ref: "#/components/schemas/MediaState" } }
         - { name: category_id, in: query, schema: { type: string, format: uuid } }
+        - name: category_ids
+          in: query
+          description: Only titles which are in any of these categories, separated by commas.
+          style: form
+          explode: false
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 100
+            items: { type: string, format: uuid, pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }
         - { name: without_artist, in: query, description: Only titles without an artist, schema: { type: boolean } }
         - { name: sort, in: query, description: "What the titles are sorted by. `duration` is `duration_ms`, which can be 0 before the analysis.", schema: { type: string, enum: [artist, title, created_at, duration], default: artist } }
         - { name: order, in: query, description: Direction of the sorting, schema: { type: string, enum: [asc, desc], default: asc } }
@@ -2587,12 +2597,13 @@ components:
 
     MediaPage:
       type: object
-      required: [items, total]
+      required: [items, total, total_duration_ms]
       properties:
         items:
           type: array
           items: { $ref: "#/components/schemas/Media" }
         total: { type: integer, description: Matching titles over all pages }
+        total_duration_ms: { type: integer, format: int64, description: "`duration_ms` of all matching titles added up" }
 
     MediaUpdate:
       type: object
@@ -2723,9 +2734,14 @@ components:
       type: string
       enum: [tracks, categories]
 
+    PlayableState:
+      type: string
+      enum: [current, updating]
+      description: "`updating`: something changed and `playable_count` and `playable_duration_ms` are being computed again; ask again shortly. They may stay the same"
+
     Playlist:
       type: object
-      required: [id, name, stream_id, kind, shuffle, category_ids, item_count, is_default, created_at, updated_at]
+      required: [id, name, stream_id, kind, shuffle, category_ids, item_count, playable_count, playable_duration_ms, playable_state, is_default, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -2736,6 +2752,9 @@ components:
           type: array
           items: { type: string, format: uuid }
         item_count: { type: integer }
+        playable_count: { type: integer, nullable: true, description: "Ready titles the playlist can play; a title listed twice counts twice. `null` until computed for the first time" }
+        playable_duration_ms: { type: integer, format: int64, nullable: true, description: "`duration_ms` of these titles added up. `null` until computed for the first time" }
+        playable_state: { $ref: "#/components/schemas/PlayableState" }
         is_default: { type: boolean, description: Plays on streams without an own base playlist }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }

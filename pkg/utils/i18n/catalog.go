@@ -141,6 +141,7 @@ const (
 	LogMediaFailed   Key = "log.media_failed"
 	LogAutoDJFailed  Key = "log.autodj_failed"
 	LogReplacedLeft  Key = "log.replaced_left"
+	LogTotalsFailed  Key = "log.totals_failed"
 )
 
 // Command line and configuration
@@ -472,6 +473,8 @@ var catalog = map[Key]text{
 	LogMediaFailed:   {"title cannot be used", "Titel kann nicht verwendet werden"},
 	LogAutoDJFailed:  {"AutoDJ problem", "Problem im AutoDJ"},
 	LogReplacedLeft:  {"the replaced file could not be deleted", "die ersetzte Datei konnte nicht gelöscht werden"},
+	LogTotalsFailed: {"the number and length of playlists could not be computed",
+		"Anzahl und Länge der Playlists konnten nicht berechnet werden"},
 
 	DJAuthFailed:        {"Wrong user name or password", "Benutzername oder Passwort ist falsch"},
 	DJNotAllowed:        {"You are not allowed to send to this stream", "Du darfst auf diesem Stream nicht senden"},

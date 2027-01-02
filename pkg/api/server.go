@@ -129,6 +129,9 @@ type Options struct {
 	PortFree func(port int) bool
 	// Revalidate is how often open WebSockets are checked again.
 	Revalidate time.Duration
+	// TotalsPause is the least time between two rounds computing playlist
+	// values; default 1 s.
+	TotalsPause time.Duration
 	// Library manages the titles. Default: one that analyses nothing.
 	Library *library.Library
 	// AutoDJ defaults to none.
@@ -149,6 +152,9 @@ type Server struct {
 	portFree   func(int) bool
 	revalidate time.Duration
 	version    string
+
+	totalsPause time.Duration
+	totalsWake  chan struct{}
 
 	echo    *echo.Echo
 	policy  *auth.Policy
@@ -192,6 +198,9 @@ func New(ctx context.Context, o Options) (*Server, error) {
 		autodj:     o.AutoDJ,
 		geoip:      o.GeoIP,
 		backup:     o.Backup,
+
+		totalsPause: o.TotalsPause,
+		totalsWake:  make(chan struct{}, 1),
 	}
 	if s.hub == nil {
 		s.hub = utils.NewHub()
@@ -234,6 +243,9 @@ func New(ctx context.Context, o Options) (*Server, error) {
 	}
 	if s.revalidate <= 0 {
 		s.revalidate = 30 * time.Second
+	}
+	if s.totalsPause <= 0 {
+		s.totalsPause = time.Second
 	}
 	if o.Config.AdminKey != "" {
 		s.envKeyHash = auth.HashKey(o.Config.AdminKey)
@@ -334,6 +346,18 @@ func (s *Server) Serve(ctx context.Context, listener net.Listener) error {
 		// Handshake errors carry client addresses; only log them on debug.
 		ErrorLog: slog.NewLogLogger(s.log.Handler(), slog.LevelDebug),
 	}
+	// The store is closed after Serve, so wait for the background work.
+	background, stopBackground := context.WithCancel(ctx)
+	refreshed := make(chan struct{})
+	go func() {
+		defer close(refreshed)
+		s.refreshTotals(background)
+	}()
+	defer func() {
+		stopBackground()
+		<-refreshed
+	}()
+
 	failed := make(chan error, 1)
 	go func() { failed <- server.ServeTLS(listener, "", "") }()
 	s.log.Info(s.lang.T(i18n.LogStarted), "address", listener.Addr().String())

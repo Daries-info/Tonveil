@@ -189,6 +189,8 @@ type MediaFilter struct {
 	Type       string
 	State      string
 	CategoryID *uuid.UUID
+	// CategoryIDs selects titles which are in any of these.
+	CategoryIDs []uuid.UUID
 	// NoArtist selects titles without an artist.
 	NoArtist bool
 	// Sort is one of the Sort constants; anything else sorts by artist.
@@ -229,9 +231,15 @@ func (f MediaFilter) orderBy() string {
 	return " ORDER BY " + strings.Join(keys, ", ")
 }
 
-// SearchMedia returns a page of titles and how many match. Without a state
-// filter, removed titles are left out.
-func (q Queries) SearchMedia(ctx context.Context, f MediaFilter) ([]Media, int, error) {
+// MediaMatches is how many titles a filter selects and how long they run.
+type MediaMatches struct {
+	Count      int
+	DurationMS int64
+}
+
+// SearchMedia returns a page of titles and what all matches add up to. Without
+// a state filter, removed titles are left out.
+func (q Queries) SearchMedia(ctx context.Context, f MediaFilter) ([]Media, MediaMatches, error) {
 	where, args := []string{}, []any{}
 	add := func(condition string, value any) {
 		args = append(args, value)
@@ -248,6 +256,9 @@ func (q Queries) SearchMedia(ctx context.Context, f MediaFilter) ([]Media, int, 
 	if f.CategoryID != nil {
 		add("EXISTS (SELECT 1 FROM media_categories c WHERE c.media_id = m.id AND c.category_id = $)", *f.CategoryID)
 	}
+	if len(f.CategoryIDs) > 0 {
+		add("EXISTS (SELECT 1 FROM media_categories c WHERE c.media_id = m.id AND c.category_id = ANY($))", f.CategoryIDs)
+	}
 	if f.NoArtist {
 		where = append(where, "btrim(m.artist) = ''")
 	}
@@ -258,9 +269,10 @@ func (q Queries) SearchMedia(ctx context.Context, f MediaFilter) ([]Media, int, 
 	}
 	condition := " WHERE " + strings.Join(where, " AND ")
 
-	var total int
-	if err := q.db.QueryRow(ctx, "SELECT count(*) FROM media m"+condition, args...).Scan(&total); err != nil {
-		return nil, 0, mapError(err)
+	var total MediaMatches
+	if err := q.db.QueryRow(ctx, "SELECT count(*), coalesce(sum(m.duration_ms), 0) FROM media m"+condition,
+		args...).Scan(&total.Count, &total.DurationMS); err != nil {
+		return nil, MediaMatches{}, mapError(err)
 	}
 	args = append(args, f.Limit, f.Offset)
 	items, err := collect(ctx, q, scanMedia, selectMedia+condition+

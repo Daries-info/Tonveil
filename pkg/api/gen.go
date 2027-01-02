@@ -269,6 +269,24 @@ func (e MediaType) Valid() bool {
 	}
 }
 
+// Defines values for PlayableState.
+const (
+	Current  PlayableState = "current"
+	Updating PlayableState = "updating"
+)
+
+// Valid indicates whether the value is a known member of the PlayableState enum.
+func (e PlayableState) Valid() bool {
+	switch e {
+	case Current:
+		return true
+	case Updating:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PlaylistKind.
 const (
 	Categories PlaylistKind = "categories"
@@ -1255,6 +1273,9 @@ type MediaPage struct {
 
 	// Total Matching titles over all pages
 	Total int `json:"total"`
+
+	// TotalDurationMs `duration_ms` of all matching titles added up
+	TotalDurationMs int64 `json:"total_duration_ms"`
 }
 
 // MediaState defines model for MediaState.
@@ -1280,6 +1301,9 @@ type MediaUpdate struct {
 	Year       nullable.Nullable[int] `json:"year,omitempty"`
 }
 
+// PlayableState `updating`: something changed and `playable_count` and `playable_duration_ms` are being computed again; ask again shortly. They may stay the same
+type PlayableState string
+
 // Playlist defines model for Playlist.
 type Playlist struct {
 	CategoryIds []openapi_types.UUID `json:"category_ids"`
@@ -1291,7 +1315,16 @@ type Playlist struct {
 	ItemCount int          `json:"item_count"`
 	Kind      PlaylistKind `json:"kind"`
 	Name      string       `json:"name"`
-	Shuffle   bool         `json:"shuffle"`
+
+	// PlayableCount Ready titles the playlist can play; a title listed twice counts twice. `null` until computed for the first time
+	PlayableCount nullable.Nullable[int] `json:"playable_count"`
+
+	// PlayableDurationMs `duration_ms` of these titles added up. `null` until computed for the first time
+	PlayableDurationMs nullable.Nullable[int64] `json:"playable_duration_ms"`
+
+	// PlayableState `updating`: something changed and `playable_count` and `playable_duration_ms` are being computed again; ask again shortly. They may stay the same
+	PlayableState PlayableState `json:"playable_state"`
+	Shuffle       bool          `json:"shuffle"`
 
 	// StreamId null = shared by all streams
 	StreamId  nullable.Nullable[openapi_types.UUID] `json:"stream_id"`
@@ -1322,7 +1355,16 @@ type PlaylistDetail struct {
 	Items     []PlaylistEntry `json:"items"`
 	Kind      PlaylistKind    `json:"kind"`
 	Name      string          `json:"name"`
-	Shuffle   bool            `json:"shuffle"`
+
+	// PlayableCount Ready titles the playlist can play; a title listed twice counts twice. `null` until computed for the first time
+	PlayableCount nullable.Nullable[int] `json:"playable_count"`
+
+	// PlayableDurationMs `duration_ms` of these titles added up. `null` until computed for the first time
+	PlayableDurationMs nullable.Nullable[int64] `json:"playable_duration_ms"`
+
+	// PlayableState `updating`: something changed and `playable_count` and `playable_duration_ms` are being computed again; ask again shortly. They may stay the same
+	PlayableState PlayableState `json:"playable_state"`
+	Shuffle       bool          `json:"shuffle"`
 
 	// StreamId null = shared by all streams
 	StreamId  nullable.Nullable[openapi_types.UUID] `json:"stream_id"`
@@ -1853,6 +1895,9 @@ type ListMediaParams struct {
 	// State Without it removed titles are left out
 	State      *MediaState         `form:"state,omitempty" json:"state,omitempty"`
 	CategoryId *openapi_types.UUID `form:"category_id,omitempty" json:"category_id,omitempty"`
+
+	// CategoryIds Only titles which are in any of these categories, separated by commas.
+	CategoryIds *[]openapi_types.UUID `form:"category_ids,omitempty" json:"category_ids,omitempty"`
 
 	// WithoutArtist Only titles without an artist
 	WithoutArtist *bool `form:"without_artist,omitempty" json:"without_artist,omitempty"`
@@ -2744,6 +2789,13 @@ func (w *ServerInterfaceWrapper) ListMedia(ctx echo.Context) error {
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "category_id", ctx.QueryParams(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter category_id: %s", err))
+	}
+
+	// ------------- Optional query parameter "category_ids" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "category_ids", ctx.QueryParams(), &params.CategoryIds, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter category_ids: %s", err))
 	}
 
 	// ------------- Optional query parameter "without_artist" -------------

@@ -2,6 +2,13 @@
 
 A playlist is either a list of titles (`tracks`) or all titles of some categories (`categories`). It is shared by all streams or belongs to one.
 
+Every playlist has `playable_count` and `playable_duration_ms`: the `ready` titles it can play and their `duration_ms` added up, without cuts and crossfades. A list of titles counts every entry, a playlist of categories each title once.
+
+Both values are computed in the background, so a request never waits for them. `playable_state` says whether they are up to date:
+
+- `current`: nothing changed since they were computed.
+- `updating`: something changed and they are being computed again. The values from before are still told, `null` if there are none yet, as right after a playlist is created. Ask again shortly. The values may stay the same; while many titles are imported, the state can remain `updating` as they change.
+
 The **default playlist** holds the default category. It plays on every stream that has the AutoDJ on and no base playlist of its own, so new music is on air without further setup. A title uploaded with `category_ids` which leave out the default category is only part of it if it also holds one of those categories. It cannot be deleted.
 
 | Operation | Request | Permission | Purpose |
@@ -46,6 +53,9 @@ Answer `200`:
       "item_count": 0,
       "kind": "tracks",
       "name": "Daytime",
+      "playable_count": 0,
+      "playable_duration_ms": 0,
+      "playable_state": "current",
       "shuffle": false,
       "stream_id": null,
       "updated_at": "2026-12-26T10:08:22.446834Z"
@@ -58,6 +68,9 @@ Answer `200`:
       "item_count": 0,
       "kind": "categories",
       "name": "Default",
+      "playable_count": 2,
+      "playable_duration_ms": 185000,
+      "playable_state": "current",
       "shuffle": true,
       "stream_id": null,
       "updated_at": "2026-12-26T10:08:06.892196Z"
@@ -103,6 +116,9 @@ Answer `201`:
   "items": [],
   "kind": "tracks",
   "name": "Daytime",
+  "playable_count": null,
+  "playable_duration_ms": null,
+  "playable_state": "updating",
   "shuffle": false,
   "stream_id": null,
   "updated_at": "2026-12-26T10:08:22.446834Z"
@@ -203,6 +219,9 @@ Answer `200` (lists shortened):
   ],
   "kind": "tracks",
   "name": "Daytime mix",
+  "playable_count": 4,
+  "playable_duration_ms": 340000,
+  "playable_state": "current",
   "shuffle": false,
   "stream_id": null,
   "updated_at": "2026-12-26T10:08:22.479817Z"
@@ -250,6 +269,9 @@ Answer `200`:
   "items": [],
   "kind": "tracks",
   "name": "Daytime mix",
+  "playable_count": 0,
+  "playable_duration_ms": 0,
+  "playable_state": "current",
   "shuffle": false,
   "stream_id": null,
   "updated_at": "2026-12-26T10:08:22.457763Z"
@@ -384,6 +406,9 @@ Answer `200`:
   ],
   "kind": "tracks",
   "name": "Daytime mix",
+  "playable_count": 0,
+  "playable_duration_ms": 0,
+  "playable_state": "updating",
   "shuffle": false,
   "stream_id": null,
   "updated_at": "2026-12-26T10:08:22.471123Z"
@@ -492,6 +517,9 @@ Answer `200` (lists shortened):
   ],
   "kind": "tracks",
   "name": "Daytime mix",
+  "playable_count": 2,
+  "playable_duration_ms": 185000,
+  "playable_state": "updating",
   "shuffle": false,
   "stream_id": null,
   "updated_at": "2026-12-26T10:08:22.479817Z"
@@ -540,6 +568,9 @@ Fields of the answers on this page.
 | `shuffle` | boolean | Random order instead of the order of the list |
 | `category_ids` | array of uuid | Categories |
 | `item_count` | integer | Number of entries of a playlist of titles |
+| `playable_count` | integer or `null` | Ready titles it can play; a title listed twice counts twice |
+| `playable_duration_ms` | integer or `null` | `duration_ms` of these titles added up |
+| `playable_state` | `current` \| `updating` | Whether the two values above are up to date |
 | `is_default` | boolean | Plays on streams without an own base playlist |
 | `created_at` | time | When it was created |
 | `updated_at` | time | When it was last changed |
@@ -555,6 +586,9 @@ Fields of the answers on this page.
 | `shuffle` | boolean | Random order instead of the order of the list |
 | `category_ids` | array of uuid | Categories |
 | `item_count` | integer | Number of entries of a playlist of titles |
+| `playable_count` | integer or `null` | Ready titles it can play; a title listed twice counts twice |
+| `playable_duration_ms` | integer or `null` | `duration_ms` of these titles added up |
+| `playable_state` | `current` \| `updating` | Whether the two values above are up to date |
 | `is_default` | boolean | Plays on streams without an own base playlist |
 | `created_at` | time | When it was created |
 | `updated_at` | time | When it was last changed |
