@@ -124,6 +124,7 @@ const (
 	LogCertificate   Key = "log.certificate"
 	LogRequest       Key = "log.request"
 	LogRequestFailed Key = "log.request_failed"
+	LogAuditFailed   Key = "log.audit_failed"
 	LogFailed        Key = "log.failed"
 	LogStreamStarted Key = "log.stream_started"
 	LogStreamStopped Key = "log.stream_stopped"
@@ -481,7 +482,7 @@ var catalog = map[Key]text{
 	DJNoAudio:           {"No audio arrived for too long", "Zu lange kein Audio angekommen"},
 	ListenerFull:        {"Too many listeners, try again later", "Zu viele Hörer, bitte später erneut"},
 	ListenerNoEncoder:   {"This quality is not available at the moment", "Diese Qualität ist gerade nicht verfügbar"},
-	ListenerBadRequest:  {"This stream does not offer this format or bitrate (mp3, aac or opus with 128, 192, 256 or 320)", "Dieser Stream bietet dieses Format oder diese Bitrate nicht an (mp3, aac oder opus mit 128, 192, 256 oder 320)"},
+	ListenerBadRequest:  {"This stream does not offer this format or bitrate (mp3, aac or opus with 64, 96, 128, 192, 256 or 320)", "Dieser Stream bietet dieses Format oder diese Bitrate nicht an (mp3, aac oder opus mit 64, 96, 128, 192, 256 oder 320)"},
 	ListenerVariants:    {"Too many different qualities from your address", "Zu viele verschiedene Qualitäten von deiner Adresse"},
 	ErrStatisticsRange:  {"from must be before to", "from muss vor to liegen"},
 	ErrStatisticsSize:   {"Too many entries; choose a shorter span or a coarser interval", "Zu viele Einträge; wähle einen kürzeren Zeitraum oder ein gröberes Intervall"},
@@ -558,6 +559,7 @@ var catalog = map[Key]text{
 	LogCertificate:   {"Server certificate", "Zertifikat des Servers"},
 	LogRequest:       {"Request", "Anfrage"},
 	LogRequestFailed: {"Request failed", "Anfrage fehlgeschlagen"},
+	LogAuditFailed:   {"Action was carried out but not recorded in the change log", "Aktion wurde ausgeführt, aber nicht im Änderungsprotokoll erfasst"},
 	LogFailed:        {"Stopped with an error", "Mit Fehler beendet"},
 
 	CLIUsage: {

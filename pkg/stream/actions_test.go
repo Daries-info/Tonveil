@@ -82,6 +82,28 @@ func TestExpectedActions(t *testing.T) {
 		r.expect(DJNone, ProgramAutoDJ)
 	})
 
+	simulated("a DJ who is back is not cut off", t, func(t *testing.T) {
+		r := newRig(t)
+		session := r.login(anna)
+		r.run(2 * time.Second)
+		r.add(time.Minute, time.Minute)
+		grace := DJGrace
+		r.drop(session, false)
+		r.run(2 * time.Second)
+		r.expect(DJGrace, ProgramAutoDJ)
+		session = r.login(anna)
+		r.run(time.Second)
+		r.expect(DJStalled, ProgramAutoDJ)
+		answer(t, "on air again later", r.s.OnAir(nil), nil)
+		r.run(1100 * time.Millisecond)
+		r.expect(DJLive, ProgramDJ)
+		answer(t, "seen as stalled", r.s.Disconnect(&anna.ID, &stalled, 0), ErrChanged)
+		answer(t, "seen as gone", r.s.Disconnect(&anna.ID, &grace, 0), ErrChanged)
+		r.expect(DJLive, ProgramDJ)
+		delete(r.sending, session)
+		answer(t, "seen as live", r.s.Disconnect(&anna.ID, &live, 0), nil)
+	})
+
 	simulated("the stream is gone", t, func(t *testing.T) {
 		r := newRig(t)
 		r.add(time.Minute)
@@ -159,4 +181,24 @@ func TestSkipDuringATakeover(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A DJ who is connected again but not yet on air is still cut off.
+func TestDisconnectWhileComingBack(t *testing.T) {
+	grace := DJGrace
+	simulated("seen as gone, stalled now", t, func(t *testing.T) {
+		r := newRig(t)
+		session := r.login(anna)
+		r.run(2 * time.Second)
+		r.add(time.Minute, time.Minute)
+		r.drop(session, false)
+		r.run(2 * time.Second)
+		r.expect(DJGrace, ProgramAutoDJ)
+		session = r.login(anna)
+		r.run(time.Second)
+		r.expect(DJStalled, ProgramAutoDJ)
+		delete(r.sending, session)
+		answer(t, "disconnect", r.s.Disconnect(&anna.ID, &grace, 0), nil)
+		r.expect(DJNone, ProgramAutoDJ)
+	})
 }

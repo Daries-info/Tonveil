@@ -268,14 +268,7 @@ func (s *Server) CheckLocation(c echo.Context, locationID LocationId) error {
 	if err := s.library.Check(ctx, location); err != nil {
 		return err
 	}
-	commit, cancel := committing(c)
-	defer cancel()
-	err = s.store.InTx(commit, func(q storage.Queries) error {
-		return audit(commit, q, c, "location.check", "location", locationID.String(), nil)
-	})
-	if err != nil {
-		return err
-	}
+	s.recordAction(c, "location.check", "location", locationID.String(), nil)
 	return c.NoContent(http.StatusAccepted)
 }
 

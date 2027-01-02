@@ -176,6 +176,8 @@ The other codes are listed with the operations: `conflict`, `duplicate`, `port_i
 | [restartStream](streams.md#restartstream) | `POST /streams/{streamId}/restart` | `streams:control` | Restart a stream with its stored configuration |
 | [getStreamStatus](streams.md#getstreamstatus) | `GET /streams/{streamId}/status` | `streams:read` | What a stream is doing right now |
 | [disconnectDj](streams.md#disconnectdj) | `POST /streams/{streamId}/dj/disconnect` | `streams:control` | Disconnect the DJ or free a reserved place |
+| [listDjBlocks](streams.md#listdjblocks) | `GET /streams/{streamId}/dj/blocks` | `djs:read` | DJs who are kept out after a disconnect |
+| [liftDjBlock](streams.md#liftdjblock) | `DELETE /streams/{streamId}/dj/blocks/{djId}` | `streams:control` | Let a blocked DJ connect again |
 
 ### [DJs](djs.md)
 

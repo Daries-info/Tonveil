@@ -382,10 +382,43 @@ paths:
                   type: string
                   enum: [live, waiting, stalled, grace]
                   description: >
-                    State the DJ had. Only counts whether the DJ waits:
-                    `409 changed` if a waiting DJ went on air meanwhile.
+                    State the DJ had. `409 changed` if a waiting DJ went on air
+                    meanwhile, or if a DJ seen as `stalled` or `grace` is
+                    `live` again.
       responses:
         "204": { description: Disconnected }
+        default: { $ref: "#/components/responses/Error" }
+
+  /streams/{streamId}/dj/blocks:
+    parameters:
+      - $ref: "#/components/parameters/StreamId"
+    get:
+      operationId: listDjBlocks
+      tags: [streams]
+      summary: DJs who are kept out after a disconnect
+      description: Blocks are not stored; a restart of the server lifts them all.
+      x-permission: djs:read
+      x-stream-scoped: true
+      responses:
+        "200":
+          description: Running blocks, the next to end first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DjBlockList" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /streams/{streamId}/dj/blocks/{djId}:
+    parameters:
+      - $ref: "#/components/parameters/StreamId"
+      - $ref: "#/components/parameters/DjId"
+    delete:
+      operationId: liftDjBlock
+      tags: [streams]
+      summary: Let a blocked DJ connect again
+      x-permission: streams:control
+      x-stream-scoped: true
+      responses:
+        "204": { description: Block lifted }
         default: { $ref: "#/components/responses/Error" }
 
   /streams/{streamId}/djs:
@@ -2019,7 +2052,7 @@ components:
           type: array
           minItems: 1
           uniqueItems: true
-          items: { type: integer, enum: [128, 192, 256, 320] }
+          items: { type: integer, enum: [64, 96, 128, 192, 256, 320] }
           description: Bitrates listeners may choose. MP3 at the default bitrate is always offered
         opus_titles:
           type: boolean
@@ -2065,7 +2098,7 @@ components:
           type: array
           minItems: 1
           uniqueItems: true
-          items: { type: integer, enum: [128, 192, 256, 320] }
+          items: { type: integer, enum: [64, 96, 128, 192, 256, 320] }
           description: Bitrates listeners may choose. MP3 at the default bitrate is always offered
         opus_titles:
           type: boolean
@@ -2188,6 +2221,22 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/Dj" }
+
+    DjBlock:
+      type: object
+      required: [dj_id, display_name, until]
+      properties:
+        dj_id: { type: string, format: uuid }
+        display_name: { type: string }
+        until: { type: string, format: date-time, description: End of the block }
+
+    DjBlockList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/DjBlock" }
 
     DjCreate:
       type: object
@@ -2750,13 +2799,14 @@ components:
 
     Track:
       type: object
-      required: [playback_id, media_id, artist, title, duration_ms, source, schedule_id, insert_id]
+      required: [playback_id, media_id, media_type, artist, title, duration_ms, source, schedule_id, insert_id]
       properties:
         playback_id:
           type: string
           format: uuid
           description: This start of the title; the same title gets a new one each time
         media_id: { type: string, format: uuid }
+        media_type: { $ref: "#/components/schemas/MediaType" }
         artist: { type: string }
         title: { type: string }
         duration_ms: { type: integer, format: int64 }

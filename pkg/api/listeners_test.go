@@ -19,7 +19,7 @@ func TestListenerSettingsOfStreams(t *testing.T) {
 	offered := func(r response) string {
 		return fmt.Sprint(r.body["listener_formats"], r.body["listener_bitrates"], r.body["opus_titles"])
 	}
-	if got := offered(stream); got != "[mp3 aac opus] [128 192 256 320] false" {
+	if got := offered(stream); got != "[mp3 aac opus] [64 96 128 192 256 320] false" {
 		t.Errorf("defaults: %s", got)
 	}
 	path := "/streams/" + stream.str("id")
@@ -34,14 +34,15 @@ func TestListenerSettingsOfStreams(t *testing.T) {
 		t.Errorf("after another change: %s", got)
 	}
 	created := s.must(201, "POST", "/streams", admin, map[string]any{"name": "three", "listener_formats": []string{"opus"}})
-	if got := offered(created); got != "[opus] [128 192 256 320] false" {
+	if got := offered(created); got != "[opus] [64 96 128 192 256 320] false" {
 		t.Errorf("created: %s", got)
 	}
 	for _, body := range []map[string]any{
 		{"listener_formats": []string{}},
 		{"listener_formats": []string{"flac"}},
 		{"listener_formats": []string{"mp3", "mp3"}},
-		{"listener_bitrates": []int{64}},
+		{"listener_bitrates": []int{32}},
+		{"default_bitrate": 96},
 	} {
 		s.must(400, "PATCH", path, admin, body)
 	}

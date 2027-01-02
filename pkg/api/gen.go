@@ -362,6 +362,8 @@ const (
 	StreamCreateListenerBitratesN192 StreamCreateListenerBitrates = 192
 	StreamCreateListenerBitratesN256 StreamCreateListenerBitrates = 256
 	StreamCreateListenerBitratesN320 StreamCreateListenerBitrates = 320
+	StreamCreateListenerBitratesN64  StreamCreateListenerBitrates = 64
+	StreamCreateListenerBitratesN96  StreamCreateListenerBitrates = 96
 )
 
 // Valid indicates whether the value is a known member of the StreamCreateListenerBitrates enum.
@@ -374,6 +376,10 @@ func (e StreamCreateListenerBitrates) Valid() bool {
 	case StreamCreateListenerBitratesN256:
 		return true
 	case StreamCreateListenerBitratesN320:
+		return true
+	case StreamCreateListenerBitratesN64:
+		return true
+	case StreamCreateListenerBitratesN96:
 		return true
 	default:
 		return false
@@ -482,6 +488,8 @@ const (
 	StreamUpdateListenerBitratesN192 StreamUpdateListenerBitrates = 192
 	StreamUpdateListenerBitratesN256 StreamUpdateListenerBitrates = 256
 	StreamUpdateListenerBitratesN320 StreamUpdateListenerBitrates = 320
+	StreamUpdateListenerBitratesN64  StreamUpdateListenerBitrates = 64
+	StreamUpdateListenerBitratesN96  StreamUpdateListenerBitrates = 96
 )
 
 // Valid indicates whether the value is a known member of the StreamUpdateListenerBitrates enum.
@@ -494,6 +502,10 @@ func (e StreamUpdateListenerBitrates) Valid() bool {
 	case StreamUpdateListenerBitratesN256:
 		return true
 	case StreamUpdateListenerBitratesN320:
+		return true
+	case StreamUpdateListenerBitratesN64:
+		return true
+	case StreamUpdateListenerBitratesN96:
 		return true
 	default:
 		return false
@@ -867,6 +879,20 @@ type Dj struct {
 	StreamIds []openapi_types.UUID `json:"stream_ids"`
 	UpdatedAt time.Time            `json:"updated_at"`
 	Username  string               `json:"username"`
+}
+
+// DjBlock defines model for DjBlock.
+type DjBlock struct {
+	DisplayName string             `json:"display_name"`
+	DjId        openapi_types.UUID `json:"dj_id"`
+
+	// Until End of the block
+	Until time.Time `json:"until"`
+}
+
+// DjBlockList defines model for DjBlockList.
+type DjBlockList struct {
+	Items []DjBlock `json:"items"`
 }
 
 // DjCreate defines model for DjCreate.
@@ -1694,8 +1720,9 @@ type Track struct {
 	DurationMs int64  `json:"duration_ms"`
 
 	// InsertId Insert that chose the title
-	InsertId nullable.Nullable[openapi_types.UUID] `json:"insert_id"`
-	MediaId  openapi_types.UUID                    `json:"media_id"`
+	InsertId  nullable.Nullable[openapi_types.UUID] `json:"insert_id"`
+	MediaId   openapi_types.UUID                    `json:"media_id"`
+	MediaType MediaType                             `json:"media_type"`
 
 	// PlaybackId This start of the title; the same title gets a new one each time
 	PlaybackId openapi_types.UUID `json:"playback_id"`
@@ -1830,7 +1857,7 @@ type DisconnectDjJSONBody struct {
 	// DjId DJ who is meant; `409 changed` if another one holds the place
 	DjId *openapi_types.UUID `json:"dj_id,omitempty"`
 
-	// DjState State the DJ had. Only counts whether the DJ waits: `409 changed` if a waiting DJ went on air meanwhile.
+	// DjState State the DJ had. `409 changed` if a waiting DJ went on air meanwhile, or if a DJ seen as `stalled` or `grace` is `live` again.
 	DjState *DisconnectDjJSONBodyDjState `json:"dj_state,omitempty"`
 }
 
@@ -2173,6 +2200,12 @@ type ServerInterface interface {
 	// SkipTrack Fade out the running title and play the next
 	// (POST /streams/{streamId}/autodj/skip)
 	SkipTrack(ctx echo.Context, streamId StreamId) error
+	// ListDjBlocks DJs who are kept out after a disconnect
+	// (GET /streams/{streamId}/dj/blocks)
+	ListDjBlocks(ctx echo.Context, streamId StreamId) error
+	// LiftDjBlock Let a blocked DJ connect again
+	// (DELETE /streams/{streamId}/dj/blocks/{djId})
+	LiftDjBlock(ctx echo.Context, streamId StreamId, djId DjId) error
 	// DisconnectDj Disconnect the DJ or free a reserved place
 	// (POST /streams/{streamId}/dj/disconnect)
 	DisconnectDj(ctx echo.Context, streamId StreamId) error
@@ -3187,6 +3220,46 @@ func (w *ServerInterfaceWrapper) SkipTrack(ctx echo.Context) error {
 	return err
 }
 
+// ListDjBlocks converts echo context to params.
+func (w *ServerInterfaceWrapper) ListDjBlocks(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ListDjBlocks(ctx, streamId)
+	return err
+}
+
+// LiftDjBlock converts echo context to params.
+func (w *ServerInterfaceWrapper) LiftDjBlock(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "streamId" -------------
+	var streamId StreamId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "streamId", ctx.Param("streamId"), &streamId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter streamId: %s", err))
+	}
+
+	// ------------- Path parameter "djId" -------------
+	var djId DjId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "djId", ctx.Param("djId"), &djId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter djId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.LiftDjBlock(ctx, streamId, djId)
+	return err
+}
+
 // DisconnectDj converts echo context to params.
 func (w *ServerInterfaceWrapper) DisconnectDj(ctx echo.Context) error {
 	var err error
@@ -3681,6 +3754,8 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	router.POST(options.BaseURL+"/streams/:streamId/restart", wrapper.RestartStream, options.OperationMiddlewares["restartStream"]...)
 	router.GET(options.BaseURL+"/streams/:streamId/status", wrapper.GetStreamStatus, options.OperationMiddlewares["getStreamStatus"]...)
 	router.POST(options.BaseURL+"/streams/:streamId/dj/disconnect", wrapper.DisconnectDj, options.OperationMiddlewares["disconnectDj"]...)
+	router.GET(options.BaseURL+"/streams/:streamId/dj/blocks", wrapper.ListDjBlocks, options.OperationMiddlewares["listDjBlocks"]...)
+	router.DELETE(options.BaseURL+"/streams/:streamId/dj/blocks/:djId", wrapper.LiftDjBlock, options.OperationMiddlewares["liftDjBlock"]...)
 	router.GET(options.BaseURL+"/streams/:streamId/djs", wrapper.ListStreamDjs, options.OperationMiddlewares["listStreamDjs"]...)
 	router.DELETE(options.BaseURL+"/streams/:streamId/djs/:djId", wrapper.RevokeStreamDj, options.OperationMiddlewares["revokeStreamDj"]...)
 	router.PUT(options.BaseURL+"/streams/:streamId/djs/:djId", wrapper.GrantStreamDj, options.OperationMiddlewares["grantStreamDj"]...)

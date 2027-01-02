@@ -173,13 +173,6 @@ func (s *Server) DeleteImportFolder(c echo.Context, folderID FolderId) error {
 
 func (s *Server) RunImport(c echo.Context) error {
 	s.library.RunImport()
-	commit, cancel := committing(c)
-	defer cancel()
-	err := s.store.InTx(commit, func(q storage.Queries) error {
-		return audit(commit, q, c, "import_folder.run", "import_folder", "", nil)
-	})
-	if err != nil {
-		return err
-	}
+	s.recordAction(c, "import_folder.run", "import_folder", "", nil)
 	return c.NoContent(http.StatusAccepted)
 }

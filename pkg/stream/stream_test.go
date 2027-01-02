@@ -801,7 +801,7 @@ func TestListeners(t *testing.T) {
 		t.Errorf("HTTPS at 320k: %d bytes", len(secure.bytes()))
 	}
 
-	for _, query := range []string{"?bitrate=64", "?format=flac", "?bitrate=abc"} {
+	for _, query := range []string{"?bitrate=32", "?format=flac", "?bitrate=abc"} {
 		if l := listen(t, "http", st, query); l.resp.StatusCode != 400 {
 			t.Errorf("%s: %d", query, l.resp.StatusCode)
 		}

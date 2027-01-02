@@ -22,6 +22,8 @@ type TrackInfo struct {
 	Offset time.Duration
 	// Blend says that the title may be crossfaded; jingles and ads are not.
 	Blend bool
+	// MediaType is the type of the title in the library.
+	MediaType string
 	// Source is "autodj" or "insert"; ScheduleID and InsertID say which rule
 	// chose the title, uuid.Nil for none.
 	Source     string
