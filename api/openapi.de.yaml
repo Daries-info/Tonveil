@@ -219,6 +219,16 @@
   de: "Wonach die Titel sortiert werden. `duration` ist `duration_ms`, das vor der Analyse 0 sein kann."
 - en: Direction of the sorting
   de: Richtung der Sortierung
+- en: Only titles which are in any of these categories, separated by commas.
+  de: Nur Titel, die in einer dieser Kategorien sind, durch Komma getrennt.
+- en: "`duration_ms` of all matching titles added up"
+  de: "`duration_ms` aller passenden Titel zusammengezählt"
+- en: "Ready titles the playlist can play; a title listed twice counts twice. `null` until computed for the first time"
+  de: "Bereite Titel, die die Playlist spielen kann; ein doppelt eingetragener Titel zählt doppelt. `null`, bis erstmals berechnet"
+- en: "`updating`: something changed and `playable_count` and `playable_duration_ms` are being computed again; ask again shortly. They may stay the same"
+  de: "`updating`: Etwas hat sich geändert, `playable_count` und `playable_duration_ms` werden neu berechnet; kurz später erneut abfragen. Die Werte können gleich bleiben"
+- en: "`duration_ms` of these titles added up. `null` until computed for the first time"
+  de: "`duration_ms` dieser Titel zusammengezählt. `null`, bis erstmals berechnet"
 - en: One page of titles
   de: Eine Seite mit Titeln
 - en: Upload a title; the body is the file
@@ -277,6 +287,12 @@
   de: Playlist ändern
 - en: Delete a playlist; the default playlist cannot be deleted
   de: Playlist löschen; die Standard-Playlist kann nicht gelöscht werden
+- en: "Send `media_ids` for a new list of titles, or `item_ids` to only change the order of the entries."
+  de: "`media_ids` für eine neue Titelliste senden oder `item_ids`, um nur die Reihenfolge der Einträge zu ändern."
+- en: Every entry of the playlist once, in the new order
+  de: Jeder Eintrag der Playlist einmal, in der neuen Reihenfolge
+- en: "`updated_at` of the playlist as last read; `409 conflict` if it has changed since"
+  de: "`updated_at` der Playlist wie zuletzt gelesen; `409 conflict`, falls sie sich seither geändert hat"
 - en: Replace all entries
   de: Alle Einträge ersetzen
 - en: Insert titles

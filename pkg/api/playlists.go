@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
+	"github.com/oapi-codegen/nullable"
 
 	"github.com/Daries-info/Tonveil/pkg/api/auth"
 	"github.com/Daries-info/Tonveil/pkg/storage"
@@ -27,12 +28,12 @@ func playlistAccess(id auth.Identity, streamID *uuid.UUID, write bool) error {
 	return nil
 }
 
-func toPlaylist(p storage.Playlist) Playlist {
+func toPlaylist(p storage.Playlist, total storage.PlaylistTotal) Playlist {
 	categories := p.CategoryIDs
 	if categories == nil {
 		categories = []uuid.UUID{}
 	}
-	return Playlist{
+	playlist := Playlist{
 		Id:          p.ID,
 		Name:        p.Name,
 		StreamId:    nullableOf(p.StreamID),
@@ -43,7 +44,19 @@ func toPlaylist(p storage.Playlist) Playlist {
 		IsDefault:   p.IsDefault,
 		CreatedAt:   p.CreatedAt.UTC(),
 		UpdatedAt:   p.UpdatedAt.UTC(),
+
+		PlayableCount:      nullable.NewNullNullable[int](),
+		PlayableDurationMs: nullable.NewNullNullable[int64](),
+		PlayableState:      Updating,
 	}
+	if total.Computed {
+		playlist.PlayableCount = nullable.NewNullableWithValue(total.Count)
+		playlist.PlayableDurationMs = nullable.NewNullableWithValue(total.DurationMS)
+	}
+	if total.Current {
+		playlist.PlayableState = Current
+	}
+	return playlist
 }
 
 func (s *Server) answerPlaylist(c echo.Context, status int, id uuid.UUID) error {
@@ -67,10 +80,15 @@ func (s *Server) answerPlaylist(c echo.Context, status int, id uuid.UUID) error 
 	if err != nil {
 		return err
 	}
-	base := toPlaylist(p)
+	totals, err := s.playlistTotals(ctx, []uuid.UUID{id})
+	if err != nil {
+		return err
+	}
+	base := toPlaylist(p, totals[id])
 	detail := PlaylistDetail{
 		Id: base.Id, Name: base.Name, StreamId: base.StreamId, Kind: base.Kind, Shuffle: base.Shuffle,
 		CategoryIds: base.CategoryIds, ItemCount: base.ItemCount, IsDefault: base.IsDefault, CreatedAt: base.CreatedAt, UpdatedAt: base.UpdatedAt,
+		PlayableCount: base.PlayableCount, PlayableDurationMs: base.PlayableDurationMs, PlayableState: base.PlayableState,
 		Items: make([]PlaylistEntry, 0, len(items)),
 	}
 	for _, item := range items {
@@ -90,9 +108,17 @@ func (s *Server) ListPlaylists(c echo.Context, params ListPlaylistsParams) error
 	if err != nil {
 		return err
 	}
+	ids := make([]uuid.UUID, len(playlists))
+	for i, p := range playlists {
+		ids[i] = p.ID
+	}
+	totals, err := s.playlistTotals(c.Request().Context(), ids)
+	if err != nil {
+		return err
+	}
 	items := make([]Playlist, 0, len(playlists))
 	for _, p := range playlists {
-		items = append(items, toPlaylist(p))
+		items = append(items, toPlaylist(p, totals[p.ID]))
 	}
 	return c.JSON(http.StatusOK, map[string]any{"items": items})
 }
@@ -305,10 +331,44 @@ func (s *Server) ReplacePlaylistItems(c echo.Context, playlistID PlaylistId) err
 	if err != nil {
 		return err
 	}
-	err = s.changeItems(c, playlistID, req.MediaIds, "playlist.replace",
-		func(ctx context.Context, q storage.Queries) error {
-			return q.ReplaceItems(ctx, playlistID, req.MediaIds)
-		})
+	if (req.MediaIds == nil) == (req.ItemIds == nil) {
+		return badRequest(i18n.ErrItemsOneOf)
+	}
+	if req.ItemIds != nil {
+		// The schema compares the texts, which may differ for one ID.
+		seen := map[uuid.UUID]bool{}
+		for _, id := range *req.ItemIds {
+			if seen[id] {
+				return invalidField("item_ids", "uniqueItems", i18n.ErrValidationField, "item_ids", "uniqueItems")
+			}
+			seen[id] = true
+		}
+	}
+	err = s.changePlaylist(c, playlistID, func(ctx context.Context, q storage.Queries, old storage.Playlist) error {
+		if old.Kind != storage.KindTracks {
+			return badRequest(i18n.ErrPlaylistKind)
+		}
+		// First, as the titles of an outdated list may be gone.
+		if req.UpdatedAt != nil && !req.UpdatedAt.Equal(old.UpdatedAt) {
+			return fail(http.StatusConflict, codeConflict, i18n.ErrPlaylistChanged)
+		}
+		details := map[string]any{}
+		if req.ItemIds != nil {
+			if err := q.ReorderItems(ctx, playlistID, *req.ItemIds); err != nil {
+				return err
+			}
+			details["item_ids"] = *req.ItemIds
+		} else {
+			if _, err := usableMedia(ctx, q, *req.MediaIds); err != nil {
+				return err
+			}
+			if err := q.ReplaceItems(ctx, playlistID, *req.MediaIds); err != nil {
+				return err
+			}
+			details["media_ids"] = *req.MediaIds
+		}
+		return audit(ctx, q, c, "playlist.replace", "playlist", playlistID.String(), details)
+	})
 	if err != nil {
 		return err
 	}

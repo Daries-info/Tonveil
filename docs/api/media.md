@@ -27,7 +27,7 @@ The library. A title is one audio file with its data. New titles are analysed in
 
 `GET /media` · permission `media:read` (admin, manager, operator, viewer) · restricted keys: yes
 
-Searches the library. `total` counts all matches; page through them with `limit` and `offset`.
+Searches the library. `total` counts all matches and `total_duration_ms` adds up their `duration_ms`, without cuts and crossfades; page through them with `limit` and `offset`. For the running time of some categories, ask with `category_ids`, `state=ready` and `limit=1`.
 
 Titles are sorted by artist and then title; `sort=title` is the other way round. `sort=created_at&order=desc` lists the newest first. `sort=duration` uses `duration_ms`, which can be 0 for a title that was not analysed yet.
 
@@ -39,6 +39,7 @@ Titles are sorted by artist and then title; `sort=title` is the other way round.
 | `type` | `music` \| `jingle` \| `ad` \| `other` |  | Only this type |
 | `state` | `pending` \| `ready` \| `needs_info` \| `failed` \| `missing` \| `removed` |  | Only this state; without it removed titles are left out |
 | `category_id` | uuid |  | Only titles of this category |
+| `category_ids` | up to 100 uuids, separated by commas |  | Only titles in any of these categories, each once |
 | `without_artist` | boolean |  | Only titles without an artist |
 | `sort` | `artist` \| `title` \| `created_at` \| `duration` |  | What the titles are sorted by, `artist` if left out |
 | `order` | `asc` \| `desc` |  | Direction, `asc` if left out |
@@ -111,7 +112,8 @@ Answer `200`:
       "year": null
     }
   ],
-  "total": 3
+  "total": 3,
+  "total_duration_ms": 193000
 }
 ```
 

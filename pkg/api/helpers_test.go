@@ -89,6 +89,8 @@ func startOn(t *testing.T, store *storage.Store, cfg utils.Config, change ...fun
 		Logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 		PortFree:   func(int) bool { return true },
 		Revalidate: 200 * time.Millisecond,
+
+		TotalsPause: 20 * time.Millisecond,
 	}
 	for _, c := range change {
 		c(&options)

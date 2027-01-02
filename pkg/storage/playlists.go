@@ -6,6 +6,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/Daries-info/Tonveil/pkg/utils/i18n"
 )
 
 // Playlist kinds.
@@ -175,6 +177,41 @@ func (q Queries) ReplaceItems(ctx context.Context, playlist uuid.UUID, media []u
 		return mapError(err)
 	}
 	return q.InsertItems(ctx, playlist, media, -1)
+}
+
+// ReorderItems puts the entries into the order of ids, which must name each of
+// them once, else ErrConflict. The entries keep their IDs. Must run in a
+// transaction with the playlist locked.
+func (q Queries) ReorderItems(ctx context.Context, playlist uuid.UUID, ids []uuid.UUID) error {
+	items, err := q.PlaylistItems(ctx, playlist)
+	if err != nil {
+		return err
+	}
+	changed := i18n.NewError(ErrConflict, i18n.ErrPlaylistChanged)
+	if len(ids) != len(items) {
+		return changed
+	}
+	current := make(map[uuid.UUID]int, len(items))
+	for _, item := range items {
+		current[item.ID] = item.Position
+	}
+	batch := &pgx.Batch{}
+	for position, id := range ids {
+		old, ok := current[id]
+		if !ok {
+			return changed
+		}
+		delete(current, id)
+		if old != position {
+			batch.Queue("UPDATE playlist_items SET position = $2 WHERE id = $1", id, position)
+		}
+	}
+	if batch.Len() > 0 {
+		if err := q.db.SendBatch(ctx, batch).Close(); err != nil {
+			return mapError(err)
+		}
+	}
+	return q.touchPlaylist(ctx, playlist)
 }
 
 // DeleteItem removes one entry.

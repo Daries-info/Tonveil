@@ -1,6 +1,8 @@
 package api
 
 import (
+	"context"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,6 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Daries-info/Tonveil/pkg/storage"
 )
@@ -345,6 +348,205 @@ func TestSortedTitles(t *testing.T) {
 	}
 	s.must(400, "GET", "/media?sort=size", admin, nil)
 	s.must(400, "GET", "/media?order=up", admin, nil)
+}
+
+// Reordering keeps the entries and refuses an outdated state.
+func TestReorderPlaylist(t *testing.T) {
+	s := startServer(t)
+	admin := s.admin()
+	a, b := s.newTitle("A", "a"), s.newTitle("B", "b")
+	list, _ := s.newPlaylist(admin, "list", nil, a, b, a)
+	path := "/playlists/" + list
+	entries := func(r response) (ids []string, order string) {
+		for _, entry := range r.body["items"].([]any) {
+			e := entry.(map[string]any)
+			ids = append(ids, e["id"].(string))
+			order += e["media"].(map[string]any)["title"].(string)
+		}
+		return ids, order
+	}
+	read := s.must(200, "GET", path, admin, nil)
+	ids, _ := entries(read)
+	state := read.str("updated_at")
+	turned := []string{ids[2], ids[0], ids[1]}
+
+	r := s.must(200, "PUT", path+"/items", admin, map[string]any{"item_ids": turned, "updated_at": state})
+	if got, order := entries(r); !slices.Equal(got, turned) || order != "aab" {
+		t.Errorf("reorder: %s %v", order, got)
+	}
+	// The first state is outdated now.
+	for _, body := range []map[string]any{
+		{"item_ids": ids, "updated_at": state},
+		{"media_ids": []string{b}, "updated_at": state},
+		{"item_ids": ids[:2]},
+		{"item_ids": []string{ids[0], ids[1], uuid.NewString()}},
+		{"item_ids": append(slices.Clone(ids), uuid.NewString())},
+	} {
+		if r := s.do("PUT", path+"/items", admin, body); r.status != 409 || r.code() != codeConflict {
+			t.Errorf("%v: %d %s", body, r.status, r.raw)
+		}
+	}
+	for name, body := range map[string]map[string]any{
+		"both":         {"item_ids": ids, "media_ids": []string{a}},
+		"neither":      {"updated_at": state},
+		"twice":        {"item_ids": []string{ids[0], ids[0], ids[1]}},
+		"twice, upper": {"item_ids": []string{ids[0], strings.ToUpper(ids[0]), ids[1]}},
+	} {
+		if r := s.do("PUT", path+"/items", admin, body); r.status != 400 || r.code() != codeValidation {
+			t.Errorf("%s: %d %s", name, r.status, r.raw)
+		}
+	}
+	if got, _ := entries(s.must(200, "GET", path, admin, nil)); !slices.Equal(got, turned) {
+		t.Errorf("a refused change was stored: %v", got)
+	}
+	// A title in the bin is gone from the list, which an old list does not know.
+	state = s.must(200, "GET", path, admin, nil).str("updated_at")
+	s.must(204, "DELETE", "/media/"+b, admin, nil)
+	s.must(409, "PUT", path+"/items", admin, map[string]any{"item_ids": turned})
+	s.must(400, "PUT", path+"/items", admin, map[string]any{"media_ids": []string{a, b}, "updated_at": state})
+	rest, _ := entries(s.must(200, "GET", path, admin, nil))
+	s.must(200, "PUT", path+"/items", admin, map[string]any{"item_ids": []string{rest[1], rest[0]}})
+	s.must(200, "PUT", path+"/items", admin, map[string]any{"media_ids": []string{}})
+	s.must(200, "PUT", path+"/items", admin, map[string]any{"item_ids": []string{}})
+
+	// A restricted key reorders only playlists of its streams.
+	own, other := s.newStream(admin, "own").str("id"), s.newStream(admin, "other").str("id")
+	key, _ := s.newKey(admin, "manager", own)
+	mine, item := s.newPlaylist(admin, "mine", own, a)
+	s.must(200, "PUT", "/playlists/"+mine+"/items", key, map[string]any{"item_ids": []string{item}})
+	foreign, item := s.newPlaylist(admin, "foreign", other, a)
+	s.must(404, "PUT", "/playlists/"+foreign+"/items", key, map[string]any{"item_ids": []string{item}})
+}
+
+// Playlists and title lists say how much there is to play.
+func TestPlayableTotals(t *testing.T) {
+	s := startServer(t)
+	admin := s.admin()
+	a, b := s.newTitle("A", "a"), s.newTitle("B", "zulu") // 200 seconds each
+	rock := s.must(201, "POST", "/categories", admin, map[string]any{"name": "Rock"}).str("id")
+	pop := s.must(201, "POST", "/categories", admin, map[string]any{"name": "Pop"}).str("id")
+	empty := s.must(201, "POST", "/categories", admin, map[string]any{"name": "Empty"}).str("id")
+	s.must(200, "POST", "/categories/"+rock+"/media", admin, map[string]any{"add": []string{a, b}})
+	s.must(200, "POST", "/categories/"+pop+"/media", admin, map[string]any{"add": []string{a}})
+
+	totals := func(r response, count, ms int) {
+		t.Helper()
+		if r.num("playable_count") != count || r.num("playable_duration_ms") != ms {
+			t.Errorf("%d and %d wanted: %s", count, ms, r.raw)
+		}
+	}
+	list, _ := s.newPlaylist(admin, "list", nil, a, b, a)
+	totals(s.computed(admin, "/playlists/"+list), 3, 600_000)
+	cats := s.must(201, "POST", "/playlists", admin,
+		map[string]any{"name": "cats", "kind": "categories", "category_ids": []string{rock, pop}})
+	totals(s.computed(admin, "/playlists/"+cats.str("id")), 2, 400_000)
+	none := s.must(201, "POST", "/playlists", admin, map[string]any{"name": "none", "kind": "tracks"})
+	totals(s.computed(admin, "/playlists/"+none.str("id")), 0, 0)
+	listed := named(s.computed(admin, "/playlists"), "cats")
+	if listed["playable_count"] != 2.0 || listed["playable_duration_ms"] != 400_000.0 {
+		t.Errorf("list: %v", listed)
+	}
+
+	for query, want := range map[string][2]int{
+		"":                                 {2, 400_000},
+		"category_ids=" + rock + "," + pop: {2, 400_000},
+		"category_ids=" + pop:              {1, 200_000},
+		"category_ids=" + empty + "," + uuid.NewString():       {0, 0},
+		"category_ids=" + pop + "&category_id=" + rock:         {1, 200_000},
+		"category_ids=" + rock + "&state=ready&q=zulu&limit=1": {1, 200_000},
+		"category_ids=" + rock + "&state=pending":              {0, 0},
+		"category_ids=" + rock + "&limit=1":                    {2, 400_000},
+	} {
+		r := s.must(200, "GET", "/media?"+query, admin, nil)
+		if r.num("total") != want[0] || r.num("total_duration_ms") != want[1] {
+			t.Errorf("%q: %s", query, r.raw)
+		}
+	}
+	s.must(400, "GET", "/media?category_ids=rock", admin, nil)
+}
+
+// computed reads until the playlists in the answer are current.
+func (s *testServer) computed(key, path string) response {
+	s.t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		r := s.must(200, "GET", path, key, nil)
+		playlists := r.items()
+		if r.body["playable_state"] != nil {
+			playlists = []map[string]any{r.body}
+		}
+		if !slices.ContainsFunc(playlists, func(p map[string]any) bool { return p["playable_state"] != "current" }) {
+			return r
+		}
+		if time.Now().After(deadline) {
+			s.t.Fatalf("not computed: %s", r.raw)
+		}
+	}
+}
+
+// Reading never waits for playlist values, and stopping never waits for the
+// one computing them.
+func TestPlayableTotalsInBackground(t *testing.T) {
+	s := startServer(t)
+	admin := s.admin()
+	a, b := s.newTitle("A", "a"), s.newTitle("B", "b") // 200 seconds each
+	list, _ := s.newPlaylist(admin, "list", nil, a)
+	s.computed(admin, "/playlists")
+
+	// While another connection holds the lock nothing gets computed.
+	db, err := pgx.Connect(t.Context(), s.cfg.DSN())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close(context.Background()) })
+	lock := func(function string) {
+		t.Helper()
+		// storage.lockTotals
+		if _, err := db.Exec(t.Context(), "SELECT "+function+"($1)", int64(0x746f6e7665696c03)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	values := func(p map[string]any, count any, state string) {
+		t.Helper()
+		if p["playable_count"] != count || p["playable_state"] != state {
+			t.Errorf("%v and %s wanted: %v", count, state, p)
+		}
+	}
+	lock("pg_advisory_lock")
+	s.must(200, "POST", "/playlists/"+list+"/items", admin, map[string]any{"media_ids": []string{b}})
+	values(s.must(200, "GET", "/playlists/"+list, admin, nil).body, 1.0, "updating")
+	values(named(s.must(200, "GET", "/playlists", admin, nil), "list"), 1.0, "updating")
+	added := s.must(201, "POST", "/playlists", admin, map[string]any{"name": "new", "kind": "tracks"})
+	values(added.body, nil, "updating")
+	if v, ok := added.body["playable_duration_ms"]; !ok || v != nil {
+		t.Errorf("new playlist: %s", added.raw)
+	}
+	lock("pg_advisory_unlock")
+	values(s.computed(admin, "/playlists/"+list).body, 2.0, "current")
+	values(s.computed(admin, "/playlists/"+added.str("id")).body, 0.0, "current")
+
+	// A listener which fails ends Serve, and so does stopping, although the
+	// values are being waited for.
+	lock("pg_advisory_lock")
+	closed, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = closed.Close()
+	failed := make(chan error, 1)
+	go func() { failed <- s.srv.Serve(context.Background(), closed) }()
+	select {
+	case err := <-failed:
+		if err == nil {
+			t.Error("no error of the closed listener")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Serve did not return")
+	}
+	s.must(200, "POST", "/playlists/"+list+"/items", admin, map[string]any{"media_ids": []string{b}})
+	s.must(200, "GET", "/playlists", admin, nil)
+	time.Sleep(200 * time.Millisecond)
+	s.stop()
+	lock("pg_advisory_unlock")
 }
 
 func TestMediaAndRotation(t *testing.T) {

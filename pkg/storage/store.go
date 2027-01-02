@@ -34,6 +34,7 @@ var (
 const (
 	lockPorts     int64 = 0x746f6e7665696c01
 	lockAdminKeys int64 = 0x746f6e7665696c02
+	lockTotals    int64 = 0x746f6e7665696c03
 )
 
 type querier interface {

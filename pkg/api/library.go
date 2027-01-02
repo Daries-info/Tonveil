@@ -324,6 +324,7 @@ func (s *Server) ListMedia(c echo.Context, params ListMediaParams) error {
 		filter.State = string(*params.State)
 	}
 	filter.NoArtist = valueOr(params.WithoutArtist, false)
+	filter.CategoryIDs = valueOr(params.CategoryIds, nil)
 	if params.Sort != nil {
 		filter.Sort = string(*params.Sort)
 	}
@@ -332,7 +333,7 @@ func (s *Server) ListMedia(c echo.Context, params ListMediaParams) error {
 	if err != nil {
 		return err
 	}
-	page := MediaPage{Items: make([]Media, 0, len(media)), Total: total}
+	page := MediaPage{Items: make([]Media, 0, len(media)), Total: total.Count, TotalDurationMs: total.DurationMS}
 	for _, m := range media {
 		page.Items = append(page.Items, toMedia(m))
 	}
