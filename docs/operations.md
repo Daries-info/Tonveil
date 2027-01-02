@@ -24,8 +24,9 @@ See also [installation](installation.md), [configuration](configuration.md),
 
 `http(s)://<host>:<listener_port>/stream?format=aac&bitrate=192`
 
-- `format`: `mp3` (default), `aac` or `opus`. `bitrate`: 128, 192, 256 or 320;
+- `format`: `mp3` (default), `aac` or `opus`. `bitrate`: 64, 96, 128, 192, 256 or 320;
   the default is the `default_bitrate` of the stream.
+- At 64 and 96 kbit/s MP3 sounds clearly worse than AAC or Opus.
 - A stream offers what `listener_formats` and `listener_bitrates` say. MP3 at
   the default bitrate is always offered.
 - Each stream runs one encoder per variant that somebody hears. MP3 at the

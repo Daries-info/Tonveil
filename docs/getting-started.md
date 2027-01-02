@@ -142,7 +142,7 @@ http://<server>:8001/stream
 https://<server>:8001/stream?format=opus&bitrate=192
 ```
 
-`format` is `mp3`, `aac` or `opus`, `bitrate` 128, 192, 256 or 320. Put it on your website with:
+`format` is `mp3`, `aac` or `opus`, `bitrate` 64, 96, 128, 192, 256 or 320. Put it on your website with:
 
 ```html
 <audio controls src="https://radio.example:8001/stream"></audio>

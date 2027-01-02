@@ -362,6 +362,8 @@ const (
 	StreamCreateListenerBitratesN192 StreamCreateListenerBitrates = 192
 	StreamCreateListenerBitratesN256 StreamCreateListenerBitrates = 256
 	StreamCreateListenerBitratesN320 StreamCreateListenerBitrates = 320
+	StreamCreateListenerBitratesN64  StreamCreateListenerBitrates = 64
+	StreamCreateListenerBitratesN96  StreamCreateListenerBitrates = 96
 )
 
 // Valid indicates whether the value is a known member of the StreamCreateListenerBitrates enum.
@@ -374,6 +376,10 @@ func (e StreamCreateListenerBitrates) Valid() bool {
 	case StreamCreateListenerBitratesN256:
 		return true
 	case StreamCreateListenerBitratesN320:
+		return true
+	case StreamCreateListenerBitratesN64:
+		return true
+	case StreamCreateListenerBitratesN96:
 		return true
 	default:
 		return false
@@ -482,6 +488,8 @@ const (
 	StreamUpdateListenerBitratesN192 StreamUpdateListenerBitrates = 192
 	StreamUpdateListenerBitratesN256 StreamUpdateListenerBitrates = 256
 	StreamUpdateListenerBitratesN320 StreamUpdateListenerBitrates = 320
+	StreamUpdateListenerBitratesN64  StreamUpdateListenerBitrates = 64
+	StreamUpdateListenerBitratesN96  StreamUpdateListenerBitrates = 96
 )
 
 // Valid indicates whether the value is a known member of the StreamUpdateListenerBitrates enum.
@@ -494,6 +502,10 @@ func (e StreamUpdateListenerBitrates) Valid() bool {
 	case StreamUpdateListenerBitratesN256:
 		return true
 	case StreamUpdateListenerBitratesN320:
+		return true
+	case StreamUpdateListenerBitratesN64:
+		return true
+	case StreamUpdateListenerBitratesN96:
 		return true
 	default:
 		return false

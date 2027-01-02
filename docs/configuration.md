@@ -155,7 +155,7 @@ Each stream has settings of its own, set with [`createStream`](api/streams.md#cr
 | `dj_buffer_ms` | `2000` | Buffer for the audio of the DJ, 200–10000 |
 | `default_bitrate` | `128` | Bitrate of the MP3 stream that is always offered |
 | `listener_formats` | `mp3,aac,opus` | Formats listeners may choose |
-| `listener_bitrates` | `128,192,256,320` | Bitrates listeners may choose |
+| `listener_bitrates` | `64,96,128,192,256,320` | Bitrates listeners may choose |
 | `opus_titles` | `false` | Titles in the Opus stream; some players stop at a title change |
 
 ## Other things that are configured

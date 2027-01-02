@@ -86,7 +86,7 @@ func (q Queries) CreateStream(ctx context.Context, s Stream, p PortRequest) (Str
 		`INSERT INTO streams (name, description, timezone, grace_seconds, max_wait_seconds, dj_buffer_ms, default_bitrate,
 		 autodj_enabled, base_playlist_id, crossfade_ms, opus_titles, listener_formats, listener_bitrates)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
-		 COALESCE($12::text[], '{mp3,aac,opus}'), COALESCE($13::integer[], '{128,192,256,320}')) RETURNING id`,
+		 COALESCE($12::text[], '{mp3,aac,opus}'), COALESCE($13::integer[], '{64,96,128,192,256,320}')) RETURNING id`,
 		s.Name, s.Description, s.Timezone, s.GraceSeconds, s.MaxWaitSeconds, s.DJBufferMS, s.DefaultBitrate,
 		s.AutoDJEnabled, s.BasePlaylistID, s.CrossfadeMS, s.OpusTitles, s.ListenerFormats, s.ListenerBitrates).Scan(&id)
 	if err != nil {

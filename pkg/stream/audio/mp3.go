@@ -4,10 +4,10 @@ package audio
 const SamplesPerMP3Frame = 1152
 
 // bitrateIndex is the header value of the supported MP3 bitrates (kbit/s).
-var bitrateIndex = map[int]byte{128: 9, 192: 11, 256: 13, 320: 14}
+var bitrateIndex = map[int]byte{64: 5, 96: 7, 128: 9, 192: 11, 256: 13, 320: 14}
 
 // Bitrates are the MP3 bitrates a listener can choose, in kbit/s.
-var Bitrates = []int{128, 192, 256, 320}
+var Bitrates = []int{64, 96, 128, 192, 256, 320}
 
 // ValidBitrate reports whether kbit is offered.
 func ValidBitrate(kbit int) bool {

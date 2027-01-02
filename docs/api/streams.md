@@ -45,7 +45,7 @@ Answer `200`:
       "dj_port": 8200,
       "grace_seconds": 30,
       "id": "f30ec67b-9ac4-493e-af59-a88d2f3b4e51",
-      "listener_bitrates": [128, 192, 256, 320],
+      "listener_bitrates": [64, 96, 128, 192, 256, 320],
       "listener_formats": ["mp3", "aac", "opus"],
       "listener_port": 8201,
       "max_wait_seconds": null,
@@ -66,7 +66,7 @@ Answer `200`:
       "dj_port": 8202,
       "grace_seconds": 60,
       "id": "ec56d1c1-2c49-41aa-89fa-1f475662447b",
-      "listener_bitrates": [128, 192, 256, 320],
+      "listener_bitrates": [64, 96, 128, 192, 256, 320],
       "listener_formats": ["mp3", "aac", "opus"],
       "listener_port": 8203,
       "max_wait_seconds": null,
@@ -86,7 +86,7 @@ Answer `200`:
 
 Creates a stream. Without ports, the next two free ones of the port range are taken: first the DJ port, then the listener port. The new stream does not run yet: start it with `startStream`.
 
-Listeners connect to `http(s)://host:<listener_port>/stream`, optionally with `?format=mp3|aac|opus&bitrate=128|192|256|320`.
+Listeners connect to `http(s)://host:<listener_port>/stream`, optionally with `?format=mp3|aac|opus&bitrate=64|96|128|192|256|320`.
 
 **Body** (JSON)
 
@@ -103,7 +103,7 @@ Listeners connect to `http(s)://host:<listener_port>/stream`, optionally with `?
 | `dj_buffer_ms` | integer (200–10000, default 2000) |  | Audio of the DJ that is collected before it goes on air; more bridges worse connections and adds delay |
 | `default_bitrate` | `128` \| `192` \| `256` \| `320` |  | Bitrate of the MP3 stream that is always offered, kbit/s |
 | `listener_formats` | array of `mp3` \| `aac` \| `opus` |  | Formats listeners may choose |
-| `listener_bitrates` | array of `128` \| `192` \| `256` \| `320` |  | Bitrates listeners may choose |
+| `listener_bitrates` | array of `64` \| `96` \| `128` \| `192` \| `256` \| `320` |  | Bitrates listeners may choose |
 | `opus_titles` | boolean |  | Titles are put into the Ogg stream of Opus listeners |
 | `autodj_enabled` | boolean (default false) |  | Whether the server plays the library when no DJ is on air |
 | `base_playlist_id` | uuid or `null` |  | Playlist that plays all the time; `null` for the default playlist |
@@ -130,7 +130,7 @@ Answer `201`:
   "dj_port": 8200,
   "grace_seconds": 30,
   "id": "f30ec67b-9ac4-493e-af59-a88d2f3b4e51",
-  "listener_bitrates": [128, 192, 256, 320],
+  "listener_bitrates": [64, 96, 128, 192, 256, 320],
   "listener_formats": ["mp3", "aac", "opus"],
   "listener_port": 8201,
   "max_wait_seconds": null,
@@ -178,7 +178,7 @@ Answer `200`:
   "dj_port": 8200,
   "grace_seconds": 30,
   "id": "f30ec67b-9ac4-493e-af59-a88d2f3b4e51",
-  "listener_bitrates": [128, 192, 256, 320],
+  "listener_bitrates": [64, 96, 128, 192, 256, 320],
   "listener_formats": ["mp3", "aac", "opus"],
   "listener_port": 8201,
   "max_wait_seconds": null,
@@ -217,7 +217,7 @@ Changes only the fields that are sent. Most changes apply to the running stream 
 | `dj_buffer_ms` | integer (200–10000) |  | Applies from the next DJ connection |
 | `default_bitrate` | `128` \| `192` \| `256` \| `320` |  | Bitrate of the MP3 stream that is always offered, kbit/s |
 | `listener_formats` | array of `mp3` \| `aac` \| `opus` |  | Formats listeners may choose |
-| `listener_bitrates` | array of `128` \| `192` \| `256` \| `320` |  | Bitrates listeners may choose |
+| `listener_bitrates` | array of `64` \| `96` \| `128` \| `192` \| `256` \| `320` |  | Bitrates listeners may choose |
 | `opus_titles` | boolean |  | Titles are put into the Ogg stream of Opus listeners |
 | `autodj_enabled` | boolean |  | Switching off takes effect at the end of the running title |
 | `base_playlist_id` | uuid or `null` |  | Playlist that plays all the time; `null` for the default playlist |
@@ -244,7 +244,7 @@ Answer `200`:
   "dj_port": 8200,
   "grace_seconds": 30,
   "id": "f30ec67b-9ac4-493e-af59-a88d2f3b4e51",
-  "listener_bitrates": [128, 192, 256, 320],
+  "listener_bitrates": [64, 96, 128, 192, 256, 320],
   "listener_formats": ["mp3", "aac", "opus"],
   "listener_port": 8201,
   "max_wait_seconds": null,

@@ -8,7 +8,7 @@ line program or with any HTTP client.
 ## What it does
 
 - **Many streams** on one server, each with its own ports, program and DJs.
-- **Listeners** choose MP3, AAC or Opus at 128 to 320 kbit/s, over HTTP or
+- **Listeners** choose MP3, AAC or Opus at 64 to 320 kbit/s, over HTTP or
   HTTPS, with song titles.
 - **DJs** send live audio over an encrypted WebSocket connection. A DJ takes
   over from the automatic program at the end of the running title.

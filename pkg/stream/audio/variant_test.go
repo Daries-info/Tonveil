@@ -227,7 +227,7 @@ func TestVariants(t *testing.T) {
 			t.Errorf("%s: ring of %d frames is %v", v, ring, length)
 		}
 	}
-	if (Variant{"flac", 128}).Valid() || (Variant{FormatMP3, 64}).Valid() {
+	if (Variant{"flac", 128}).Valid() || (Variant{FormatMP3, 32}).Valid() {
 		t.Error("unknown variants are not offered")
 	}
 }
