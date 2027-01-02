@@ -3,10 +3,13 @@
 package stream
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
 	"net"
+	"slices"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -82,6 +85,12 @@ type Engine struct {
 }
 
 type blockKey struct{ stream, dj uuid.UUID }
+
+// Block keeps a DJ out of a stream for a while.
+type Block struct {
+	DJ    uuid.UUID
+	Until time.Time
+}
 
 // entry is the lifecycle of one stream; mu makes start, stop and changes of the
 // same stream happen one after the other.
@@ -432,6 +441,33 @@ func (e *Engine) blocked(stream, dj uuid.UUID) bool {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return time.Now().Before(e.blocks[blockKey{stream, dj}])
+}
+
+// Blocks returns the running blocks of a stream, the next to end first.
+func (e *Engine) Blocks(stream uuid.UUID) []Block {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	now := time.Now()
+	blocks := []Block{}
+	for k, until := range e.blocks {
+		if k.stream == stream && now.Before(until) {
+			blocks = append(blocks, Block{DJ: k.dj, Until: until})
+		}
+	}
+	slices.SortFunc(blocks, func(a, b Block) int {
+		return cmp.Or(a.Until.Compare(b.Until), bytes.Compare(a.DJ[:], b.DJ[:]))
+	})
+	return blocks
+}
+
+// Unblock lifts a block; false if none is running.
+func (e *Engine) Unblock(stream, dj uuid.UUID) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	key := blockKey{stream, dj}
+	running := time.Now().Before(e.blocks[key])
+	delete(e.blocks, key)
+	return running
 }
 
 // AcquireListener counts a connection against the limits. The returned function

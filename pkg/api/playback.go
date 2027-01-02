@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
@@ -181,5 +182,36 @@ func (s *Server) DisconnectDj(c echo.Context, streamID StreamId) error {
 	}
 	s.recordAction(c, "dj.disconnect", "stream", streamID.String(),
 		map[string]any{"block_seconds": int(block.Seconds())})
+	return c.NoContent(http.StatusNoContent)
+}
+
+func (s *Server) ListDjBlocks(c echo.Context, streamID StreamId) error {
+	ctx := c.Request().Context()
+	if _, err := s.store.GetStream(ctx, streamID); err != nil {
+		return err
+	}
+	blocks := DjBlockList{Items: []DjBlock{}}
+	for _, b := range s.runtime.Blocks(streamID) {
+		dj, err := s.store.GetDJ(ctx, b.DJ)
+		// A deleted account cannot come back anyway.
+		if errors.Is(err, storage.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		blocks.Items = append(blocks.Items, DjBlock{DjId: b.DJ, DisplayName: dj.DisplayName, Until: b.Until.UTC()})
+	}
+	return c.JSON(http.StatusOK, blocks)
+}
+
+func (s *Server) LiftDjBlock(c echo.Context, streamID StreamId, djID DjId) error {
+	if _, err := s.store.GetStream(c.Request().Context(), streamID); err != nil {
+		return err
+	}
+	if !s.runtime.Unblock(streamID, djID) {
+		return fail(http.StatusNotFound, codeNotFound, i18n.ErrNotFound)
+	}
+	s.recordAction(c, "dj.unblock", "stream", streamID.String(), map[string]any{"dj_id": djID})
 	return c.NoContent(http.StatusNoContent)
 }

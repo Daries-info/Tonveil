@@ -59,6 +59,9 @@ type Runtime interface {
 	Disconnect(id uuid.UUID, dj *uuid.UUID, state *stream.DJState, block time.Duration) error
 	Skip(id uuid.UUID, playback *uuid.UUID) error
 	OnAir(id uuid.UUID, dj *uuid.UUID) error
+	// Blocks lists the DJs a stream keeps out, Unblock lets one of them in.
+	Blocks(id uuid.UUID) []stream.Block
+	Unblock(id, dj uuid.UUID) bool
 }
 
 // AutoDJ is told when something changed it depends on; autodj.Service
@@ -107,6 +110,8 @@ func (idleRuntime) Disconnect(uuid.UUID, *uuid.UUID, *stream.DJState, time.Durat
 }
 func (idleRuntime) Skip(uuid.UUID, *uuid.UUID) error  { return stream.ErrNothing }
 func (idleRuntime) OnAir(uuid.UUID, *uuid.UUID) error { return stream.ErrNothing }
+func (idleRuntime) Blocks(uuid.UUID) []stream.Block   { return nil }
+func (idleRuntime) Unblock(uuid.UUID, uuid.UUID) bool { return false }
 
 // Options configure a Server.
 type Options struct {

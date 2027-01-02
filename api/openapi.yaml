@@ -389,6 +389,38 @@ paths:
         "204": { description: Disconnected }
         default: { $ref: "#/components/responses/Error" }
 
+  /streams/{streamId}/dj/blocks:
+    parameters:
+      - $ref: "#/components/parameters/StreamId"
+    get:
+      operationId: listDjBlocks
+      tags: [streams]
+      summary: DJs who are kept out after a disconnect
+      description: Blocks are not stored; a restart of the server lifts them all.
+      x-permission: djs:read
+      x-stream-scoped: true
+      responses:
+        "200":
+          description: Running blocks, the next to end first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DjBlockList" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /streams/{streamId}/dj/blocks/{djId}:
+    parameters:
+      - $ref: "#/components/parameters/StreamId"
+      - $ref: "#/components/parameters/DjId"
+    delete:
+      operationId: liftDjBlock
+      tags: [streams]
+      summary: Let a blocked DJ connect again
+      x-permission: streams:control
+      x-stream-scoped: true
+      responses:
+        "204": { description: Block lifted }
+        default: { $ref: "#/components/responses/Error" }
+
   /streams/{streamId}/djs:
     parameters:
       - $ref: "#/components/parameters/StreamId"
@@ -2189,6 +2221,22 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/Dj" }
+
+    DjBlock:
+      type: object
+      required: [dj_id, display_name, until]
+      properties:
+        dj_id: { type: string, format: uuid }
+        display_name: { type: string }
+        until: { type: string, format: date-time, description: End of the block }
+
+    DjBlockList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/DjBlock" }
 
     DjCreate:
       type: object

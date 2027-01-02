@@ -39,6 +39,8 @@ var expected = map[string][]string{
 	"stopStream":      controllers,
 	"restartStream":   controllers,
 	"disconnectDj":    controllers,
+	"listDjBlocks":    djReaders,
+	"liftDjBlock":     controllers,
 	"listStreamDjs":   djReaders,
 	"grantStreamDj":   managers,
 	"revokeStreamDj":  managers,

@@ -864,3 +864,15 @@
     Werte zu `last_error`, etwa `port` bei `port_in_use`
 - en: Version of the server, such as `0.10.0`; `dev` if it was built without one
   de: Version des Servers, etwa `0.10.0`; `dev`, wenn er ohne Angabe gebaut wurde
+- en: DJs who are kept out after a disconnect
+  de: DJs, die nach dem Trennen ausgesperrt sind
+- en: Blocks are not stored; a restart of the server lifts them all.
+  de: Sperren werden nicht gespeichert; ein Neustart des Servers hebt alle auf.
+- en: Running blocks, the next to end first
+  de: Laufende Sperren, die zuerst endende vorn
+- en: Let a blocked DJ connect again
+  de: Gesperrten DJ wieder zulassen
+- en: Block lifted
+  de: Sperre aufgehoben
+- en: End of the block
+  de: Ende der Sperre
