@@ -3,15 +3,22 @@ package api
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/google/uuid"
+	"errors"
 	"io"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Daries-info/Tonveil/pkg/library"
+	"github.com/Daries-info/Tonveil/pkg/storage"
 )
 
 // libraryServer runs a server with a media root of its own.
@@ -298,4 +305,103 @@ type endless struct{}
 func (endless) Read(p []byte) (int, error) {
 	clear(p)
 	return len(p), nil
+}
+
+// The categories of an upload replace the default category.
+func TestUploadCategories(t *testing.T) {
+	s, media := libraryServer(t)
+	admin := s.admin()
+	if err := os.Mkdir(filepath.Join(media, "store"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	s.must(201, "POST", "/storage-locations", admin, map[string]any{"name": "store", "path": "store", "reserve_mb": 0})
+	fallback := named(s.must(200, "GET", "/categories", admin, nil), "Default")["id"].(string)
+	rock := s.must(201, "POST", "/categories", admin, map[string]any{"name": "Rock"}).str("id")
+	jazz := s.must(201, "POST", "/categories", admin, map[string]any{"name": "Jazz"}).str("id")
+
+	pitch := 300
+	send := func(query string) response {
+		pitch += 100
+		return s.upload(admin, "?filename=Band+-+Song.wav"+query, "audio/wav", bytes.NewReader(wav(t, 1, pitch)))
+	}
+	categories := func(r response) []string {
+		t.Helper()
+		if r.status != 201 {
+			t.Fatalf("upload: %d %s", r.status, r.raw)
+		}
+		ids := []string{}
+		for _, id := range r.body["category_ids"].([]any) {
+			ids = append(ids, id.(string))
+		}
+		slices.Sort(ids)
+		return ids
+	}
+	sorted := func(ids ...string) []string {
+		slices.Sort(ids)
+		return ids
+	}
+	for query, want := range map[string][]string{
+		"":                      sorted(fallback),
+		"&category_ids=" + rock: sorted(rock),
+		"&category_ids=" + rock + "," + jazz + "," + rock:       sorted(rock, jazz),
+		"&category_ids=" + rock + "%2C" + strings.ToUpper(jazz): sorted(rock, jazz),
+		"&category_ids=" + rock + "," + fallback:                sorted(rock, fallback),
+		"&type=jingle&category_ids=" + jazz:                     sorted(jazz),
+	} {
+		if got := categories(send(query)); !slices.Equal(got, want) {
+			t.Errorf("%q: %v, want %v", query, got, want)
+		}
+	}
+
+	files := func() int {
+		entries, err := os.ReadDir(filepath.Join(media, "store"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(entries)
+	}
+	before := files()
+	for query, rule := range map[string]string{
+		"&category_ids=" + uuid.NewString():              "unknown",
+		"&category_ids=" + rock + "," + uuid.NewString(): "unknown",
+		// An empty value is refused before the schema, so no rule is named.
+		"&category_ids=":     "",
+		"&category_ids=rock": "pattern",
+	} {
+		r := send(query)
+		failed, _ := r.body["error"].(map[string]any)
+		details, _ := failed["details"].(map[string]any)
+		field, _ := details["field"].(string)
+		got, _ := details["rule"].(string)
+		if r.status != 400 || !strings.HasPrefix(field, "category_ids") || got != rule {
+			t.Errorf("%q: %d %s", query, r.status, r.raw)
+		}
+	}
+	// A category deleted while the file arrives leaves nothing behind.
+	song := wav(t, 1, 2000)
+	_, err := s.srv.library.Add(t.Context(), library.Upload{
+		Body: bytes.NewReader(song), Size: int64(len(song)), Filename: "late.wav", Type: storage.TypeMusic,
+		CategoryIDs: []uuid.UUID{uuid.New()},
+	})
+	if !errors.Is(err, storage.ErrInvalid) {
+		t.Errorf("unknown category while storing: %v", err)
+	}
+	if files() != before {
+		t.Errorf("%d files, want %d", files(), before)
+	}
+
+	// A restored title keeps its categories.
+	song = wav(t, 1, 3000)
+	upload := func(category string) response {
+		return s.upload(admin, "?filename=kept.wav&category_ids="+category, "audio/wav", bytes.NewReader(song))
+	}
+	first := upload(rock)
+	categories(first)
+	if err := os.Remove(filepath.Join(media, "store", first.str("path"))); err != nil {
+		t.Fatal(err)
+	}
+	again := upload(jazz)
+	if got := categories(again); again.str("id") != first.str("id") || !slices.Equal(got, sorted(rock)) {
+		t.Errorf("restored: %s", again.raw)
+	}
 }

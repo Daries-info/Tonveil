@@ -1873,6 +1873,9 @@ type UploadMediaParams struct {
 	Filename   string              `form:"filename" json:"filename"`
 	Type       *MediaType          `form:"type,omitempty" json:"type,omitempty"`
 	LocationId *openapi_types.UUID `form:"location_id,omitempty" json:"location_id,omitempty"`
+
+	// CategoryIds Categories of the title, separated by commas. New music then goes into these only, not into the default category.
+	CategoryIds *[]openapi_types.UUID `form:"category_ids,omitempty" json:"category_ids,omitempty"`
 }
 
 // DeleteMediaParams defines parameters for DeleteMedia.
@@ -2803,6 +2806,13 @@ func (w *ServerInterfaceWrapper) UploadMedia(ctx echo.Context) error {
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "location_id", ctx.QueryParams(), &params.LocationId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter location_id: %s", err))
+	}
+
+	// ------------- Optional query parameter "category_ids" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "category_ids", ctx.QueryParams(), &params.CategoryIds, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter category_ids: %s", err))
 	}
 
 	// Invoke the callback with all the unmarshaled arguments

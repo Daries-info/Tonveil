@@ -225,6 +225,8 @@
   de: Titel hochladen; der Body ist die Datei
 - en: Name of the file with its extension
   de: Dateiname mit Endung
+- en: Categories of the title, separated by commas. New music then goes into these only, not into the default category.
+  de: Kategorien des Titels, durch Komma getrennt. Neue Musik kommt dann nur in diese, nicht in die Default-Kategorie.
 - en: Stored
   de: Gespeichert
 - en: Set the rotation plan of many titles

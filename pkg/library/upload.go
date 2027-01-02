@@ -23,6 +23,9 @@ type Upload struct {
 	Type     string
 	// LocationID chooses the location; nil takes the one with the most space.
 	LocationID *uuid.UUID
+	// CategoryIDs replace the default category of new music; a restored title
+	// keeps its own.
+	CategoryIDs []uuid.UUID
 	// Received is called once Body has been read, as in Replacement.
 	Received func() (done func())
 	// Commit runs inside the transaction that stores the title; its context is
@@ -67,6 +70,7 @@ func (l *Library) Add(ctx context.Context, u Upload) (storage.Media, error) {
 	defer l.discard(t, file)
 	stored, how, err := l.place(ctx, t, file, entry{
 		id: uuid.New(), format: format, original: name, mediaType: u.Type, commit: u.Commit,
+		categories: u.CategoryIDs, onlyCategories: len(u.CategoryIDs) > 0,
 	})
 	if err != nil {
 		return none, err

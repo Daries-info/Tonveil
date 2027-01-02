@@ -466,6 +466,17 @@ func (s *Server) uploadMedia(c echo.Context, params UploadMediaParams) error {
 	if params.Type != nil {
 		upload.Type = string(*params.Type)
 	}
+	if params.CategoryIds != nil {
+		// Before the file is read; a category deleted later fails the storing.
+		known, err := s.store.CategoriesExist(req.Context(), *params.CategoryIds)
+		if err != nil {
+			return err
+		}
+		if !known {
+			return invalidField("category_ids", "unknown", i18n.ErrUnknownReference, "category_ids")
+		}
+		upload.CategoryIDs = *params.CategoryIds
+	}
 	rc := http.NewResponseController(c.Response())
 	upload.Body = patient{body: req.Body, rc: rc}
 	upload.Received = func() func() { return keepAlive(rc) }

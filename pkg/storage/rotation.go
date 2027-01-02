@@ -58,6 +58,14 @@ func (q Queries) DeleteCategory(ctx context.Context, id uuid.UUID) error {
 	return affected(q.db.Exec(ctx, "DELETE FROM categories WHERE id = $1", id))
 }
 
+// CategoriesExist reports whether every ID is a category; IDs may repeat.
+func (q Queries) CategoriesExist(ctx context.Context, ids []uuid.UUID) (bool, error) {
+	var missing bool
+	err := q.db.QueryRow(ctx,
+		"SELECT EXISTS (SELECT unnest($1::uuid[]) EXCEPT SELECT id FROM categories)", ids).Scan(&missing)
+	return !missing, mapError(err)
+}
+
 // AddToCategory assigns titles; unknown IDs fail. A missing category is
 // ErrNotFound, as the caller names it as the target.
 func (q Queries) AddToCategory(ctx context.Context, category uuid.UUID, media []uuid.UUID) error {
