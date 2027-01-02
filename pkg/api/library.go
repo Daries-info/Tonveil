@@ -324,6 +324,10 @@ func (s *Server) ListMedia(c echo.Context, params ListMediaParams) error {
 		filter.State = string(*params.State)
 	}
 	filter.NoArtist = valueOr(params.WithoutArtist, false)
+	if params.Sort != nil {
+		filter.Sort = string(*params.Sort)
+	}
+	filter.Desc = params.Order != nil && *params.Order == Desc
 	media, total, err := s.store.SearchMedia(c.Request().Context(), filter)
 	if err != nil {
 		return err

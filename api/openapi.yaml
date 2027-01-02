@@ -817,6 +817,8 @@ paths:
         - { name: state, in: query, description: Without it removed titles are left out, schema: { $ref: "#/components/schemas/MediaState" } }
         - { name: category_id, in: query, schema: { type: string, format: uuid } }
         - { name: without_artist, in: query, description: Only titles without an artist, schema: { type: boolean } }
+        - { name: sort, in: query, description: "What the titles are sorted by. `duration` is `duration_ms`, which can be 0 before the analysis.", schema: { type: string, enum: [artist, title, created_at, duration], default: artist } }
+        - { name: order, in: query, description: Direction of the sorting, schema: { type: string, enum: [asc, desc], default: asc } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
         - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
       responses:

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -284,6 +285,66 @@ func TestUnknownReferences(t *testing.T) {
 			t.Errorf("%s %s: %d %s", c.method, c.path, r.status, r.raw)
 		}
 	}
+}
+
+// Every order can be reversed and paged through without gaps.
+func TestSortedTitles(t *testing.T) {
+	s := startServer(t)
+	admin := s.admin()
+	ctx := t.Context()
+	location, err := s.store.CreateLocation(ctx, storage.Location{ID: uuid.New(), Name: "test", Path: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// In the order of their creation.
+	for _, m := range []storage.Media{
+		{Artist: "b", Title: "x", DurationMS: 3000},
+		{Artist: "a", Title: "z", DurationMS: 1000},
+		{Artist: "c", Title: "y", DurationMS: 1000},
+		{Artist: "a", Title: "w", DurationMS: 2000},
+	} {
+		m.LocationID, m.Path, m.Checksum = location.ID, m.Title+".mp3", []byte(m.Title)
+		m.ModifiedAt, m.Type, m.State, m.Format = time.Now(), storage.TypeMusic, storage.StateReady, "mp3"
+		if _, err := s.store.InsertMedia(ctx, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	titles := func(query string) (all string) {
+		for _, m := range s.must(200, "GET", "/media?"+query, admin, nil).items() {
+			all += m["title"].(string)
+		}
+		return all
+	}
+	reversed := func(text string) string {
+		r := []byte(text)
+		slices.Reverse(r)
+		return string(r)
+	}
+	for query, want := range map[string]string{
+		"": "wzxy", "sort=artist": "wzxy", "sort=title": "wxyz", "sort=created_at": "xzyw",
+		// The two of equal length come in the order of their IDs.
+		"sort=duration": "",
+	} {
+		asc := titles(query)
+		if want != "" && asc != want {
+			t.Errorf("%q: %s, want %s", query, asc, want)
+		}
+		if want == "" && asc != "zywx" && asc != "yzwx" {
+			t.Errorf("%q: %s", query, asc)
+		}
+		if desc := titles(query + "&order=desc"); desc != reversed(asc) {
+			t.Errorf("%q descending: %s after %s", query, desc, asc)
+		}
+		paged := ""
+		for offset := range 4 {
+			paged += titles(query + "&limit=1&offset=" + strconv.Itoa(offset))
+		}
+		if paged != asc {
+			t.Errorf("%q in pages: %s, want %s", query, paged, asc)
+		}
+	}
+	s.must(400, "GET", "/media?sort=size", admin, nil)
+	s.must(400, "GET", "/media?order=up", admin, nil)
 }
 
 func TestMediaAndRotation(t *testing.T) {

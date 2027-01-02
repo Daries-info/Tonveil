@@ -215,6 +215,10 @@
   de: Titel suchen
 - en: Without it removed titles are left out
   de: Ohne Angabe fehlen gelöschte Titel
+- en: "What the titles are sorted by. `duration` is `duration_ms`, which can be 0 before the analysis."
+  de: "Wonach die Titel sortiert werden. `duration` ist `duration_ms`, das vor der Analyse 0 sein kann."
+- en: Direction of the sorting
+  de: Richtung der Sortierung
 - en: One page of titles
   de: Eine Seite mit Titeln
 - en: Upload a title; the body is the file

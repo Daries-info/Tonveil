@@ -202,13 +202,13 @@ func (e HistoryEntrySource) Valid() bool {
 
 // Defines values for MediaMissingFields.
 const (
-	Artist MediaMissingFields = "artist"
+	MediaMissingFieldsArtist MediaMissingFields = "artist"
 )
 
 // Valid indicates whether the value is a known member of the MediaMissingFields enum.
 func (e MediaMissingFields) Valid() bool {
 	switch e {
-	case Artist:
+	case MediaMissingFieldsArtist:
 		return true
 	default:
 		return false
@@ -560,6 +560,48 @@ const (
 func (e GetHealth200JSONResponseBodyStatus) Valid() bool {
 	switch e {
 	case Ok:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListMediaParamsSort.
+const (
+	ListMediaParamsSortArtist    ListMediaParamsSort = "artist"
+	ListMediaParamsSortCreatedAt ListMediaParamsSort = "created_at"
+	ListMediaParamsSortDuration  ListMediaParamsSort = "duration"
+	ListMediaParamsSortTitle     ListMediaParamsSort = "title"
+)
+
+// Valid indicates whether the value is a known member of the ListMediaParamsSort enum.
+func (e ListMediaParamsSort) Valid() bool {
+	switch e {
+	case ListMediaParamsSortArtist:
+		return true
+	case ListMediaParamsSortCreatedAt:
+		return true
+	case ListMediaParamsSortDuration:
+		return true
+	case ListMediaParamsSortTitle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListMediaParamsOrder.
+const (
+	Asc  ListMediaParamsOrder = "asc"
+	Desc ListMediaParamsOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListMediaParamsOrder enum.
+func (e ListMediaParamsOrder) Valid() bool {
+	switch e {
+	case Asc:
+		return true
+	case Desc:
 		return true
 	default:
 		return false
@@ -1809,9 +1851,21 @@ type ListMediaParams struct {
 
 	// WithoutArtist Only titles without an artist
 	WithoutArtist *bool `form:"without_artist,omitempty" json:"without_artist,omitempty"`
-	Limit         *int  `form:"limit,omitempty" json:"limit,omitempty"`
-	Offset        *int  `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// Sort What the titles are sorted by. `duration` is `duration_ms`, which can be 0 before the analysis.
+	Sort *ListMediaParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Order Direction of the sorting
+	Order  *ListMediaParamsOrder `form:"order,omitempty" json:"order,omitempty"`
+	Limit  *int                  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *int                  `form:"offset,omitempty" json:"offset,omitempty"`
 }
+
+// ListMediaParamsSort defines parameters for ListMedia.
+type ListMediaParamsSort string
+
+// ListMediaParamsOrder defines parameters for ListMedia.
+type ListMediaParamsOrder string
 
 // UploadMediaParams defines parameters for UploadMedia.
 type UploadMediaParams struct {
@@ -2689,6 +2743,20 @@ func (w *ServerInterfaceWrapper) ListMedia(ctx echo.Context) error {
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "without_artist", ctx.QueryParams(), &params.WithoutArtist, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter without_artist: %s", err))
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", ctx.QueryParams(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter sort: %s", err))
+	}
+
+	// ------------- Optional query parameter "order" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "order", ctx.QueryParams(), &params.Order, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter order: %s", err))
 	}
 
 	// ------------- Optional query parameter "limit" -------------

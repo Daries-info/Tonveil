@@ -29,6 +29,8 @@ The library. A title is one audio file with its data. New titles are analysed in
 
 Searches the library. `total` counts all matches; page through them with `limit` and `offset`.
 
+Titles are sorted by artist and then title; `sort=title` is the other way round. `sort=created_at&order=desc` lists the newest first. `sort=duration` uses `duration_ms`, which can be 0 for a title that was not analysed yet.
+
 **Query parameters**
 
 | Field | Type | Required | Meaning |
@@ -38,6 +40,8 @@ Searches the library. `total` counts all matches; page through them with `limit`
 | `state` | `pending` \| `ready` \| `needs_info` \| `failed` \| `missing` \| `removed` |  | Only this state; without it removed titles are left out |
 | `category_id` | uuid |  | Only titles of this category |
 | `without_artist` | boolean |  | Only titles without an artist |
+| `sort` | `artist` \| `title` \| `created_at` \| `duration` |  | What the titles are sorted by, `artist` if left out |
+| `order` | `asc` \| `desc` |  | Direction, `asc` if left out |
 | `limit` | integer (1–500, default 100) |  | Titles per page |
 | `offset` | integer (0–, default 0) |  | Titles to skip |
 
