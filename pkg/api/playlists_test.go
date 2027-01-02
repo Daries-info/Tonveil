@@ -1,7 +1,10 @@
 package api
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -240,6 +243,47 @@ func TestPlaylistRules(t *testing.T) {
 		t.Errorf("an unanalysed title waits after restoring: %s", r.raw)
 	}
 	s.must(409, "POST", "/media/"+a+"/restore", admin, nil)
+}
+
+// An unknown category or stream names the field, not the database.
+func TestUnknownReferences(t *testing.T) {
+	s, media := libraryServer(t)
+	admin := s.admin()
+	for _, dir := range []string{"in", "other"} {
+		if err := os.Mkdir(filepath.Join(media, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	playlist := "/playlists/" + s.must(201, "POST", "/playlists", admin,
+		map[string]any{"name": "list", "kind": "categories"}).str("id")
+	folder := "/import-folders/" + s.must(201, "POST", "/import-folders", admin,
+		map[string]any{"name": "in", "path": "in"}).str("id")
+	title := "/media/" + s.newTitle("A", "a")
+	unknown := []string{uuid.NewString()}
+
+	for _, c := range []struct {
+		method, path, field string
+		body                map[string]any
+	}{
+		{"POST", "/playlists", "category_ids", map[string]any{"name": "x", "kind": "categories", "category_ids": unknown}},
+		{"POST", "/playlists", "stream_id", map[string]any{"name": "x", "kind": "tracks", "stream_id": unknown[0]}},
+		{"PATCH", playlist, "category_ids", map[string]any{"category_ids": unknown}},
+		{"PATCH", playlist, "stream_id", map[string]any{"stream_id": unknown[0]}},
+		{"PATCH", title, "category_ids", map[string]any{"category_ids": unknown}},
+		{"POST", "/import-folders", "category_ids",
+			map[string]any{"name": "x", "path": "other", "category_ids": unknown}},
+		{"PATCH", folder, "category_ids", map[string]any{"category_ids": unknown}},
+		{"POST", "/keys", "stream_ids", map[string]any{"name": "x", "role": "viewer", "stream_ids": unknown}},
+	} {
+		r := s.do(c.method, c.path, admin, c.body)
+		failed, _ := r.body["error"].(map[string]any)
+		details, _ := failed["details"].(map[string]any)
+		message, _ := failed["message"].(string)
+		if r.status != 400 || r.code() != codeValidation || details["field"] != c.field ||
+			details["rule"] != "unknown" || strings.Contains(message, "fkey") {
+			t.Errorf("%s %s: %d %s", c.method, c.path, r.status, r.raw)
+		}
+	}
 }
 
 func TestMediaAndRotation(t *testing.T) {

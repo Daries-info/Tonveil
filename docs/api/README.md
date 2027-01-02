@@ -123,6 +123,7 @@ A request that does not match the description names the violated keyword of the 
 | `port_range` | `dj_port` or `listener_port` | Outside the configured range; `min` and `max` are its limits |
 | `ports_equal` | `dj_port` or `listener_port` | Both ports are the same; `field` names the changed one, `listener_port` if both changed |
 | `timezone` | `timezone` | Unknown time zone of a stream |
+| `unknown` | `category_ids`, `stream_id` or `stream_ids` | A category or stream which does not exist, or not any more |
 
 Other checks after the schema answer without `field` and `rule`; show `message` then.
 

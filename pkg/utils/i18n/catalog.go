@@ -73,6 +73,7 @@ const (
 	ErrInsertRule           Key = "err.insert_rule"
 	ErrTooManyRules         Key = "err.too_many_rules"
 	ErrUnknownMedia         Key = "err.unknown_media"
+	ErrUnknownReference     Key = "err.unknown_reference"
 	ErrNotPlaying           Key = "err.not_playing"
 	ErrNotWaiting           Key = "err.not_waiting"
 	ErrChanged              Key = "err.changed"
@@ -451,6 +452,7 @@ var catalog = map[Key]text{
 	ErrPlaylistInUse:        {"The playlist is used by a stream, a schedule or an insert", "Die Playlist wird von einem Stream, Zeitplan oder Einschub verwendet"},
 	ErrPlaylistForStream:    {"The playlist must be shared or belong to the stream", "Die Playlist muss gemeinsam sein oder zum Stream gehören"},
 	ErrUnknownMedia:         {"Unknown title", "Unbekannter Titel"},
+	ErrUnknownReference:     {"Unknown entry in %q", "Unbekannter Eintrag in %q"},
 	ErrDefaultCategory:      {"The default category cannot be deleted", "Die Standard-Kategorie kann nicht gelöscht werden"},
 	ErrDefaultPlaylist:      {"The default playlist cannot be deleted, stays shared and keeps the default category", "Die Standard-Playlist kann nicht gelöscht werden, bleibt gemeinsam und behält die Standard-Kategorie"},
 	ErrTimes:                {"start_time and end_time belong together and differ", "start_time und end_time gehören zusammen und sind verschieden"},
