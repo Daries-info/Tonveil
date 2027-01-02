@@ -418,6 +418,7 @@ Answer `200`:
     "duration_ms": 95000,
     "insert_id": null,
     "media_id": "3bde58b9-6a8f-4727-b747-9128147aeee1",
+    "media_type": "music",
     "playback_id": "0b0c6f5e-93d4-4c0e-8a7e-1f7f0a9d3c52",
     "schedule_id": null,
     "source": "autodj",
@@ -432,6 +433,7 @@ Answer `200`:
     "duration_ms": 89500,
     "insert_id": null,
     "media_id": "358dade1-590a-494f-baf5-8831b07c6ac2",
+    "media_type": "music",
     "playback_id": "7d4c1f0e-2b6a-4a19-9f0c-5f8a3f0f2c11",
     "position_ms": 4980,
     "schedule_id": null,
@@ -470,6 +472,7 @@ Answer `200`:
     "duration_ms": 90000,
     "insert_id": null,
     "media_id": "50dd7064-483b-4839-89b1-3cb9345e08d1",
+    "media_type": "music",
     "playback_id": "c2a9e8b4-5d17-4f62-b3a0-8e41d6c7a905",
     "schedule_id": null,
     "source": "autodj",
@@ -640,6 +643,7 @@ Fields of the answers on this page.
 | --- | --- | --- |
 | `playback_id` | uuid | This start of the title, for [skipTrack](program.md#skiptrack). The same title gets a new one each time |
 | `media_id` | uuid | Title of the library |
+| `media_type` | `music` \| `jingle` \| `ad` \| `other` | Type of the title |
 | `artist` | string | Artist |
 | `title` | string | Title |
 | `duration_ms` | integer | Length |

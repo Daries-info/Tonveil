@@ -2799,13 +2799,14 @@ components:
 
     Track:
       type: object
-      required: [playback_id, media_id, artist, title, duration_ms, source, schedule_id, insert_id]
+      required: [playback_id, media_id, media_type, artist, title, duration_ms, source, schedule_id, insert_id]
       properties:
         playback_id:
           type: string
           format: uuid
           description: This start of the title; the same title gets a new one each time
         media_id: { type: string, format: uuid }
+        media_type: { $ref: "#/components/schemas/MediaType" }
         artist: { type: string }
         title: { type: string }
         duration_ms: { type: integer, format: int64 }

@@ -1012,7 +1012,7 @@ func (f *feeder) open(ctx context.Context, settings storage.Settings, m storage.
 	}
 	info := stream.TrackInfo{
 		PlaybackID: uuid.New(), MediaID: m.ID, Artist: m.Artist, Title: m.Title,
-		Duration: end - start, Offset: position - start,
+		MediaType: m.Type, Duration: end - start, Offset: position - start,
 		Blend:  m.Type != storage.TypeJingle && m.Type != storage.TypeAd,
 		Source: meta.source, ScheduleID: meta.info.ScheduleID, InsertID: meta.info.InsertID,
 	}
@@ -1188,7 +1188,7 @@ func (f *feeder) started(ctx context.Context, e stream.Event, meta *taken) error
 	defer f.account(ctx, meta)
 	data := map[string]any{
 		"playback_id": e.Track.PlaybackID, "media_id": e.Track.MediaID, "artist": e.Track.Artist, "title": e.Track.Title,
-		"duration_ms": e.Track.Duration.Milliseconds(), "source": meta.source,
+		"duration_ms": e.Track.Duration.Milliseconds(), "source": meta.source, "media_type": meta.mediaType,
 	}
 	if id := meta.info.ScheduleID; id != uuid.Nil {
 		data["schedule_id"] = id

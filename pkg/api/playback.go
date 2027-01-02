@@ -80,7 +80,8 @@ func optionalID(id uuid.UUID) nullable.Nullable[uuid.UUID] {
 func toTrack(t stream.TrackInfo) *Track {
 	return &Track{
 		PlaybackId: t.PlaybackID, MediaId: t.MediaID, Artist: t.Artist, Title: t.Title, DurationMs: t.Duration.Milliseconds(),
-		Source: TrackSource(t.Source), ScheduleId: optionalID(t.ScheduleID), InsertId: optionalID(t.InsertID),
+		MediaType: MediaType(t.MediaType),
+		Source:    TrackSource(t.Source), ScheduleId: optionalID(t.ScheduleID), InsertId: optionalID(t.InsertID),
 	}
 }
 

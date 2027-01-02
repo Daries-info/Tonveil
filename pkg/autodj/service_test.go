@@ -683,9 +683,24 @@ func TestHistoryKeepsTheMediaType(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.base(false, song, jingle)
+	f.service.o.Hub = utils.NewHub()
+	events := f.service.o.Hub.Subscribe(uuid.Nil, nil)
 	fd := f.feeder()
-	f.play(fd)
-	f.play(fd)
+	// The title on air and the event name the type, too.
+	for _, want := range []string{storage.TypeMusic, storage.TypeJingle} {
+		if got := f.play(fd).track.Info().MediaType; got != want {
+			t.Errorf("on air: %s, want %s", got, want)
+		}
+	}
+	var announced []any
+	for len(events.Events) > 0 {
+		if e := <-events.Events; e.Type == "track.started" {
+			announced = append(announced, e.Data["media_type"])
+		}
+	}
+	if len(announced) != 2 || announced[0] != storage.TypeMusic || announced[1] != storage.TypeJingle {
+		t.Errorf("events: %v", announced)
+	}
 	fd.record(ctx, stream.Event{Kind: stream.DJTitle, Title: "live", DJName: "Anna", At: fd.at})
 
 	song.Type = storage.TypeOther

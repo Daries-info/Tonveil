@@ -1708,8 +1708,9 @@ type Track struct {
 	DurationMs int64  `json:"duration_ms"`
 
 	// InsertId Insert that chose the title
-	InsertId nullable.Nullable[openapi_types.UUID] `json:"insert_id"`
-	MediaId  openapi_types.UUID                    `json:"media_id"`
+	InsertId  nullable.Nullable[openapi_types.UUID] `json:"insert_id"`
+	MediaId   openapi_types.UUID                    `json:"media_id"`
+	MediaType MediaType                             `json:"media_type"`
 
 	// PlaybackId This start of the title; the same title gets a new one each time
 	PlaybackId openapi_types.UUID `json:"playback_id"`
